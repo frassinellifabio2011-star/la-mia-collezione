@@ -7,8 +7,12 @@ export const DATA_FILE = 'collezione.json'
 const IMG_PREFIX = 'img_'
 
 // ---------- ID cliente Google (pubblico, non è una password) ----------
+const BUILT_IN_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+// se l'app ha già l'ID giusto, un ID incollato a mano in passato (magari sbagliato) va dimenticato
+if (BUILT_IN_CLIENT_ID) localStorage.removeItem('googleClientId')
+
 export function getClientId(): string {
-  return localStorage.getItem('googleClientId') || import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+  return BUILT_IN_CLIENT_ID || localStorage.getItem('googleClientId') || ''
 }
 export function setClientId(id: string) {
   if (id.trim()) localStorage.setItem('googleClientId', id.trim())
