@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ClipboardCopy } from 'lucide-react'
+import { Check, ClipboardCopy, ImageDown, Loader2 } from 'lucide-react'
+import { MAX_SHARE, shareAsImages } from '../lib/shareImage'
+import { showToast } from '../lib/toast'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
@@ -67,6 +69,30 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
   const totalCount = groups?.reduce((a, g) => a + g.items.reduce((b, i) => b + i.extra, 0), 0) ?? 0
   const totalValue = groups?.reduce((a, g) => a + g.items.reduce((b, i) => b + i.extra * (priceFor(i.card) ?? 0), 0), 0) ?? 0
 
+  const [sharing, setSharing] = useState(false)
+  const shareImg = async () => {
+    if (!groups?.length) return
+    setSharing(true)
+    const items = groups.flatMap((g) =>
+      g.items.map((i) => ({
+        card: i.card,
+        line1: `${i.card.num} ${i.card.name}`,
+        line2: [g.set.code ?? g.set.name, priceFor(i.card) != null ? euro(priceFor(i.card)) : ''].filter(Boolean).join(' · '),
+        badge: tab === 'doppie' && i.extra > 1 ? `×${i.extra}` : undefined,
+      })),
+    )
+    const title = tab === 'mancanti' ? 'Cerco queste carte' : 'Doppie: scambio o vendo'
+    const sets = groups.map((g) => g.set.name).join(', ')
+    try {
+      const r = await shareAsImages(title, sets, items)
+      if (r.truncated) showToast(`Nell'immagine ci sono le prime ${MAX_SHARE} carte`)
+      else if (!r.shared && r.count) showToast(r.count === 1 ? 'Immagine scaricata' : `${r.count} immagini scaricate`)
+    } catch {
+      showToast('Non riesco a creare l’immagine', { tone: 'error' })
+    }
+    setSharing(false)
+  }
+
   const copy = async () => {
     if (!groups) return
     const title = tab === 'mancanti' ? 'CERCO' : 'HO DOPPIE (scambio/vendo)'
@@ -96,10 +122,16 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
             {tab === 'mancanti' ? ' (solo carte con prezzo noto)' : ''}
           </div>
         </div>
-        <button className="btn small" onClick={copy} disabled={!groups?.length}>
-          {copied ? <Check /> : <ClipboardCopy />}
-          {copied ? 'Copiata' : 'Copia lista'}
-        </button>
+        <div className="row gap">
+          <button className="btn ghost small" onClick={shareImg} disabled={!groups?.length || sharing}>
+            {sharing ? <Loader2 className="spin" /> : <ImageDown />}
+            Immagine
+          </button>
+          <button className="btn small" onClick={copy} disabled={!groups?.length}>
+            {copied ? <Check /> : <ClipboardCopy />}
+            {copied ? 'Copiata' : 'Copia lista'}
+          </button>
+        </div>
       </div>
       <p className="muted small">
         {tab === 'mancanti'

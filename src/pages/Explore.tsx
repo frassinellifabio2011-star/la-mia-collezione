@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Plus, RefreshCw, Search } from 'lucide-react'
+import { Camera, FileSpreadsheet, Plus, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
 import { db, type Game, type SetRec } from '../db'
@@ -58,10 +58,18 @@ export function Explore() {
 
   return (
     <div className="page-pad">
-      <Link to="/cerca" className="global-search">
-        <Search />
-        <span>Cerca una carta in tutti i set…</span>
-      </Link>
+      <div className="explore-top">
+        <Link to="/cerca" className="global-search">
+          <Search />
+          <span>Cerca una carta in tutti i set…</span>
+        </Link>
+        <Link to="/riconosci" className="btn ghost icon" aria-label="Riconosci una carta dalla foto" title="Riconosci dalla foto">
+          <Camera />
+        </Link>
+        <Link to="/importa" className="btn ghost icon" aria-label="Importa da file" title="Importa da file">
+          <FileSpreadsheet />
+        </Link>
+      </div>
 
       <div className="tabs">
         {GAMES.map((g) => (

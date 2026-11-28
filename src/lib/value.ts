@@ -26,15 +26,35 @@ export function priceFor(card: CardRec | undefined, variant: Variant = 'normal')
   return card.prices?.[variant] ?? card.prices?.normal
 }
 
-/** Valore di tutte le copie possedute di una carta */
+/** Valore di tutte le copie possedute di una carta (le copie con un valore proprio, es. gradate, contano a parte) */
 export function ownedValue(card: CardRec | undefined, owned: OwnedRec | undefined): number {
   if (!card || !owned) return 0
   let tot = 0
   for (const [v, q] of Object.entries(owned.qty)) {
-    tot += (q ?? 0) * (priceFor(card, v as Variant) ?? 0)
+    let rest = q ?? 0
+    for (const lot of owned.lots ?? []) {
+      if (lot.variant !== v || lot.value == null) continue
+      const n = Math.min(lot.n, rest)
+      tot += n * lot.value
+      rest -= n
+    }
+    tot += rest * (priceFor(card, v as Variant) ?? 0)
   }
   return tot
 }
+
+export const LANGS = ['IT', 'EN', 'JP', 'DE', 'FR', 'ES', 'PT', 'KO', 'ZH']
+/** Condizioni come su Cardmarket */
+export const CONDS: { id: string; label: string }[] = [
+  { id: 'MT', label: 'Mint' },
+  { id: 'NM', label: 'Near Mint' },
+  { id: 'EX', label: 'Excellent' },
+  { id: 'GD', label: 'Good' },
+  { id: 'LP', label: 'Light Played' },
+  { id: 'PL', label: 'Played' },
+  { id: 'PO', label: 'Poor' },
+]
+export const GRADERS = ['PSA', 'CGC', 'BGS', 'SGC', 'Altro']
 
 const fmt = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' })
 export const euro = (n: number | undefined) => (n == null ? '—' : fmt.format(n))

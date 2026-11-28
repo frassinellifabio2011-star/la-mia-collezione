@@ -38,6 +38,7 @@ export function MovieSheet({ movieKey, onClose, onNav }: { movieKey: string; onC
     ['Anno', m.year],
     ['Regia', m.director],
     ['Codice a barre', m.ean],
+    ['Dove si trova', m.location],
   ]
 
   return (

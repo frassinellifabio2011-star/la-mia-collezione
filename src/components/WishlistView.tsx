@@ -1,4 +1,5 @@
-import { Check, ClipboardCopy, Heart, RefreshCw, TrendingDown, X } from 'lucide-react'
+import { Check, ClipboardCopy, Heart, ImageDown, Loader2, RefreshCw, TrendingDown, X } from 'lucide-react'
+import { shareAsImages } from '../lib/shareImage'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { showToast } from '../lib/toast'
@@ -23,6 +24,26 @@ export function WishlistView() {
     await refreshWishPrices((d, t) => setBusy(`Aggiorno i prezzi… ${d}/${t}`))
     setBusy(undefined)
     showToast('Prezzi dei desideri aggiornati')
+  }
+
+  const [sharing, setSharing] = useState(false)
+  const shareImg = async () => {
+    if (!list?.length) return
+    setSharing(true)
+    try {
+      await shareAsImages(
+        'Cerco queste carte',
+        'Lista dei desideri',
+        list.map((w) => ({
+          card: w.card ?? { key: w.wish.key, name: w.wish.name, num: w.wish.num, img: w.wish.img, imgAlt: w.wish.imgAlt },
+          line1: `${w.wish.num} ${w.wish.name}`,
+          line2: [w.wish.setName, w.wish.targetPrice != null ? `max ${euro(w.wish.targetPrice)}` : ''].filter(Boolean).join(' · '),
+        })),
+      )
+    } catch {
+      showToast('Non riesco a creare l’immagine', { tone: 'error' })
+    }
+    setSharing(false)
   }
 
   const copy = async () => {
@@ -78,6 +99,10 @@ export function WishlistView() {
         <div className="row gap">
           <button className="btn ghost small icon" onClick={refresh} disabled={!!busy} aria-label="Aggiorna prezzi" title="Aggiorna prezzi">
             <RefreshCw className={busy ? 'spin' : ''} />
+          </button>
+          <button className="btn ghost small" onClick={shareImg} disabled={sharing}>
+            {sharing ? <Loader2 className="spin" /> : <ImageDown />}
+            Immagine
           </button>
           <button className="btn small" onClick={copy}>
             {copied ? <Check /> : <ClipboardCopy />}

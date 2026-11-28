@@ -1,5 +1,5 @@
 // Operazioni sul catalogo e sulla collezione.
-import { addTombstones, db, getMeta, setMeta, type CardRec, type Game, type SetRec, type Variant } from '../db'
+import { addTombstones, db, getMeta, setMeta, type CardRec, type CopyLot, type Game, type OwnedRec, type SetRec, type Variant } from '../db'
 import { showToast, haptic } from './toast'
 import { VARIANT_LABEL } from './value'
 import { fetchMagicCardDetails, fetchMagicSetCards, fetchMagicSets } from '../sources/magic'
@@ -10,7 +10,7 @@ const DAY = 24 * 3600 * 1000
 
 /** Scarica (se serve) l'elenco dei set di un gioco */
 export async function ensureSetList(game: Exclude<Game, 'custom'>, force = false) {
-  const metaKey = `setlist:${game}`
+  const metaKey = `setlist2:${game}` // "2": ora salviamo anche il numero ufficiale di carte
   const last = await getMeta<number>(metaKey)
   if (!force && last && Date.now() - last < WEEK) return
   const fresh = game === 'pokemon' ? await fetchPokemonSets() : await fetchMagicSets()
@@ -19,7 +19,7 @@ export async function ensureSetList(game: Exclude<Game, 'custom'>, force = false
     const old = existing[i]
     if (!old?.loadedAt) return s
     // manteniamo i dettagli già scaricati del set
-    return { ...s, loadedAt: old.loadedAt, code: old.code ?? s.code, releaseDate: old.releaseDate ?? s.releaseDate }
+    return { ...s, loadedAt: old.loadedAt, code: old.code ?? s.code, releaseDate: old.releaseDate ?? s.releaseDate, total: Math.max(s.total, old.total) }
   })
   await db.sets.bulkPut(merged)
   await setMeta(metaKey, Date.now())
@@ -48,12 +48,23 @@ export async function loadSetCards(setKey: string, force = false) {
       rarity: c.rarity ?? o.rarity,
       manualPrice: o.manualPrice,
       userAt: o.userAt,
+      market: c.market ?? o.market,
     }
   })
   await db.transaction('rw', db.cards, db.sets, async () => {
     await db.cards.bulkPut(cards)
     await db.sets.update(setKey, { ...res.set, loadedAt: Date.now() })
   })
+  if (set.game === 'magic') {
+    const mine = new Set([
+      ...(await db.owned.where('setKey').equals(setKey).primaryKeys()),
+      ...(await db.wishlist.where('setKey').equals(setKey).primaryKeys()),
+    ] as string[])
+    for (const c of cards) {
+      const p = c.prices?.normal ?? c.prices?.foil
+      if (mine.has(c.key) && p != null) await recordPrice(c.key, p)
+    }
+  }
 }
 
 async function cardDetails(card: CardRec) {
@@ -69,6 +80,19 @@ export async function refreshCard(cardKey: string, force = false) {
   if (!force && card.priceAt && Date.now() - card.priceAt < DAY) return
   const upd = await cardDetails(card)
   await db.cards.update(cardKey, upd)
+  const p = upd.prices?.normal ?? Object.values(upd.prices ?? {}).find((x) => x != null)
+  if (p != null) await recordPrice(cardKey, p)
+}
+
+/** Aggiunge il prezzo di oggi allo storico della carta (uno al giorno) */
+export async function recordPrice(cardKey: string, p: number) {
+  const d = new Date().toLocaleDateString('sv-SE')
+  const h = (await db.prices.get(cardKey)) ?? { key: cardKey, points: [] }
+  const last = h.points[h.points.length - 1]
+  if (last?.d === d) last.p = p
+  else h.points.push({ d, p })
+  h.points = h.points.slice(-365)
+  await db.prices.put(h)
 }
 
 /** Aggiorna i prezzi delle carte possedute di un set */
@@ -125,6 +149,7 @@ export async function changeQty(card: CardRec, variant: Variant, delta: number) 
     qty[variant] = Math.max(0, (qty[variant] ?? 0) + delta)
     if (!qty[variant]) delete qty[variant]
     const total = Object.values(qty).reduce((a, b) => a + (b ?? 0), 0)
+    const lots = fitLots(o?.lots, qty)
     // anche a zero copie teniamo il record: serve alla sincronizzazione per sapere
     // che l'hai tolta (e quando), così l'altro dispositivo non la fa ricomparire
     await db.owned.put({
@@ -134,6 +159,7 @@ export async function changeQty(card: CardRec, variant: Variant, delta: number) 
       game: card.game,
       qty,
       total,
+      lots,
       updatedAt: Date.now(),
     })
   })
@@ -306,3 +332,60 @@ export async function quickAdd(card: CardRec, variant: Variant = 'normal') {
   const v = variant === 'normal' ? '' : ` · ${VARIANT_LABEL[variant]}`
   showToast(`${card.num} ${card.name} +1${v}`, { undo: () => changeQty(card, variant, -1) })
 }
+
+// ---------- dettagli delle copie e posizione ----------
+
+/** I gruppi di dettagli non possono descrivere più copie di quelle che hai */
+export function fitLots(lots: CopyLot[] | undefined, qty: OwnedRec['qty']): CopyLot[] | undefined {
+  if (!lots?.length) return lots
+  const left: Partial<Record<Variant, number>> = { ...qty }
+  const out: CopyLot[] = []
+  for (const l of lots) {
+    const n = Math.min(l.n, left[l.variant] ?? 0)
+    if (n > 0) {
+      out.push(n === l.n ? l : { ...l, n })
+      left[l.variant] = (left[l.variant] ?? 0) - n
+    }
+  }
+  return out
+}
+
+async function putOwned(card: CardRec, change: (o: OwnedRec) => OwnedRec) {
+  await db.transaction('rw', db.owned, async () => {
+    const o = (await db.owned.get(card.key)) ?? { cardKey: card.key, setKey: card.setKey, game: card.game, qty: {}, total: 0, updatedAt: 0 }
+    await db.owned.put({ ...change(o), updatedAt: Date.now() })
+  })
+}
+
+/** Aggiunge o modifica un gruppo di copie con dettagli */
+export async function saveLot(card: CardRec, lot: CopyLot) {
+  await putOwned(card, (o) => {
+    const lots = (o.lots ?? []).filter((l) => l.id !== lot.id)
+    // se descrivi più copie di quelle che hai, le aggiungiamo alla collezione
+    const assigned = lots.filter((l) => l.variant === lot.variant).reduce((a, l) => a + l.n, 0) + lot.n
+    const qty = { ...o.qty }
+    if ((qty[lot.variant] ?? 0) < assigned) qty[lot.variant] = assigned
+    const total = Object.values(qty).reduce((a, b) => a + (b ?? 0), 0)
+    return { ...o, qty, total, lots: [...lots, lot] }
+  })
+}
+
+export async function deleteLot(card: CardRec, id: string) {
+  await putOwned(card, (o) => ({ ...o, lots: (o.lots ?? []).filter((l) => l.id !== id) }))
+}
+
+export async function setCardLocation(card: CardRec, location?: string) {
+  await putOwned(card, (o) => ({ ...o, location: location?.trim() || undefined }))
+}
+
+/** Mette tutte le carte possedute di un set nella stessa posizione */
+export async function setSetLocation(setKey: string, location: string) {
+  const now = Date.now()
+  await db.owned
+    .where('setKey')
+    .equals(setKey)
+    .filter((o) => o.total > 0)
+    .modify({ location: location.trim() || undefined, updatedAt: now })
+}
+
+export const newLotId = () => Math.random().toString(36).slice(2, 9)

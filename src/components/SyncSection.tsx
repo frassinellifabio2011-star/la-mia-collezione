@@ -65,7 +65,7 @@ export function SyncSection() {
             Collega il tuo account Google: la collezione si sincronizzerà da sola tra i dispositivi. Fallo su ognuno
             (telefono e PC) con lo stesso account.
           </p>
-          <button className="btn" onClick={doConnect} disabled={busy}>
+          <button className="btn" data-reconnect onClick={doConnect} disabled={busy}>
             {busy ? <Loader2 className="spin" /> : <Link2 />}
             Collega Google Drive
           </button>
@@ -86,7 +86,7 @@ export function SyncSection() {
           </div>
           <div className="row gap wrap" style={{ marginTop: 12 }}>
             {st.state === 'needs-auth' ? (
-              <button className="btn" onClick={doConnect} disabled={busy}>
+              <button className="btn" data-reconnect onClick={doConnect} disabled={busy}>
                 <Link2 />
                 Ricollegati
               </button>

@@ -142,6 +142,14 @@ export function Album({
                       {has ? (
                         <>
                           <CardImage card={c} key={`${c.key}-in`} />
+                          {o!.lots?.some((l) => l.grade) && (
+                            <span className="grade-badge">
+                              {(() => {
+                                const g = o!.lots!.filter((l) => l.grade).sort((a, b) => Number(b.grade!.score) - Number(a.grade!.score))[0].grade!
+                                return `${g.by} ${g.score}`
+                              })()}
+                            </span>
+                          )}
                           {o!.total > 1 && (
                             <span className="badge" key={o!.total}>
                               ×{o!.total}

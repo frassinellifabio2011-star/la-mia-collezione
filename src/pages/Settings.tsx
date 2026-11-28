@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, BarChart3, ChevronRight, Download, Info, MonitorSmartphone, Package, RefreshCw, Scale, TrendingUp, Upload } from 'lucide-react'
+import { Archive, BarChart3, ChevronRight, Download, FileSpreadsheet, Info, MonitorSmartphone, Package, RefreshCw, Scale, TrendingUp, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useRef, useState } from 'react'
 import { db, getMeta } from '../db'
@@ -87,6 +87,14 @@ export function Settings() {
           <span>
             <b>Mi conviene?</b>
             <small>Confronta un'offerta col valore di mercato</small>
+          </span>
+          <ChevronRight />
+        </Link>
+        <Link to="/importa" className="tool">
+          <FileSpreadsheet />
+          <span>
+            <b>Importa da file</b>
+            <small>CSV o Excel: Cardmarket, UnaCollezione, un tuo foglio</small>
           </span>
           <ChevronRight />
         </Link>

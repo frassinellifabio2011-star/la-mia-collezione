@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Clapperboard, Plus, ScanBarcode } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useEffect, useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db, type MovieFormat } from '../db'
 import { BarcodeScanner } from '../components/BarcodeScanner'
@@ -22,11 +22,10 @@ export function Movies() {
   const [sort, setSort] = useState<Sort>('recent')
   const [q, setQ] = useState('')
   const [scan, setScan] = useState(false)
-  const [open, setOpen] = useState<string | undefined>(() => {
-    const k = sessionStorage.getItem('openMovie') ?? undefined
-    sessionStorage.removeItem('openMovie')
-    return k
-  })
+  // dopo il salvataggio apriamo l'elemento appena creato. Il segnale si cancella solo
+  // dopo che la pagina è davvero comparsa (React può scartare il primo disegno)
+  const [open, setOpen] = useState<string | undefined>(() => sessionStorage.getItem('openMovie') ?? undefined)
+  useEffect(() => sessionStorage.removeItem('openMovie'), [])
 
   const list = useMemo(() => {
     const out = (all ?? []).filter(

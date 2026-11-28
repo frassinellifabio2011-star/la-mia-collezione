@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Brush, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db, type UniqueKind } from '../db'
 import { idx, SearchInput, useCountUp } from '../components/common'
@@ -16,12 +16,10 @@ export function Uniques() {
   const all = useLiveQuery(() => db.uniques.orderBy('createdAt').reverse().toArray())
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
-  // dopo il salvataggio apriamo il pezzo appena creato (una volta sola)
-  const [open, setOpen] = useState<string | undefined>(() => {
-    const k = sessionStorage.getItem('openUnique') ?? undefined
-    sessionStorage.removeItem('openUnique')
-    return k
-  })
+  // dopo il salvataggio apriamo l'elemento appena creato. Il segnale si cancella solo
+  // dopo che la pagina è davvero comparsa (React può scartare il primo disegno)
+  const [open, setOpen] = useState<string | undefined>(() => sessionStorage.getItem('openUnique') ?? undefined)
+  useEffect(() => sessionStorage.removeItem('openUnique'), [])
 
   const list = useMemo(
     () =>
@@ -41,7 +39,7 @@ export function Uniques() {
     <div className="page-pad">
       <header className="uniques-head">
         <div>
-          <div className="eyebrow">Sketch card e alterazioni</div>
+          <div className="eyebrow">Sketch, alterazioni e sigillati</div>
           <h1>Pezzi unici</h1>
         </div>
         <Link to="/unici/nuovo" className="btn">
@@ -85,7 +83,7 @@ export function Uniques() {
       {all && all.length > 0 && (
         <>
           <div className="row gap wrap filters" style={{ marginTop: 18 }}>
-            {(['all', 'sketch', 'alterazione', 'altro'] as Filter[]).map((f) => (
+            {(['all', 'sketch', 'alterazione', 'sigillato', 'altro'] as Filter[]).map((f) => (
               <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
                 {f === 'all' ? 'Tutti' : KIND_LABEL[f]}
               </button>

@@ -4,6 +4,7 @@ import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from 're
 import { BrandMark, ToastHost } from './components/common'
 import { SidebarBottom, SidebarTop } from './components/Sidebar'
 import { useOnline } from './lib/install'
+import { LOCATIONS_LIST_ID, useLocations } from './lib/locations'
 import { Home } from './pages/Home'
 
 // le schermate meno usate si scaricano solo quando servono: l'app si apre prima
@@ -19,6 +20,8 @@ const MovieForm = lazy(() => import('./pages/MovieForm').then((m) => ({ default:
 const Shipments = lazy(() => import('./pages/Shipments').then((m) => ({ default: m.Shipments })))
 const ShipmentForm = lazy(() => import('./pages/ShipmentForm').then((m) => ({ default: m.ShipmentForm })))
 const DealPage = lazy(() => import('./pages/DealPage').then((m) => ({ default: m.DealPage })))
+const ImportPage = lazy(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
+const RecognizePage = lazy(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
 const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
@@ -28,12 +31,12 @@ const NAV = [
     to: '/esplora/pokemon',
     label: 'Carte',
     Icon: Layers,
-    match: (p: string) => /^\/(esplora|set|nuovo-set|cerca)/.test(p),
+    match: (p: string) => /^\/(esplora|set|nuovo-set|cerca|riconosci)/.test(p),
   },
   { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, match: (p: string) => p.startsWith('/bluray') },
   { to: '/unici', label: 'Unici', Icon: Brush, match: (p: string) => p.startsWith('/unici') },
   { to: '/liste', label: 'Liste', Icon: ListChecks, match: (p: string) => p.startsWith('/liste') },
-  { to: '/altro', label: 'Altro', Icon: Settings2, match: (p: string) => /^\/(altro|spedizioni|conviene)/.test(p) },
+  { to: '/altro', label: 'Altro', Icon: Settings2, match: (p: string) => /^\/(altro|spedizioni|conviene|importa)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -128,13 +131,27 @@ function Shell() {
               <Route path="/spedizioni/nuova" element={<ShipmentForm />} />
               <Route path="/spedizioni/:key" element={<ShipmentForm />} />
               <Route path="/conviene" element={<DealPage />} />
+              <Route path="/importa" element={<ImportPage />} />
+              <Route path="/riconosci" element={<RecognizePage />} />
               <Route path="*" element={<Home />} />
             </Routes>
           </Suspense>
         </div>
       </main>
       <ToastHost />
+      <LocationsDatalist />
     </div>
+  )
+}
+
+function LocationsDatalist() {
+  const locs = useLocations()
+  return (
+    <datalist id={LOCATIONS_LIST_ID}>
+      {locs.map((l) => (
+        <option key={l} value={l} />
+      ))}
+    </datalist>
   )
 }
 

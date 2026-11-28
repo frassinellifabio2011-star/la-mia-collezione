@@ -5,8 +5,9 @@ import { db, type UniqueKind } from '../db'
 import { Photo } from '../components/Photo'
 import { showToast } from '../lib/toast'
 import { KIND_LABEL, saveUnique, savePhoto } from '../lib/uniques'
+import { LOCATIONS_LIST_ID } from '../lib/locations'
 
-const KINDS: UniqueKind[] = ['sketch', 'alterazione', 'altro']
+const KINDS: UniqueKind[] = ['sketch', 'alterazione', 'sigillato', 'altro']
 
 const toNum = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')) || 0)
 
@@ -29,6 +30,8 @@ export function UniqueForm() {
   const [value, setValue] = useState('')
   const [acquiredAt, setAcquiredAt] = useState('')
   const [notes, setNotes] = useState('')
+  const [qty, setQty] = useState('1')
+  const [location, setLocation] = useState('')
   const [photos, setPhotos] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   // foto caricate in questa sessione: se annulli le cancelliamo
@@ -56,6 +59,8 @@ export function UniqueForm() {
       setValue(u.value?.toString() ?? '')
       setAcquiredAt(u.acquiredAt ?? '')
       setNotes(u.notes ?? '')
+      setQty(String(u.qty ?? 1))
+      setLocation(u.location ?? '')
       setPhotos(u.photos)
       setLoaded(true)
     })
@@ -90,6 +95,8 @@ export function UniqueForm() {
       value: toNum(value),
       acquiredAt: acquiredAt || undefined,
       notes: notes.trim() || undefined,
+      qty: kind === 'sigillato' ? Math.max(1, Number(qty) || 1) : undefined,
+      location: location.trim() || undefined,
       photos,
     })
     showToast(editKey ? 'Modifiche salvate' : 'Pezzo aggiunto alla galleria')
@@ -111,11 +118,11 @@ export function UniqueForm() {
         </div>
       </header>
 
-      <div className="segmented three" style={{ marginBottom: 18 }}>
+      <div className="segmented four" style={{ marginBottom: 18 }}>
         <span className="seg-pill" style={{ transform: `translateX(${KINDS.indexOf(kind) * 100}%)` }} />
         {KINDS.map((k) => (
           <button key={k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
-            {KIND_LABEL[k]}
+            {k === 'sketch' ? 'Sketch' : KIND_LABEL[k]}
           </button>
         ))}
       </div>
@@ -164,7 +171,7 @@ export function UniqueForm() {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={kind === 'alterazione' ? 'es. Charizard full art alterato' : 'es. Cuphead – sketch a china'}
+          placeholder={kind === 'alterazione' ? 'es. Charizard full art alterato' : kind === 'sigillato' ? 'es. Elite Trainer Box 151' : 'es. Cuphead – sketch a china'}
         />
       </label>
 
@@ -179,7 +186,14 @@ export function UniqueForm() {
         </label>
       </div>
 
-      {kind !== 'sketch' && (
+      {kind === 'sigillato' && (
+        <label className="field narrow">
+          <span>Quanti ne hai</span>
+          <input inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} />
+        </label>
+      )}
+
+      {kind === 'alterazione' && (
         <label className="field">
           <span>Carta originale</span>
           <input value={baseCard} onChange={(e) => setBaseCard(e.target.value)} placeholder="es. Charizard ex 199/165 – 151" />
@@ -199,14 +213,19 @@ export function UniqueForm() {
 
       <div className="two-col">
         <label className="field">
-          <span>Pagato (€)</span>
+          <span>{kind === 'sigillato' ? 'Pagato per pezzo (€)' : 'Pagato (€)'}</span>
           <input inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder="0,00" />
         </label>
         <label className="field">
-          <span>Valore stimato (€)</span>
+          <span>{kind === 'sigillato' ? 'Valore per pezzo (€)' : 'Valore stimato (€)'}</span>
           <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" />
         </label>
       </div>
+
+      <label className="field">
+        <span>Dove si trova</span>
+        <input list={LOCATIONS_LIST_ID} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="es. Vetrinetta" />
+      </label>
 
       <label className="field">
         <span>Note</span>

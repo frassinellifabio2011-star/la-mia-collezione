@@ -10,6 +10,8 @@ import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
 import { euro, ownedValue, priceFor, timeAgo, VARIANT_LABEL, VARIANTS } from '../lib/value'
 import { CardImage } from './CardImage'
+import { CopiesBox } from './CopiesBox'
+import { PriceTrend } from './PriceTrend'
 import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
 
@@ -143,6 +145,8 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
               })}
             </div>
 
+            {(owned?.total ?? 0) > 0 && <CopiesBox card={card} owned={owned} />}
+
             <div>
               <div className="price-box">
                 <div>
@@ -164,6 +168,8 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
               )}
               {error && <p className="error small">{error}</p>}
             </div>
+
+            {card.game !== 'custom' && <PriceTrend card={card} />}
 
             <div>
               <label className="field">
@@ -190,7 +196,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
                     inputMode="decimal"
                     step="0.01"
                     min="0"
-                    defaultValue={owned?.paid ?? ''}
+                    defaultValue={owned?.paid != null ? Math.round(owned.paid * 100) / 100 : ''}
                     key={`paid-${card.key}-${owned ? 1 : 0}`}
                     onBlur={(e) => {
                       const v = e.target.value.replace(',', '.')

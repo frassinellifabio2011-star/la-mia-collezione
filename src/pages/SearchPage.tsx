@@ -49,7 +49,8 @@ export function SearchPage() {
   useEffect(() => setParams(q ? { q } : {}, { replace: true }), [q, setParams])
 
   const local = useLiveQuery(() => (q.length >= 2 ? searchLocal(q) : undefined), [q])
-  const owned = useLiveQuery(async () => new Map((await db.owned.toArray()).map((o) => [o.cardKey, o.total])))
+  const ownedRecs = useLiveQuery(async () => new Map((await db.owned.toArray()).map((o) => [o.cardKey, o])))
+  const owned = ownedRecs && new Map([...ownedRecs].map(([k, o]) => [k, o.total]))
 
   // ricerca online (Pokémon in italiano + Magic), in parallelo
   useEffect(() => {
@@ -97,6 +98,12 @@ export function SearchPage() {
           <br />
           {c.setName} · {c.num}
           {price != null ? ` · ${euro(price)}` : ''}
+          {n > 0 && ownedRecs?.get(c.key)?.location && (
+            <>
+              <br />
+              <span className="loc-line">{ownedRecs.get(c.key)!.location}</span>
+            </>
+          )}
         </span>
       </button>
     )

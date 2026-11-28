@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, ClipboardCopy, Download, Eraser, Ghost, List, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
+import { BookOpen, ChevronLeft, ClipboardCopy, Download, Eraser, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { CardRec, OwnedRec } from '../db'
@@ -7,8 +7,9 @@ import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { Progress, SearchInput, SetIcon, useCountUp } from '../components/common'
 import { QuickBar } from '../components/QuickBar'
-import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, quickAdd, refreshSetPrices } from '../lib/catalog'
+import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, quickAdd, refreshSetPrices, setSetLocation } from '../lib/catalog'
 import { haptic, showToast } from '../lib/toast'
+import { shareAsImages } from '../lib/shareImage'
 import { useSetData } from '../lib/summary'
 import { euro, ownedValue, priceFor, VARIANTS } from '../lib/value'
 
@@ -192,6 +193,34 @@ export function SetPage() {
               >
                 <ClipboardCopy />
                 Copia la lista delle mancanti
+              </button>
+              <button
+                onClick={async (e) => {
+                  closeMenu(e)
+                  const loc = prompt('Dove tieni le carte di questo set? (es. Raccoglitore rosso)')
+                  if (loc == null) return
+                  await setSetLocation(setKey, loc)
+                  showToast(loc.trim() ? `Carte del set in: ${loc.trim()}` : 'Posizione tolta')
+                }}
+              >
+                <MapPin />
+                Dove tieni questo set
+              </button>
+              <button
+                onClick={async (e) => {
+                  closeMenu(e)
+                  const miss = cards.filter((c) => !(owned.get(c.key)?.total ?? 0))
+                  if (!miss.length) return showToast('Non ti manca nessuna carta!')
+                  showToast('Preparo l’immagine…')
+                  await shareAsImages(
+                    `Cerco: ${set.name}`,
+                    `${miss.length} carte mancanti${set.code ? ` · ${set.code}` : ''}`,
+                    miss.map((c) => ({ card: c, line1: `${c.num} ${c.name}`, line2: priceFor(c) != null ? euro(priceFor(c)) : undefined })),
+                  ).catch(() => showToast('Non riesco a creare l’immagine', { tone: 'error' }))
+                }}
+              >
+                <ImageDown />
+                Condividi le mancanti come immagine
               </button>
               {set.game !== 'custom' && (
                 <button

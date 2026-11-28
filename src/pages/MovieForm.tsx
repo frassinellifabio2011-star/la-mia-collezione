@@ -3,6 +3,7 @@ import { Camera, Check, ChevronLeft, ImagePlus, Loader2, ScanBarcode, Search, St
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { db, type MovieFormat } from '../db'
+import { LOCATIONS_LIST_ID } from '../lib/locations'
 import { BarcodeScanner } from '../components/BarcodeScanner'
 import { Photo } from '../components/Photo'
 import { CONDITIONS, EDITIONS, FORMAT_LABEL, saveCoverFromUrl, saveMovie, searchFilms, type FilmHit } from '../lib/movies'
@@ -32,6 +33,7 @@ export function MovieForm() {
   const [paid, setPaid] = useState('')
   const [value, setValue] = useState('')
   const [notes, setNotes] = useState('')
+  const [location, setLocation] = useState('')
   const [photos, setPhotos] = useState<string[]>([])
   const [wikiId, setWikiId] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -72,6 +74,7 @@ export function MovieForm() {
       setPaid(m.paid?.toString() ?? '')
       setValue(m.value?.toString() ?? '')
       setNotes(m.notes ?? '')
+      setLocation(m.location ?? '')
       setPhotos(m.photos)
       setWikiId(m.wikiId)
       setLoaded(true)
@@ -140,6 +143,7 @@ export function MovieForm() {
       paid: toNum(paid),
       value: toNum(value),
       notes: notes.trim() || undefined,
+      location: location.trim() || undefined,
     })
     showToast(editKey ? 'Modifiche salvate' : 'Aggiunto alla videoteca')
     sessionStorage.setItem('openMovie', key)
@@ -307,6 +311,11 @@ export function MovieForm() {
       <p className="muted small" style={{ marginTop: -4 }}>
         Per il valore guarda gli annunci venduti su eBay: trovi i link nella scheda del film.
       </p>
+
+      <label className="field">
+        <span>Dove si trova</span>
+        <input list={LOCATIONS_LIST_ID} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="es. Scaffale soggiorno" />
+      </label>
 
       <label className="field">
         <span>Note</span>

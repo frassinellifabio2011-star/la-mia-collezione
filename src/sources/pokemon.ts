@@ -38,6 +38,7 @@ export async function fetchPokemonSets(): Promise<SetRec[]> {
         id: s.id,
         name: s.name.trim(),
         total: s.cardCount?.total ?? 0,
+        official: s.cardCount?.official,
         logo: s.logo ? `${s.logo}.webp` : undefined,
         symbol: s.symbol ? `${s.symbol}.webp` : undefined,
         serieId: serie.id,
@@ -111,5 +112,6 @@ export async function fetchPokemonCardDetails(card: CardRec): Promise<Partial<Ca
       prices.holo = holo ?? normal
     }
   }
-  return { rarity: c.rarity, prices, priceAt: Date.now() }
+  const market = cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined
+  return { rarity: c.rarity, prices, market, priceAt: Date.now() }
 }

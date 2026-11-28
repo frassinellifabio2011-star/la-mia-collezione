@@ -3,7 +3,7 @@ import Dexie from 'dexie'
 import { useSyncExternalStore } from 'react'
 import { db, getMeta, setMeta } from '../db'
 import { loadSetCards } from '../lib/catalog'
-import { AuthError, DATA_FILE, download, getClientId, getToken, imageFileName, isImageFile, listFiles, remove, upload, wasConnected } from './drive'
+import { AuthError, connect, DATA_FILE, download, getClientId, getToken, imageFileName, isImageFile, listFiles, remove, upload, wasConnected } from './drive'
 import { mergeSnapshots, type Snapshot } from './merge'
 import { applySnapshot, buildSnapshot } from './snapshot'
 
@@ -20,6 +20,32 @@ const listeners = new Set<() => void>()
 function set(s: Partial<SyncStatus>) {
   status = { ...status, ...s }
   listeners.forEach((l) => l())
+  if (status.state === 'needs-auth') armReconnect()
+}
+
+// ---------- riconnessione automatica ----------
+// Google concede l'accesso per circa un'ora. Per rinnovarlo serve un tuo tocco
+// (i browser bloccano le finestre aperte senza un gesto): lo agganciamo al primo
+// tocco che fai nell'app, così non devi cercare il pulsante "Ricollegati".
+let armed = false
+let lastAttempt = 0
+function armReconnect() {
+  if (armed || !wasConnected() || Date.now() - lastAttempt < 10 * 60_000) return
+  armed = true
+  const onTap = (e: Event) => {
+    // il pulsante "Ricollegati" fa già da sé
+    if ((e.target as HTMLElement).closest?.('[data-reconnect]')) return
+    document.removeEventListener('pointerup', onTap, true)
+    armed = false
+    lastAttempt = Date.now()
+    connect(true)
+      .then(() => {
+        set({ state: 'idle', message: undefined })
+        return syncNow()
+      })
+      .catch(() => set({ state: 'needs-auth' }))
+  }
+  document.addEventListener('pointerup', onTap, true)
 }
 export function useSyncStatus() {
   return useSyncExternalStore(
@@ -129,8 +155,9 @@ export async function startAutoSync() {
 
   // dopo ogni modifica, sincronizza entro 20 secondi
   const schedule = () => {
-    if (applying || running || Date.now() < quietUntil || !getToken()) return
+    if (applying || running || Date.now() < quietUntil) return
     dirty = true
+    if (!getToken()) return set({ state: 'needs-auth' })
     clearTimeout(timer)
     timer = window.setTimeout(() => syncNow(), 20_000)
   }

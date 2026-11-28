@@ -5,6 +5,7 @@ import { resizeImage } from './image'
 export const KIND_LABEL: Record<UniqueKind, string> = {
   sketch: 'Sketch card',
   alterazione: 'Alterazione',
+  sigillato: 'Sigillato',
   altro: 'Altro',
 }
 
@@ -43,4 +44,4 @@ export async function deleteUnique(key: string) {
 }
 
 /** Valore di un pezzo unico: stima se c'è, altrimenti quanto l'hai pagato */
-export const uniqueValue = (u: UniqueRec) => u.value ?? u.paid ?? 0
+export const uniqueValue = (u: UniqueRec) => (u.value ?? u.paid ?? 0) * (u.qty ?? 1)

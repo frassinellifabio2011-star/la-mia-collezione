@@ -1,0 +1,144 @@
+// Riconoscimento di una carta dalla foto: leggiamo il testo stampato in basso
+// (numero "025/198", sigla del set "SVI"…) e cerchiamo le carte corrispondenti.
+// La lettura avviene sul dispositivo: la foto non viene inviata a nessun server.
+import { db, type CardRec, type Game, type SetRec } from '../db'
+import { ensureSetList, loadSetCards, normNum } from './catalog'
+
+export interface Reading {
+  num?: string // numero della carta (es. "25", "TG05")
+  total?: string // totale stampato (es. "198")
+  codes: string[] // possibili sigle del set lette sulla carta
+  text: string // testo grezzo letto
+}
+
+/** Prepara la foto: ritaglia la parte bassa, scala di grigi e contrasto */
+async function prepare(file: Blob): Promise<HTMLCanvasElement[]> {
+  const bmp = await createImageBitmap(file)
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height))
+  const w = Math.round(bmp.width * scale)
+  const h = Math.round(bmp.height * scale)
+  const make = (sy: number, sh: number) => {
+    const c = document.createElement('canvas')
+    c.width = w * 2
+    c.height = sh * 2
+    const ctx = c.getContext('2d')!
+    ctx.filter = 'grayscale(1) contrast(1.6)'
+    ctx.drawImage(bmp, 0, sy / scale, bmp.width, sh / scale, 0, 0, c.width, c.height)
+    return c
+  }
+  // prima la fascia in basso (dove sta il numero), poi tutta la carta
+  const out = [make(Math.round(h * 0.72), Math.round(h * 0.28)), make(0, h)]
+  bmp.close()
+  return out
+}
+
+let workerPromise: Promise<import('tesseract.js').Worker> | null = null
+async function getWorker(onProgress?: (p: number) => void) {
+  workerPromise ??= (async () => {
+    const { createWorker, PSM } = await import('tesseract.js')
+    const w = await createWorker('eng', 1, {
+      logger: (m: { status: string; progress: number }) => m.status === 'recognizing text' && onProgress?.(m.progress),
+    })
+    await w.setParameters({
+      tessedit_pageseg_mode: PSM.SPARSE_TEXT,
+      tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/★ ',
+    })
+    return w
+  })()
+  return workerPromise
+}
+
+export function parseReading(text: string): Reading {
+  const t = text.toUpperCase().replace(/[|]/g, '/').replace(/\s*\/\s*/g, '/')
+  const frac = t.match(/\b([A-Z]{0,3}\d{1,3})\/([A-Z]{0,3}\d{2,3})\b/)
+  // numero isolato (es. Magic "0123") se non c'è la frazione
+  const lone = frac ? undefined : t.match(/\b(\d{3,4})\b/)?.[1]
+  // sigle del set: il lettore a volte scambia lettere e cifre simili (5↔S, 1↔I, 0↔O…)
+  const LETTER: Record<string, string> = { '5': 'S', '1': 'I', '0': 'O', '8': 'B', '2': 'Z', '6': 'G', '4': 'A', '7': 'T' }
+  const raw = (t.match(/\b[A-Z0-9]{3,5}\b/g) ?? []).filter((c) => /[A-Z]/.test(c))
+  const codes = [
+    ...new Set(
+      raw.flatMap((c) => {
+        const fixed = c.replace(/[0-9]/g, (d) => LETTER[d] ?? d)
+        // "SVIIT": sigla attaccata alla lingua
+        const trimmed = fixed.length > 3 ? [fixed.slice(0, 3)] : []
+        return [c, fixed, ...trimmed]
+      }),
+    ),
+  ].filter((c) => c.length === 3 && !/^(EN|IT|DE|FR|ES|JP|PT|HP|GX|EX|THE|AND)$/.test(c))
+  return { num: frac?.[1] ?? lone, total: frac?.[2], codes, text }
+}
+
+/** Legge il testo della carta nella foto */
+export async function readCard(file: Blob, onProgress?: (p: number) => void): Promise<Reading> {
+  const worker = await getWorker(onProgress)
+  const regions = await prepare(file)
+  let best: Reading = { codes: [], text: '' }
+  for (const r of regions) {
+    const { data } = await worker.recognize(r)
+    const reading = parseReading(data.text)
+    if (reading.num) return { ...reading, codes: [...new Set([...reading.codes, ...best.codes])] }
+    best = { ...best, codes: [...best.codes, ...reading.codes], text: best.text + '\n' + data.text }
+  }
+  return best
+}
+
+/** Per i set Pokémon recenti scarichiamo una volta le sigle (SVI, PAL, MEW…) */
+async function ensurePokemonCodes() {
+  const sets = await db.sets.where('game').equals('pokemon').toArray()
+  const recentSeries = [...new Set(sets.sort((a, b) => (b.order ?? 0) - (a.order ?? 0)).map((s) => s.serieId))].slice(0, 3)
+  const missing = sets.filter((s) => !s.code && recentSeries.includes(s.serieId))
+  await Promise.all(
+    missing.map(async (s) => {
+      try {
+        const r = await fetch(`https://api.tcgdex.net/v2/it/sets/${encodeURIComponent(s.id)}`)
+        const d = await r.json()
+        if (d.abbreviation?.official) await db.sets.update(s.key, { code: d.abbreviation.official })
+      } catch {
+        /* pazienza: si va per numero e totale */
+      }
+    }),
+  )
+}
+
+export interface Candidate {
+  card: CardRec
+  set: SetRec
+  score: number // più alto = più probabile
+}
+
+/** Carte che corrispondono a quanto letto (o scritto a mano) */
+export async function findCandidates(r: Pick<Reading, 'num' | 'total' | 'codes'>, games: Game[] = ['pokemon', 'magic']): Promise<Candidate[]> {
+  if (!r.num) return []
+  for (const g of games) if (g !== 'custom') await ensureSetList(g)
+  if (games.includes('pokemon')) await ensurePokemonCodes()
+  const sets = (await db.sets.toArray()).filter((s) => games.includes(s.game))
+  const codes = new Set(r.codes.map((c) => c.toUpperCase()))
+  const total = r.total ? Number(r.total.replace(/\D/g, '')) : undefined
+
+  // set possibili: sigla letta sulla carta, oppure stesso numero ufficiale di carte
+  const scored = sets
+    .map((s) => {
+      let score = 0
+      if (s.code && codes.has(s.code.toUpperCase())) score += 10
+      if (total && s.official === total) score += 5
+      else if (total && s.total === total) score += 3
+      return { s, score }
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || (b.s.order ?? 0) - (a.s.order ?? 0))
+    .slice(0, 10)
+
+  const out: Candidate[] = []
+  for (const { s, score } of scored) {
+    try {
+      await loadSetCards(s.key)
+    } catch {
+      continue
+    }
+    const cards = await db.cards.where('setKey').equals(s.key).toArray()
+    const card = cards.find((c) => normNum(c.num) === normNum(r.num!))
+    if (card) out.push({ card, set: s, score })
+  }
+  return out.sort((a, b) => b.score - a.score)
+}

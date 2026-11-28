@@ -12,6 +12,7 @@ export interface SetRec {
   id: string
   name: string
   total: number
+  official?: number // numero stampato sulle carte (es. le "198" di 025/198)
   releaseDate?: string
   logo?: string
   symbol?: string
@@ -40,10 +41,24 @@ export interface CardRec {
   prices?: Partial<Record<Variant, number>> // prezzi di mercato in €
   priceAt?: number // quando abbiamo aggiornato i prezzi
   marketUrl?: string // link diretto a Cardmarket se disponibile
+  market?: { low?: number; avg1?: number; avg7?: number; avg30?: number } // dati Cardmarket (Pokémon)
   manualPrice?: number // prezzo inserito a mano (ha la precedenza)
   hasPhoto?: boolean // vecchie foto: chiave = chiave della carta
   photoKey?: string // foto caricata dall'utente (tabella images)
   userAt?: number // ultima modifica fatta da te (nome, prezzo manuale, foto…)
+}
+
+/** Un gruppo di copie identiche con i loro dettagli (lingua, condizioni, gradazione…) */
+export interface CopyLot {
+  id: string
+  variant: Variant
+  n: number // quante copie
+  lang?: string // IT, EN, JP…
+  cond?: string // MT, NM, EX…
+  firstEd?: boolean
+  grade?: { by: string; score: string; cert?: string } // es. PSA 10
+  value?: number // valore per copia (per le gradate, ha la precedenza sul prezzo di mercato)
+  location?: string
 }
 
 /** Le copie che possiedi di una carta */
@@ -55,11 +70,13 @@ export interface OwnedRec {
   total: number
   paid?: number // quanto l'hai pagata in totale
   notes?: string
+  lots?: CopyLot[] // dettagli facoltativi di alcune copie
+  location?: string // dove si trova (raccoglitore, scatola…)
   updatedAt: number
 }
 
 /** Pezzo unico: sketch card, alterazione o altro esemplare irripetibile */
-export type UniqueKind = 'sketch' | 'alterazione' | 'altro'
+export type UniqueKind = 'sketch' | 'alterazione' | 'sigillato' | 'altro'
 export interface UniqueRec {
   key: string // "unique:abc123"
   kind: UniqueKind
@@ -72,6 +89,8 @@ export interface UniqueRec {
   value?: number // valore stimato
   acquiredAt?: string // data (AAAA-MM-GG)
   notes?: string
+  qty?: number // per i sigillati: quanti ne hai (valore e prezzo sono per pezzo)
+  location?: string
   photos: string[] // chiavi nella tabella images (fronte, retro…)
   createdAt: number
   updatedAt?: number
@@ -106,6 +125,7 @@ export interface MovieRec {
   condition?: string // Sigillato, Come nuovo, Usato
   photos: string[] // copertina (e retro) nella tabella images
   wikiId?: string // pagina Wikipedia da cui abbiamo preso i dati
+  location?: string
   paid?: number
   value?: number
   notes?: string
@@ -132,6 +152,12 @@ export interface ShipmentRec {
   statusAt?: number // quando è cambiato lo stato l'ultima volta
 }
 
+/** Storico del prezzo di una carta: un punto al giorno */
+export interface PriceHistRec {
+  key: string // = chiave della carta
+  points: { d: string; p: number }[]
+}
+
 export interface ImageRec {
   key: string
   blob: Blob
@@ -151,6 +177,7 @@ class CollefabioneDB extends Dexie {
   wishlist!: EntityTable<WishRec, 'key'>
   movies!: EntityTable<MovieRec, 'key'>
   shipments!: EntityTable<ShipmentRec, 'key'>
+  prices!: EntityTable<PriceHistRec, 'key'>
   meta!: EntityTable<MetaRec, 'key'>
 
   constructor() {
@@ -174,6 +201,10 @@ class CollefabioneDB extends Dexie {
     this.version(4).stores({
       movies: 'key, ean, addedAt',
       shipments: 'key, direction, updatedAt',
+    })
+    // v5: storico dei prezzi delle carte
+    this.version(5).stores({
+      prices: 'key',
     })
   }
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../db'
 import { showToast } from '../lib/toast'
-import { deleteUnique, KIND_LABEL } from '../lib/uniques'
+import { deleteUnique, KIND_LABEL, uniqueValue } from '../lib/uniques'
 import { euro } from '../lib/value'
 import { Photo } from './Photo'
 import { Sheet } from './Sheet'
@@ -43,7 +43,9 @@ export function UniqueSheet({ uniqueKey, onClose, onNav }: { uniqueKey: string; 
     ['Artista', u.artist],
     ['Serie / gioco', u.franchise],
     ['Carta originale', u.baseCard],
-    ['Numerazione', u.edition],
+    ['Numerazione', u.kind === 'sigillato' ? undefined : u.edition],
+    ['Quantità', u.kind === 'sigillato' && (u.qty ?? 1) > 1 ? String(u.qty) : undefined],
+    ['Dove si trova', u.location],
     ['Acquistato il', u.acquiredAt ? new Date(u.acquiredAt).toLocaleDateString('it-IT') : undefined],
   ]
 
@@ -99,7 +101,12 @@ export function UniqueSheet({ uniqueKey, onClose, onNav }: { uniqueKey: string; 
             <div className="price-box">
               <div>
                 <div className="eyebrow">Valore stimato</div>
-                <div className="big num">{euro(u.value ?? u.paid)}</div>
+                <div className="big num">{euro(uniqueValue(u))}</div>
+                {(u.qty ?? 1) > 1 && (
+                  <div className="muted small num">
+                    {u.qty} × {euro(u.value ?? u.paid)}
+                  </div>
+                )}
               </div>
               {u.paid != null && (
                 <div className="right">
