@@ -1,10 +1,12 @@
-import { BarChart3, Brush, ChevronRight, Plus, Search, TrendingDown } from 'lucide-react'
+import { BarChart3, Brush, ChevronRight, Clapperboard, Package, Plus, Search, TrendingDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Game } from '../db'
 import { BrandMark, idx, SetRow, useCountUp } from '../components/common'
 import { Photo } from '../components/Photo'
 import { UniqueSheet } from '../components/UniqueSheet'
+import { MovieSheet } from '../components/MovieSheet'
+import { isDone } from '../lib/shipments'
 import { useCollectionSummary } from '../lib/summary'
 import { useWishlist } from '../lib/wishlist'
 import { recordSnapshot } from '../lib/stats'
@@ -36,6 +38,7 @@ function Stat({ value, label }: { value: number; label: string }) {
 export function Home() {
   const sum = useCollectionSummary()
   const [openUnique, setOpenUnique] = useState<string>()
+  const [openMovie, setOpenMovie] = useState<string>()
   const wishes = useWishlist()
   const deals = wishes?.filter((w) => w.below) ?? []
   // ogni apertura aggiorna il punto di oggi nello storico del valore
@@ -44,7 +47,9 @@ export function Home() {
   }, [sum])
   if (!sum) return <div className="page-pad" />
 
-  const empty = sum.copies === 0 && sum.sets.length === 0 && sum.uniques.length === 0
+  const empty = sum.copies === 0 && sum.sets.length === 0 && sum.uniques.length === 0 && sum.movies.length === 0
+  const incoming = sum.shipments.filter((s) => s.direction === 'in' && !isDone(s)).length
+  const toShip = sum.shipments.filter((s) => s.direction === 'out' && s.status === 0).length
   let i = 0
 
   return (
@@ -98,6 +103,21 @@ export function Home() {
         </Link>
       )}
 
+      {(incoming > 0 || toShip > 0) && (
+        <Link to={`/spedizioni?tab=${toShip > 0 ? 'out' : 'in'}`} className="deal-banner ship-banner">
+          <Package />
+          <span>
+            <b>
+              {[incoming > 0 && `${incoming} ${incoming === 1 ? 'pacco in arrivo' : 'pacchi in arrivo'}`, toShip > 0 && `${toShip} da spedire`]
+                .filter(Boolean)
+                .join(' · ')}
+            </b>
+            <small>Apri le spedizioni</small>
+          </span>
+          <ChevronRight />
+        </Link>
+      )}
+
       {empty && (
         <div className="empty-state">
           <p>La collezione è vuota. Apri un set e segna le carte che hai: le vedrai comparire qui.</p>
@@ -114,6 +134,30 @@ export function Home() {
             </Link>
           </div>
         </div>
+      )}
+
+      {sum.movies.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <Link to="/bluray">
+              <h2>
+                <span className="dot movies" />
+                Blu-ray
+              </h2>
+            </Link>
+            <span className="value num small">{euro(sum.moviesValue)}</span>
+          </div>
+          <div className="unique-strip">
+            {sum.movies.slice(0, 12).map((m, i) => (
+              <button key={m.key} className="strip-item movie-strip" style={idx(i)} onClick={() => setOpenMovie(m.key)}>
+                <Photo imageKey={m.photos[0]} alt={m.title} />
+              </button>
+            ))}
+            <Link to="/bluray/nuovo" className="strip-item movie-strip strip-add" aria-label="Aggiungi Blu-ray">
+              <Clapperboard />
+            </Link>
+          </div>
+        </section>
       )}
 
       {sum.uniques.length > 0 && (
@@ -168,6 +212,7 @@ export function Home() {
         )
       })}
 
+      {openMovie && <MovieSheet movieKey={openMovie} onClose={() => setOpenMovie(undefined)} />}
       {openUnique && <UniqueSheet uniqueKey={openUnique} onClose={() => setOpenUnique(undefined)} />}
 
       {!empty && (

@@ -93,6 +93,45 @@ export interface WishRec {
   updatedAt: number
 }
 
+/** Un Blu-ray (o DVD / 4K) della collezione */
+export type MovieFormat = 'bluray' | '4k' | 'dvd' | '3d'
+export interface MovieRec {
+  key: string // "movie:abc123"
+  title: string
+  ean?: string // codice a barre
+  year?: string
+  director?: string
+  format: MovieFormat
+  edition?: string // Standard, Steelbook, Limited…
+  condition?: string // Sigillato, Come nuovo, Usato
+  photos: string[] // copertina (e retro) nella tabella images
+  wikiId?: string // pagina Wikipedia da cui abbiamo preso i dati
+  paid?: number
+  value?: number
+  notes?: string
+  addedAt: number
+  updatedAt: number
+}
+
+/** Una spedizione in arrivo o in partenza */
+export type ShipDirection = 'in' | 'out'
+export interface ShipmentRec {
+  key: string // "ship:abc123"
+  direction: ShipDirection
+  title: string // cosa contiene
+  counterpart?: string // da chi / a chi
+  platform?: string // Vinted, eBay, Cardmarket…
+  carrier?: string // id del corriere
+  tracking?: string
+  cost?: number // spese di spedizione
+  amount?: number // valore dell'ordine / vendita
+  status: number // indice nel percorso (vedi lib/shipments)
+  notes?: string
+  createdAt: number
+  updatedAt: number
+  statusAt?: number // quando è cambiato lo stato l'ultima volta
+}
+
 export interface ImageRec {
   key: string
   blob: Blob
@@ -110,6 +149,8 @@ class CollefabioneDB extends Dexie {
   images!: EntityTable<ImageRec, 'key'>
   uniques!: EntityTable<UniqueRec, 'key'>
   wishlist!: EntityTable<WishRec, 'key'>
+  movies!: EntityTable<MovieRec, 'key'>
+  shipments!: EntityTable<ShipmentRec, 'key'>
   meta!: EntityTable<MetaRec, 'key'>
 
   constructor() {
@@ -128,6 +169,11 @@ class CollefabioneDB extends Dexie {
     // v3: lista dei desideri
     this.version(3).stores({
       wishlist: 'key, setKey, addedAt',
+    })
+    // v4: Blu-ray e spedizioni
+    this.version(4).stores({
+      movies: 'key, ean, addedAt',
+      shipments: 'key, direction, updatedAt',
     })
   }
 }

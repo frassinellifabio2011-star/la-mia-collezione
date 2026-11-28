@@ -1,4 +1,4 @@
-import { Brush, Library, ListChecks, Search, Settings2, WifiOff } from 'lucide-react'
+import { Brush, Clapperboard, Layers, Library, ListChecks, Settings2, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark, ToastHost } from './components/common'
@@ -14,6 +14,11 @@ const Uniques = lazy(() => import('./pages/Uniques').then((m) => ({ default: m.U
 const UniqueForm = lazy(() => import('./pages/UniqueForm').then((m) => ({ default: m.UniqueForm })))
 const Lists = lazy(() => import('./pages/Lists').then((m) => ({ default: m.Lists })))
 const NewSet = lazy(() => import('./pages/NewSet').then((m) => ({ default: m.NewSet })))
+const Movies = lazy(() => import('./pages/Movies').then((m) => ({ default: m.Movies })))
+const MovieForm = lazy(() => import('./pages/MovieForm').then((m) => ({ default: m.MovieForm })))
+const Shipments = lazy(() => import('./pages/Shipments').then((m) => ({ default: m.Shipments })))
+const ShipmentForm = lazy(() => import('./pages/ShipmentForm').then((m) => ({ default: m.ShipmentForm })))
+const DealPage = lazy(() => import('./pages/DealPage').then((m) => ({ default: m.DealPage })))
 const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
@@ -21,13 +26,14 @@ const NAV = [
   { to: '/', label: 'Collezione', Icon: Library, match: (p: string) => p === '/' || p.startsWith('/statistiche') },
   {
     to: '/esplora/pokemon',
-    label: 'Set',
-    Icon: Search,
+    label: 'Carte',
+    Icon: Layers,
     match: (p: string) => /^\/(esplora|set|nuovo-set|cerca)/.test(p),
   },
+  { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, match: (p: string) => p.startsWith('/bluray') },
   { to: '/unici', label: 'Unici', Icon: Brush, match: (p: string) => p.startsWith('/unici') },
   { to: '/liste', label: 'Liste', Icon: ListChecks, match: (p: string) => p.startsWith('/liste') },
-  { to: '/altro', label: 'Altro', Icon: Settings2, match: (p: string) => p.startsWith('/altro') },
+  { to: '/altro', label: 'Altro', Icon: Settings2, match: (p: string) => /^\/(altro|spedizioni|conviene)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -115,6 +121,13 @@ function Shell() {
               <Route path="/nuovo-set" element={<NewSet />} />
               <Route path="/altro" element={<Settings />} />
               <Route path="/statistiche" element={<StatsPage />} />
+              <Route path="/bluray" element={<Movies />} />
+              <Route path="/bluray/nuovo" element={<MovieForm />} />
+              <Route path="/bluray/:key" element={<MovieForm />} />
+              <Route path="/spedizioni" element={<Shipments />} />
+              <Route path="/spedizioni/nuova" element={<ShipmentForm />} />
+              <Route path="/spedizioni/:key" element={<ShipmentForm />} />
+              <Route path="/conviene" element={<DealPage />} />
               <Route path="*" element={<Home />} />
             </Routes>
           </Suspense>

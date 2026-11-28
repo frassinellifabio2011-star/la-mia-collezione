@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, ChevronLeft, ChevronRight, ExternalLink, Heart, Minus, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, ExternalLink, Heart, Minus, Pencil, Plus, RefreshCw, Scale, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { addTombstones, db, type CardRec, type Variant } from '../db'
 import { changeQty, deleteCustomCard, refreshCard, updateCardByUser, updateOwnedInfo } from '../lib/catalog'
@@ -21,6 +22,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
   const [error, setError] = useState<string>()
   const [editing, setEditing] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
 
   // aggiorna il prezzo quando apri la carta (al massimo una volta al giorno)
   useEffect(() => {
@@ -218,6 +220,10 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
                   <ExternalLink />
                 </a>
               ))}
+              <button className="chip accent-chip" onClick={() => navigate(`/conviene?card=${encodeURIComponent(card.key)}`, { replace: true })}>
+                <Scale />
+                Mi conviene?
+              </button>
             </div>
 
             {card.game === 'custom' && !editing && (

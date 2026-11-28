@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, Download, Info, MonitorSmartphone, RefreshCw, TrendingUp, Upload } from 'lucide-react'
+import { Archive, BarChart3, ChevronRight, Download, Info, MonitorSmartphone, Package, RefreshCw, Scale, TrendingUp, Upload } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useRef, useState } from 'react'
-import { getMeta } from '../db'
+import { db, getMeta } from '../db'
+import { isDone } from '../lib/shipments'
 import { downloadBlob, exportBackup, importBackup } from '../lib/backup'
 import { refreshAllPrices } from '../lib/catalog'
 import { SyncSection } from '../components/SyncSection'
@@ -13,6 +15,7 @@ export function Settings() {
   const [msg, setMsg] = useState<string>()
   const [busy, setBusy] = useState<'backup' | 'prices' | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const openShips = useLiveQuery(async () => (await db.shipments.toArray()).filter((s) => !isDone(s)).length)
   const canInstall = useCanInstall()
   const installed = isStandalone()
   const storage = useLiveQuery(async () => {
@@ -69,6 +72,35 @@ export function Settings() {
   return (
     <div className="page-pad narrow-page">
       <h1>Altro</h1>
+
+      <div className="tools">
+        <Link to="/spedizioni" className="tool">
+          <Package />
+          <span>
+            <b>Spedizioni</b>
+            <small>{openShips ? `${openShips} in corso` : 'Pacchi in arrivo e in partenza'}</small>
+          </span>
+          <ChevronRight />
+        </Link>
+        <Link to="/conviene" className="tool">
+          <Scale />
+          <span>
+            <b>Mi conviene?</b>
+            <small>Confronta un'offerta col valore di mercato</small>
+          </span>
+          <ChevronRight />
+        </Link>
+        <Link to="/statistiche" className="tool">
+          <BarChart3 />
+          <span>
+            <b>Statistiche</b>
+            <small>Valore nel tempo, top carte, set quasi completi</small>
+          </span>
+          <ChevronRight />
+        </Link>
+      </div>
+
+      <h2 className="settings-title">Impostazioni</h2>
 
       <SyncSection />
 

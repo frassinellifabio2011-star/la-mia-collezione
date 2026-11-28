@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
+import { movieValue } from './movies'
 import { uniqueValue } from './uniques'
 import { ownedValue } from './value'
 
@@ -33,13 +34,19 @@ export function useCollectionSummary() {
     const list = [...bySet.values()].sort((a, b) => b.value - a.value || a.set.name.localeCompare(b.set.name))
     const uniques = await db.uniques.orderBy('createdAt').reverse().toArray()
     const uniquesValue = uniques.reduce((a, u) => a + uniqueValue(u), 0)
+    const movies = await db.movies.orderBy('addedAt').reverse().toArray()
+    const moviesValue = movies.reduce((a, m) => a + movieValue(m), 0)
+    const shipments = await db.shipments.toArray()
     return {
       sets: list,
       uniques,
       uniquesValue,
+      movies,
+      moviesValue,
+      shipments,
       unique: list.reduce((a, s) => a + s.unique, 0),
       copies: list.reduce((a, s) => a + s.copies, 0),
-      value: list.reduce((a, s) => a + s.value, 0) + uniquesValue,
+      value: list.reduce((a, s) => a + s.value, 0) + uniquesValue + moviesValue,
       dupes: list.reduce((a, s) => a + s.dupes, 0),
     }
   })

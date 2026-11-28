@@ -33,10 +33,11 @@ export async function searchLocal(q: string) {
   const uniques = await db.uniques
     .filter((u: UniqueRec) => [u.title, u.artist, u.baseCard, u.franchise, u.notes].some((t) => matches(t, q)))
     .toArray()
+  const movies = await db.movies.filter((m) => [m.title, m.director, m.ean, m.notes].some((t) => matches(t, q))).toArray()
   const setKeys = [...new Set([...mine, ...custom].map((c) => c.setKey))]
   const sets = await db.sets.bulkGet(setKeys)
   const setNames = new Map(sets.filter(Boolean).map((s) => [s!.key, s!.name]))
-  return { mine, custom, uniques, setNames }
+  return { mine, custom, uniques, movies, setNames }
 }
 
 export async function searchPokemon(q: string): Promise<SearchHit[]> {

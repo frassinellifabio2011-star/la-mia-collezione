@@ -8,6 +8,8 @@ import { CardSheet } from '../components/CardSheet'
 import { idx, SearchInput } from '../components/common'
 import { Photo } from '../components/Photo'
 import { UniqueSheet } from '../components/UniqueSheet'
+import { MovieSheet } from '../components/MovieSheet'
+import { FORMAT_LABEL } from '../lib/movies'
 import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { KIND_LABEL } from '../lib/uniques'
@@ -41,6 +43,7 @@ export function SearchPage() {
   const [online, setOnline] = useState<Online>({ q: '' })
   const [openCard, setOpenCard] = useState<string>()
   const [openUnique, setOpenUnique] = useState<string>()
+  const [openMovie, setOpenMovie] = useState<string>()
   const [opening, setOpening] = useState<string>()
 
   useEffect(() => setParams(q ? { q } : {}, { replace: true }), [q, setParams])
@@ -101,7 +104,7 @@ export function SearchPage() {
 
   const pokemon = online.q === q ? online.pokemon ?? [] : []
   const magic = online.q === q ? online.magic ?? [] : []
-  const mineCount = (local?.mine.length ?? 0) + (local?.uniques.length ?? 0)
+  const mineCount = (local?.mine.length ?? 0) + (local?.uniques.length ?? 0) + (local?.movies.length ?? 0)
 
   return (
     <div className="page-pad">
@@ -139,6 +142,17 @@ export function SearchPage() {
             <span className="muted small num">{mineCount}</span>
           </div>
           <div className="mini-grid">
+            {local.movies.map((m, i) => (
+              <button key={m.key} className="mini-card" style={idx(i)} onClick={() => setOpenMovie(m.key)}>
+                <Photo imageKey={m.photos[0]} className="card-img" />
+                <span className="badge unique">{FORMAT_LABEL[m.format]}</span>
+                <span className="mini-label">
+                  <b>{m.title}</b>
+                  <br />
+                  {m.year ?? ''}
+                </span>
+              </button>
+            ))}
             {local.uniques.map((u, i) => (
               <button key={u.key} className="mini-card" style={idx(i)} onClick={() => setOpenUnique(u.key)}>
                 <Photo imageKey={u.photos[0]} className="card-img" />
@@ -207,6 +221,7 @@ export function SearchPage() {
       )}
 
       {openCard && <CardSheet cardKey={openCard} onClose={() => setOpenCard(undefined)} />}
+      {openMovie && <MovieSheet movieKey={openMovie} onClose={() => setOpenMovie(undefined)} />}
       {openUnique && <UniqueSheet uniqueKey={openUnique} onClose={() => setOpenUnique(undefined)} />}
     </div>
   )

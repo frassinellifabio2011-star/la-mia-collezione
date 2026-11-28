@@ -63,4 +63,18 @@ let n = 0; const ok = (m: string) => console.log('OK', ++n, m)
   assert.deepEqual(mergeSnapshots(a, b).tombstones, { x: 7, y: 9 }); ok('lapidi unite') }
 // 12. nessuna copia remota (primo avvio): resta tutto com'è
 { const a = base('tel', 10); a.owned = [own('k', 1, 1)]; assert.equal(mergeSnapshots(a, null), a); ok('primo caricamento') }
+// 13. Blu-ray e spedizioni: unione, modifica più recente e cancellazioni
+{ const mv = (key: string, title: string, updatedAt: number) => ({ key, title, format: 'bluray', photos: ['photo:' + key], addedAt: 1, updatedAt }) as any
+  const sh = (key: string, status: number, updatedAt: number) => ({ key, direction: 'in', title: 'Pacco', status, createdAt: 1, updatedAt }) as any
+  const a = base('tel', 10); a.movies = [mv('movie:a', 'Inception', 5), mv('movie:b', 'Vecchio', 5)]; a.shipments = [sh('ship:1', 1, 5)]
+  const b = base('pc', 12); b.movies = [mv('movie:c', 'Il gladiatore', 6)]; b.shipments = [sh('ship:1', 3, 9)]; b.tombstones = { 'movie:b': 8, 'photo:movie:b': 8 }
+  const m = mergeSnapshots(a, b)
+  assert.deepEqual(m.movies!.map((x) => x.title).sort(), ['Il gladiatore', 'Inception'])
+  assert.equal(m.shipments![0].status, 3)
+  assert.ok(m.images.includes('photo:movie:a') && !m.images.includes('photo:movie:b'))
+  ok('Blu-ray e spedizioni sincronizzati (con cancellazioni e foto)') }
+// 14. copia remota di una versione precedente (senza Blu-ray né spedizioni)
+{ const a = base('tel', 10); a.movies = [{ key: 'movie:a', title: 'X', format: 'bluray', photos: [], addedAt: 1, updatedAt: 1 } as any]
+  const b = base('pc', 12); delete (b as any).movies; delete (b as any).shipments
+  assert.equal(mergeSnapshots(a, b).movies!.length, 1); ok('compatibile con le copie della versione precedente') }
 console.log('TUTTI I TEST SUPERATI')

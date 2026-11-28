@@ -7,7 +7,7 @@
 //   la sua ultima modifica non ricompare
 // - i dati del catalogo (carte e set di Pokémon/Magic) non hanno data: se ce li
 //   hai già teniamo i tuoi, altrimenti prendiamo quelli dell'altro dispositivo
-import type { CardRec, OwnedRec, SetRec, UniqueRec, WishRec } from '../db'
+import type { CardRec, MovieRec, OwnedRec, SetRec, ShipmentRec, UniqueRec, WishRec } from '../db'
 import type { HistoryPoint } from '../lib/stats'
 
 export interface Snapshot {
@@ -20,6 +20,8 @@ export interface Snapshot {
   owned: OwnedRec[]
   uniques: UniqueRec[]
   wishlist: WishRec[]
+  movies?: MovieRec[]
+  shipments?: ShipmentRec[]
   tombstones: Record<string, number>
   history: HistoryPoint[]
   images: string[] // chiavi delle foto usate
@@ -87,10 +89,13 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapsh
 
   const uniques = mergeRecords(local.uniques, remote.uniques, (u) => u.key, (u) => u.updatedAt ?? u.createdAt, tombs)
   const wishlist = mergeRecords(local.wishlist, remote.wishlist, (w) => w.key, (w) => w.updatedAt, tombs, (w) => [`wish:${w.key}`])
+  const movies = mergeRecords(local.movies ?? [], remote.movies ?? [], (m) => m.key, (m) => m.updatedAt, tombs)
+  const shipments = mergeRecords(local.shipments ?? [], remote.shipments ?? [], (s) => s.key, (s) => s.updatedAt, tombs)
 
   // foto usate da ciò che è rimasto
   const images = new Set<string>()
   for (const u of uniques) u.photos.forEach((p) => images.add(p))
+  for (const m of movies) m.photos.forEach((p) => images.add(p))
   for (const c of cards) {
     if (c.photoKey) images.add(c.photoKey)
     else if (c.hasPhoto) images.add(c.key)
@@ -106,6 +111,8 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapsh
     owned,
     uniques,
     wishlist,
+    movies,
+    shipments,
     tombstones: tombs,
     history: mergeHistory(local.history, remote.history),
     images: [...images],

@@ -3144,3 +3144,631 @@ svg.filled {
   font-weight: 650;
   line-height: inherit;
 }
+
+/* ==========================================================
+   Pacchetto 3: Blu-ray, spedizioni, "Mi conviene?"
+   ========================================================== */
+.dot.movies {
+  background: #4fc3d9;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.chip.select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 13px;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.accent-chip {
+  border-color: var(--accent);
+  color: var(--accent);
+  cursor: pointer;
+}
+.warn-box {
+  margin: -4px 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+/* scaffale dei Blu-ray: custodie con la fascia del formato */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 16px 12px;
+}
+@media (min-width: 1000px) {
+  .shelf {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 22px 16px;
+  }
+}
+.movie {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+  animation: rise 0.5s var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 14) * 35ms);
+}
+.movie-cover {
+  position: relative;
+  aspect-ratio: 135 / 170;
+  border-radius: 6px 8px 8px 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow:
+    inset 6px 0 0 rgba(0, 0, 0, 0.18),
+    0 10px 22px -12px rgba(0, 0, 0, 0.6);
+  transition: transform 0.3s var(--ease);
+}
+.movie:hover .movie-cover {
+  transform: translateY(-4px) rotate(-1deg);
+}
+@media (pointer: coarse) {
+  .movie:hover .movie-cover {
+    transform: none;
+  }
+}
+.movie-cover .photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.movie-cover::after {
+  /* riflesso della custodia */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.18), transparent 35%);
+  pointer-events: none;
+}
+.movie-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 3px 6px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #1b6fd1;
+  z-index: 1;
+}
+.f-4k .movie-band {
+  background: #111;
+}
+.f-dvd .movie-band {
+  background: #6b6b6b;
+}
+.f-3d .movie-band {
+  background: #2b8f6a;
+}
+.kind-tag.steel {
+  top: auto;
+  bottom: 6px;
+  left: 6px;
+  background: linear-gradient(135deg, #d9dde2, #8d949c);
+  color: #15181b;
+}
+.movie-title {
+  margin-top: 8px;
+  font-weight: 650;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.movie-strip {
+  aspect-ratio: 135 / 170;
+}
+.movie-image .tilt-inner {
+  border-radius: 8px;
+}
+
+/* ricerca film */
+.film-search {
+  margin-bottom: 16px;
+}
+.film-search .search-wrap {
+  flex: 1;
+}
+.film-hits {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+.film-hit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+  animation: rise 0.35s var(--ease) both;
+}
+.film-hit:hover {
+  border-color: var(--accent);
+}
+.film-hit img,
+.film-noimg {
+  width: 46px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
+  background: var(--surface-2);
+}
+.film-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.film-pick {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+/* scanner */
+.scanner {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #000;
+  animation: fade 0.25s;
+}
+.scanner video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scanner-frame {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: min(80vw, 420px);
+  height: min(36vw, 190px);
+  transform: translate(-50%, -50%);
+  border-radius: 18px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+}
+.scanner-line {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+  animation: scanline 1.8s ease-in-out infinite alternate;
+}
+@keyframes scanline {
+  from {
+    top: 12%;
+  }
+  to {
+    top: 88%;
+  }
+}
+.scanner-top {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+}
+.scanner-btn {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+.scanner-btn.on {
+  background: #fff;
+  color: #000;
+}
+.scanner-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 18px calc(22px + env(safe-area-inset-bottom));
+  color: #fff;
+  text-align: center;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75) 30%);
+}
+.scanner-bottom p {
+  margin: 0 0 12px;
+}
+.scanner-error {
+  color: #ffb4a8;
+}
+.scanner-manual {
+  display: flex;
+  gap: 8px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.scanner-manual input {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+/* spedizioni */
+.ship-banner {
+  border-color: #4fc3d9;
+  background: color-mix(in srgb, #4fc3d9 12%, transparent);
+  margin-bottom: 14px;
+}
+.ship-banner > svg:first-child {
+  color: #4fc3d9;
+}
+.ship-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+@media (min-width: 1000px) {
+  .ship-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ship {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px;
+  animation: rise 0.45s var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 40ms);
+}
+.ship.done {
+  opacity: 0.75;
+}
+.ship-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ship-dir {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ship-dir.in {
+  background: color-mix(in srgb, #4fc3d9 16%, transparent);
+  color: #4fc3d9;
+}
+.ship-dir.out {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ship-dir svg {
+  width: 20px;
+  height: 20px;
+}
+.ship-main {
+  flex: 1;
+  min-width: 0;
+}
+.ship-title {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ship-steps {
+  display: flex;
+  margin: 16px 0 12px;
+}
+.ship-step {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  color: var(--faint);
+  text-align: center;
+}
+.ship-step::before {
+  /* tratto che collega le tappe */
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--line);
+}
+.ship-step:first-child::before {
+  display: none;
+}
+.ship-step.reached::before {
+  background: var(--accent);
+}
+.ship-dot {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--line);
+  border: 2px solid var(--surface);
+  z-index: 1;
+  transition: background 0.3s, transform 0.3s var(--spring);
+}
+.ship-step.reached .ship-dot {
+  background: var(--accent);
+}
+.ship-step.current .ship-dot {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.ship-step.reached {
+  color: var(--muted);
+}
+.ship-step.current {
+  color: var(--text);
+  font-weight: 650;
+}
+.ship.done .ship-step.reached::before,
+.ship.done .ship-step.reached .ship-dot {
+  background: var(--ok);
+}
+.ship-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* strumenti in "Altro" */
+.tools {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  transition: border-color 0.2s, transform 0.2s var(--ease);
+}
+.tool:hover {
+  border-color: var(--line);
+  transform: translateY(-2px);
+}
+.tool > svg:first-child {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+  flex: none;
+}
+.tool > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  width: 18px;
+  height: 18px;
+}
+.tool span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tool small {
+  color: var(--muted);
+}
+.settings-title {
+  margin: 28px 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* "Mi conviene?" */
+.deal-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.deal-item:first-of-type {
+  border-top: 0;
+}
+.deal-item .thumb {
+  width: 38px;
+  height: 53px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
+  font-size: 0.4rem;
+}
+.deal-free {
+  display: block;
+  background: var(--surface-2);
+}
+.deal-item-main {
+  flex: 1;
+  min-width: 0;
+}
+.deal-item-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deal-qty input {
+  width: 46px;
+  text-align: center;
+  padding: 8px 4px;
+}
+.deal-market input {
+  width: 86px;
+  padding: 8px;
+  text-align: right;
+}
+.item-picker {
+  margin-top: 12px;
+}
+.item-picker .search-wrap {
+  flex: 1;
+}
+.picker-grid {
+  margin-top: 12px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.verdict {
+  margin-top: 14px;
+  padding: 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  animation: pop 0.35s var(--spring);
+}
+.verdict p {
+  margin: 4px 0 14px;
+  color: var(--muted);
+}
+.verdict-label {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 800;
+}
+.v-great,
+.v-good {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+.v-great .verdict-label,
+.v-good .verdict-label {
+  color: var(--ok);
+}
+.v-fair {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+.v-fair .verdict-label {
+  color: var(--gold);
+}
+.v-bad {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.v-bad .verdict-label {
+  color: var(--danger);
+}
+.meter {
+  position: relative;
+  height: 10px;
+}
+.meter-zones {
+  display: flex;
+  gap: 2px;
+  height: 100%;
+}
+.meter-zones span {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--ok);
+  opacity: 0.85;
+}
+.meter-zones span:nth-child(2) {
+  opacity: 0.45;
+}
+.meter-zones span:nth-child(3) {
+  background: var(--gold);
+  flex: 0.75;
+}
+.meter-zones span:nth-child(4) {
+  background: var(--danger);
+  flex: 1.25;
+}
+.meter-mark {
+  position: absolute;
+  top: -5px;
+  width: 4px;
+  height: 20px;
+  margin-left: -2px;
+  border-radius: 3px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--surface);
+  transition: left 0.5s var(--spring);
+}
+.meter-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.deal-sum {
+  margin-top: 14px;
+}
+/* le immagini di Wikipedia non sono sempre locandine: le mostriamo intere */
+.movie-cover .photo,
+.movie-strip .photo {
+  object-fit: contain;
+  background: #0b0b0b;
+}
+.movie-image .photo {
+  background: #0b0b0b;
+}
+/* "Mi conviene?" su telefono: nome sopra, quantità e valore sotto */
+@media (max-width: 599px) {
+  .deal-item {
+    flex-wrap: wrap;
+  }
+  .deal-item-main {
+    flex: 1 1 calc(100% - 100px);
+  }
+  .deal-qty {
+    margin-left: 48px;
+  }
+  .deal-market {
+    flex: 1;
+  }
+  .deal-market input {
+    width: 100%;
+  }
+}

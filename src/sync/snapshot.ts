@@ -18,6 +18,8 @@ export async function buildSnapshot(): Promise<Snapshot> {
   const owned = await db.owned.toArray()
   const uniques = await db.uniques.toArray()
   const wishlist = await db.wishlist.toArray()
+  const movies = await db.movies.toArray()
+  const shipments = await db.shipments.toArray()
   const customSets = await db.sets.where('game').equals('custom').toArray()
   const ownedSetKeys = [...new Set(owned.filter((o) => o.total > 0).map((o) => o.setKey))]
   const catalogSets = (await db.sets.bulkGet(ownedSetKeys)).filter((s): s is SetRec => !!s && s.game !== 'custom')
@@ -32,6 +34,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
 
   const images = new Set<string>()
   uniques.forEach((u) => u.photos.forEach((p) => images.add(p)))
+  movies.forEach((m) => m.photos.forEach((p) => images.add(p)))
   for (const c of cards.values()) {
     if (c.photoKey) images.add(c.photoKey)
     else if (c.hasPhoto) images.add(c.key)
@@ -47,6 +50,8 @@ export async function buildSnapshot(): Promise<Snapshot> {
     owned,
     uniques,
     wishlist,
+    movies,
+    shipments,
     tombstones: (await getMeta<Record<string, number>>('tombstones')) ?? {},
     history: (await getMeta<HistoryPoint[]>('history')) ?? [],
     images: [...images],
@@ -64,7 +69,7 @@ export async function applySnapshot(local: Snapshot, merged: Snapshot) {
     return after.filter((r) => old.get(key(r)) !== JSON.stringify(r))
   }
 
-  await db.transaction('rw', [db.sets, db.cards, db.owned, db.uniques, db.wishlist, db.images, db.meta], async () => {
+  await db.transaction('rw', [db.sets, db.cards, db.owned, db.uniques, db.wishlist, db.movies, db.shipments, db.images, db.meta], async () => {
     // set e carte del catalogo già presenti in locale non vanno sovrascritti con dati più vecchi
     const setsToPut = changed(local.sets, merged.sets, (s) => s.key)
     for (const s of setsToPut) {
@@ -88,6 +93,12 @@ export async function applySnapshot(local: Snapshot, merged: Snapshot) {
     await db.uniques.bulkDelete(gone(local.uniques, merged.uniques, (u) => u.key))
     await db.wishlist.bulkPut(changed(local.wishlist, merged.wishlist, (w) => w.key))
     await db.wishlist.bulkDelete(gone(local.wishlist, merged.wishlist, (w) => w.key))
+    const lm = local.movies ?? [], mm = merged.movies ?? []
+    await db.movies.bulkPut(changed(lm, mm, (m) => m.key))
+    await db.movies.bulkDelete(gone(lm, mm, (m) => m.key))
+    const ls = local.shipments ?? [], ms = merged.shipments ?? []
+    await db.shipments.bulkPut(changed(ls, ms, (s) => s.key))
+    await db.shipments.bulkDelete(gone(ls, ms, (s) => s.key))
     // foto non più usate da nessuno
     await db.images.bulkDelete(gone(local.images.map((k) => ({ k })), merged.images.map((k) => ({ k })), (r) => r.k))
 

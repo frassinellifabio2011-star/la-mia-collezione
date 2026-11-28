@@ -1,6 +1,7 @@
 // Statistiche e storico del valore della collezione.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMeta, setMeta, type CardRec, type Game, type SetRec } from '../db'
+import { movieValue } from './movies'
 import { uniqueValue } from './uniques'
 import { ownedValue, priceFor } from './value'
 
@@ -39,7 +40,7 @@ export interface StatsData {
   spent: number // quanto hai speso (dove l'hai segnato)
   spentValue: number // valore attuale di ciò di cui conosci il prezzo pagato
   dupesValue: number
-  byGroup: { id: Game | 'uniques'; label: string; value: number }[]
+  byGroup: { id: Game | 'uniques' | 'movies'; label: string; value: number }[]
   top: { card: CardRec; set?: SetRec; qty: number; value: number; each?: number }[]
   near: { set: SetRec; have: number; total: number; missing: number; missingCost: number }[]
 }
@@ -83,6 +84,15 @@ export function useStats() {
       }
     }
     value += uniquesValue
+    const movies = await db.movies.toArray()
+    const moviesValue = movies.reduce((a, m) => a + movieValue(m), 0)
+    value += moviesValue
+    for (const m of movies) {
+      if (m.paid != null) {
+        spent += m.paid
+        spentValue += movieValue(m)
+      }
+    }
 
     // set più vicini al completamento
     const near: StatsData['near'] = []
@@ -117,6 +127,7 @@ export function useStats() {
         { id: 'magic' as const, label: 'Magic', value: groups.magic },
         { id: 'custom' as const, label: 'Le mie serie', value: groups.custom },
         { id: 'uniques' as const, label: 'Pezzi unici', value: uniquesValue },
+        { id: 'movies' as const, label: 'Blu-ray', value: moviesValue },
       ]
         .filter((g) => g.value > 0)
         .sort((a, b) => b.value - a.value),
