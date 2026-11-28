@@ -1,0 +1,152 @@
+import { Brush, ChevronRight, Plus, Search } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { Game } from '../db'
+import { BrandMark, idx, SetRow, useCountUp } from '../components/common'
+import { Photo } from '../components/Photo'
+import { UniqueSheet } from '../components/UniqueSheet'
+import { useCollectionSummary } from '../lib/summary'
+import { euro, GAME_LABEL } from '../lib/value'
+
+const ORDER: Game[] = ['pokemon', 'magic', 'custom']
+
+function HeroValue({ value }: { value: number }) {
+  const v = useCountUp(value, 1100)
+  const [int, dec] = euro(v).replace(/\s?€/, '').split(',')
+  return (
+    <div className="hero-value num">
+      {int}
+      <span className="cents">,{dec} €</span>
+    </div>
+  )
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  const v = useCountUp(value)
+  return (
+    <>
+      <div className="stat-num num">{Math.round(v).toLocaleString('it-IT')}</div>
+      <div className="stat-label">{label}</div>
+    </>
+  )
+}
+
+export function Home() {
+  const sum = useCollectionSummary()
+  const [openUnique, setOpenUnique] = useState<string>()
+  if (!sum) return <div className="page-pad" />
+
+  const empty = sum.copies === 0 && sum.sets.length === 0 && sum.uniques.length === 0
+  let i = 0
+
+  return (
+    <div className="page-pad">
+      <header className="hero">
+        <div className="brand">
+          <BrandMark />
+          <h1>Collefabione</h1>
+          <Link to="/cerca" className="btn ghost icon brand-search" aria-label="Cerca una carta">
+            <Search />
+          </Link>
+        </div>
+        <div className="eyebrow">Valore della collezione</div>
+        <HeroValue value={sum.value} />
+        <div className="stats">
+          <div className="stat">
+            <Stat value={sum.unique} label="carte diverse" />
+          </div>
+          <div className="stat">
+            <Stat value={sum.copies} label="copie totali" />
+          </div>
+          <Link to="/liste?tab=doppie" className="stat">
+            <div className="stat-num num">{sum.dupes.toLocaleString('it-IT')}</div>
+            <div className="stat-label">
+              doppie <ChevronRight />
+            </div>
+          </Link>
+        </div>
+      </header>
+
+      {empty && (
+        <div className="empty-state">
+          <p>La collezione è vuota. Apri un set e segna le carte che hai: le vedrai comparire qui.</p>
+          <div className="row gap wrap center">
+            <Link to="/esplora/pokemon" className="btn">
+              Set Pokémon
+            </Link>
+            <Link to="/esplora/magic" className="btn ghost">
+              Set Magic
+            </Link>
+            <Link to="/nuovo-set" className="btn ghost">
+              <Plus />
+              Crea set
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {sum.uniques.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <Link to="/unici">
+              <h2>
+                <span className="dot unique" />
+                Pezzi unici
+              </h2>
+            </Link>
+            <span className="value num small">{euro(sum.uniquesValue)}</span>
+          </div>
+          <div className="unique-strip">
+            {sum.uniques.slice(0, 12).map((u, i) => (
+              <button key={u.key} className="strip-item" style={idx(i)} onClick={() => setOpenUnique(u.key)}>
+                <Photo imageKey={u.photos[0]} alt={u.title} />
+              </button>
+            ))}
+            <Link to="/unici/nuovo" className="strip-item strip-add" aria-label="Aggiungi pezzo unico">
+              <Brush />
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {ORDER.map((g) => {
+        const list = sum.sets.filter((s) => s.set.game === g)
+        if (list.length === 0) return null
+        const value = list.reduce((a, s) => a + s.value, 0)
+        return (
+          <section key={g} className="section">
+            <div className="section-head">
+              <h2>
+                <span className={`dot ${g}`} />
+                {GAME_LABEL[g]}
+              </h2>
+              <span className="value num small">{euro(value)}</span>
+            </div>
+            <div className="set-list">
+              {list.map((s) => (
+                <SetRow
+                  key={s.set.key}
+                  i={i++}
+                  set={s.set}
+                  unique={s.unique}
+                  extra={<span className="value-tag num">{s.value > 0 ? euro(s.value) : ''}</span>}
+                />
+              ))}
+            </div>
+          </section>
+        )
+      })}
+
+      {openUnique && <UniqueSheet uniqueKey={openUnique} onClose={() => setOpenUnique(undefined)} />}
+
+      {!empty && (
+        <div className="row gap wrap center section">
+          <Link to="/esplora/pokemon" className="btn ghost">
+            <Plus />
+            Aggiungi un set
+          </Link>
+        </div>
+      )}
+    </div>
+  )
+}

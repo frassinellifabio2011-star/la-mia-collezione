@@ -1,0 +1,129 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Check, ClipboardCopy } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
+import { CardImage } from '../components/CardImage'
+import { CardSheet } from '../components/CardSheet'
+import { idx, setUrl } from '../components/common'
+import { euro, priceFor } from '../lib/value'
+
+interface Group {
+  set: SetRec
+  items: { card: CardRec; owned?: OwnedRec; extra: number }[]
+}
+
+/** Mancolista (carte che ti mancano nei set iniziati) e doppie (da scambiare o vendere) */
+export function Lists() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'doppie' ? 'doppie' : 'mancanti'
+  const [open, setOpen] = useState<string>()
+  const [copied, setCopied] = useState(false)
+
+  const groups = useLiveQuery(async () => {
+    const owned = await db.owned.toArray()
+    const ownedMap = new Map(owned.map((o) => [o.cardKey, o]))
+    const setKeys = [...new Set(owned.filter((o) => o.total > 0).map((o) => o.setKey))]
+    const sets = (await db.sets.bulkGet(setKeys)).filter(Boolean) as SetRec[]
+    const out: Group[] = []
+    for (const set of sets.sort((a, b) => a.name.localeCompare(b.name))) {
+      const cards = await db.cards.where('setKey').equals(set.key).sortBy('idx')
+      const items =
+        tab === 'mancanti'
+          ? cards.filter((c) => !(ownedMap.get(c.key)?.total ?? 0)).map((c) => ({ card: c, extra: 1 }))
+          : cards
+              .filter((c) => (ownedMap.get(c.key)?.total ?? 0) > 1)
+              .map((c) => ({ card: c, owned: ownedMap.get(c.key), extra: ownedMap.get(c.key)!.total - 1 }))
+      if (items.length) out.push({ set, items })
+    }
+    return out
+  }, [tab])
+
+  const totalCount = groups?.reduce((a, g) => a + g.items.reduce((b, i) => b + i.extra, 0), 0) ?? 0
+  const totalValue = groups?.reduce((a, g) => a + g.items.reduce((b, i) => b + i.extra * (priceFor(i.card) ?? 0), 0), 0) ?? 0
+
+  const copy = async () => {
+    if (!groups) return
+    const title = tab === 'mancanti' ? 'CERCO' : 'HO DOPPIE (scambio/vendo)'
+    const text =
+      `${title}\n\n` +
+      groups
+        .map(
+          (g) =>
+            `${g.set.name}${g.set.code ? ` (${g.set.code})` : ''}\n` +
+            g.items.map((i) => `  ${i.card.num} ${i.card.name}${i.extra > 1 ? ` ×${i.extra}` : ''}`).join('\n'),
+        )
+        .join('\n\n')
+    await navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <div className="page-pad">
+      <div className="tabs">
+        <button className={`tab ${tab === 'mancanti' ? 'active' : ''}`} onClick={() => setParams({})}>
+          Mancolista
+        </button>
+        <button className={`tab ${tab === 'doppie' ? 'active' : ''}`} onClick={() => setParams({ tab: 'doppie' })}>
+          Doppie
+        </button>
+      </div>
+
+      <div className="list-summary">
+        <div>
+          <div className="eyebrow">{tab === 'mancanti' ? 'Carte mancanti' : 'Copie in più'}</div>
+          <div className="num">{totalCount.toLocaleString('it-IT')}</div>
+          <div className="muted small" style={{ marginTop: 4 }}>
+            {tab === 'mancanti' ? 'Costo stimato' : 'Valore'} <span className="num">{euro(totalValue)}</span>
+            {tab === 'mancanti' ? ' (solo carte con prezzo noto)' : ''}
+          </div>
+        </div>
+        <button className="btn small" onClick={copy} disabled={!groups?.length}>
+          {copied ? <Check /> : <ClipboardCopy />}
+          {copied ? 'Copiata' : 'Copia lista'}
+        </button>
+      </div>
+      <p className="muted small">
+        {tab === 'mancanti'
+          ? 'Solo i set in cui hai almeno una carta. Copia la lista e incollala su Vinted, Kyub o nelle chat di scambio.'
+          : 'Le copie oltre la prima di ogni carta, pronte per scambi o vendite.'}
+      </p>
+
+      {groups?.length === 0 && (
+        <div className="empty-state">
+          <p>{tab === 'mancanti' ? 'Non hai ancora iniziato nessun set.' : 'Nessuna carta doppia, per ora.'}</p>
+        </div>
+      )}
+
+      {groups?.map((g) => (
+        <section key={g.set.key} className="section">
+          <div className="section-head">
+            <Link to={setUrl(g.set.key)}>
+              <h3>{g.set.name}</h3>
+            </Link>
+            <span className="muted small num">{g.items.reduce((a, i) => a + i.extra, 0)}</span>
+          </div>
+          <div className="mini-grid">
+            {g.items.map((it, i) => (
+              <button
+                key={it.card.key}
+                className={`mini-card ${tab === 'mancanti' ? 'missing' : ''}`}
+                style={idx(i)}
+                onClick={() => setOpen(it.card.key)}
+              >
+                <CardImage card={it.card} />
+                {tab === 'doppie' && <span className="badge">+{it.extra}</span>}
+                <span className="mini-label num">
+                  {it.card.num} · {euro(priceFor(it.card))}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+    </div>
+  )
+}

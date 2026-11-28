@@ -1,0 +1,213 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ChevronLeft, Loader2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { db, type CardRec } from '../db'
+import { CardImage, type CardLike } from '../components/CardImage'
+import { CardSheet } from '../components/CardSheet'
+import { idx, SearchInput } from '../components/common'
+import { Photo } from '../components/Photo'
+import { UniqueSheet } from '../components/UniqueSheet'
+import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
+import { showToast } from '../lib/toast'
+import { KIND_LABEL } from '../lib/uniques'
+import { euro, priceFor } from '../lib/value'
+
+type Scope = 'all' | 'pokemon' | 'magic'
+
+function useDebounced<T>(value: T, ms = 350) {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return v
+}
+
+interface Online {
+  q: string
+  pokemon?: SearchHit[]
+  magic?: SearchHit[]
+  error?: string
+}
+
+/** Cerca una carta in tutti i set: nella collezione e online */
+export function SearchPage() {
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const [text, setText] = useState(params.get('q') ?? '')
+  const [scope, setScope] = useState<Scope>('all')
+  const q = useDebounced(text.trim())
+  const [online, setOnline] = useState<Online>({ q: '' })
+  const [openCard, setOpenCard] = useState<string>()
+  const [openUnique, setOpenUnique] = useState<string>()
+  const [opening, setOpening] = useState<string>()
+
+  useEffect(() => setParams(q ? { q } : {}, { replace: true }), [q, setParams])
+
+  const local = useLiveQuery(() => (q.length >= 2 ? searchLocal(q) : undefined), [q])
+  const owned = useLiveQuery(async () => new Map((await db.owned.toArray()).map((o) => [o.cardKey, o.total])))
+
+  // ricerca online (Pokémon in italiano + Magic), in parallelo
+  useEffect(() => {
+    if (q.length < 3) return
+    let alive = true
+    Promise.allSettled([searchPokemon(q), searchMagic(q)]).then(([p, m]) => {
+      if (!alive) return
+      setOnline({
+        q,
+        pokemon: p.status === 'fulfilled' ? p.value : [],
+        magic: m.status === 'fulfilled' ? m.value : [],
+        error: p.status === 'rejected' && m.status === 'rejected' ? 'Ricerca online non disponibile: sei offline?' : undefined,
+      })
+    })
+    return () => {
+      alive = false
+    }
+  }, [q])
+  const loadingOnline = q.length >= 3 && online.q !== q
+
+  const openHit = async (hit: SearchHit) => {
+    setOpening(hit.key)
+    try {
+      if (await prepareHit(hit)) setOpenCard(hit.key)
+      else showToast('Carta non trovata nel set', { tone: 'error' })
+    } catch {
+      showToast('Non riesco a scaricare il set: sei offline?', { tone: 'error' })
+    }
+    setOpening(undefined)
+  }
+
+  const tile = (c: CardLike & { setName?: string }, onClick: () => void, price?: number, i = 0) => {
+    const n = owned?.get(c.key) ?? 0
+    return (
+      <button key={c.key} className={`mini-card ${n ? '' : 'not-owned'}`} style={idx(i)} onClick={onClick}>
+        <CardImage card={c} />
+        {n > 0 && <span className="badge">×{n}</span>}
+        {opening === c.key && (
+          <span className="tile-loading">
+            <Loader2 className="spin" />
+          </span>
+        )}
+        <span className="mini-label">
+          <b>{c.name}</b>
+          <br />
+          {c.setName} · {c.num}
+          {price != null ? ` · ${euro(price)}` : ''}
+        </span>
+      </button>
+    )
+  }
+
+  const pokemon = online.q === q ? online.pokemon ?? [] : []
+  const magic = online.q === q ? online.magic ?? [] : []
+  const mineCount = (local?.mine.length ?? 0) + (local?.uniques.length ?? 0)
+
+  return (
+    <div className="page-pad">
+      <div className="search-head">
+        <button className="btn ghost icon" onClick={() => navigate(-1)} aria-label="Indietro">
+          <ChevronLeft />
+        </button>
+        <SearchInput value={text} onChange={setText} placeholder="Cerca una carta in tutti i set" autoFocus />
+      </div>
+
+      <div className="row gap wrap filters">
+        {(
+          [
+            ['all', 'Tutto'],
+            ['pokemon', 'Pokémon'],
+            ['magic', 'Magic'],
+          ] as [Scope, string][]
+        ).map(([s, l]) => (
+          <button key={s} className={`chip ${scope === s ? 'active' : ''}`} onClick={() => setScope(s)}>
+            {l}
+          </button>
+        ))}
+      </div>
+
+      {q.length < 2 && (
+        <div className="empty-state">
+          <p>Scrivi il nome di una carta (es. “Pikachu”, “Lightning Bolt”) per trovarla in tutti i set, anche quelli che non hai ancora aperto.</p>
+        </div>
+      )}
+
+      {q.length >= 2 && local && mineCount > 0 && scope === 'all' && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Nella tua collezione</h2>
+            <span className="muted small num">{mineCount}</span>
+          </div>
+          <div className="mini-grid">
+            {local.uniques.map((u, i) => (
+              <button key={u.key} className="mini-card" style={idx(i)} onClick={() => setOpenUnique(u.key)}>
+                <Photo imageKey={u.photos[0]} className="card-img" />
+                <span className="badge unique">{KIND_LABEL[u.kind]}</span>
+                <span className="mini-label">
+                  <b>{u.title}</b>
+                  <br />
+                  {u.artist ?? ''}
+                </span>
+              </button>
+            ))}
+            {local.mine.map((c: CardRec, i) =>
+              tile({ ...c, setName: local.setNames.get(c.setKey) }, () => setOpenCard(c.key), priceFor(c), i + local.uniques.length),
+            )}
+          </div>
+        </section>
+      )}
+
+      {q.length >= 2 && local && local.custom.length > 0 && scope === 'all' && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Le mie serie</h2>
+            <span className="muted small num">{local.custom.length}</span>
+          </div>
+          <div className="mini-grid">
+            {local.custom.map((c, i) => tile({ ...c, setName: local.setNames.get(c.setKey) }, () => setOpenCard(c.key), priceFor(c), i))}
+          </div>
+        </section>
+      )}
+
+      {loadingOnline && (
+        <p className="muted row gap">
+          <Loader2 className="spin" size={16} /> Cerco online…
+        </p>
+      )}
+      {online.error && online.q === q && <p className="error">{online.error}</p>}
+
+      {scope !== 'magic' && pokemon.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>
+              <span className="dot pokemon" />
+              Pokémon
+            </h2>
+            <span className="muted small num">{pokemon.length}</span>
+          </div>
+          <div className="mini-grid">{pokemon.map((h, i) => tile(h, () => openHit(h), undefined, i))}</div>
+        </section>
+      )}
+
+      {scope !== 'pokemon' && magic.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>
+              <span className="dot magic" />
+              Magic
+            </h2>
+            <span className="muted small num">{magic.length}</span>
+          </div>
+          <div className="mini-grid">{magic.map((h, i) => tile(h, () => openHit(h), undefined, i))}</div>
+        </section>
+      )}
+
+      {q.length >= 3 && !loadingOnline && !online.error && pokemon.length + magic.length + mineCount === 0 && (
+        <p className="muted center">Nessuna carta trovata per “{q}”.</p>
+      )}
+
+      {openCard && <CardSheet cardKey={openCard} onClose={() => setOpenCard(undefined)} />}
+      {openUnique && <UniqueSheet uniqueKey={openUnique} onClose={() => setOpenUnique(undefined)} />}
+    </div>
+  )
+}

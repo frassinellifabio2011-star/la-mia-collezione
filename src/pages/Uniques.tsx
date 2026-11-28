@@ -1,0 +1,126 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Brush, Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { db, type UniqueKind } from '../db'
+import { idx, SearchInput, useCountUp } from '../components/common'
+import { Photo } from '../components/Photo'
+import { UniqueSheet } from '../components/UniqueSheet'
+import { matches } from '../lib/search'
+import { KIND_LABEL, uniqueValue } from '../lib/uniques'
+import { euro } from '../lib/value'
+
+type Filter = 'all' | UniqueKind
+
+export function Uniques() {
+  const all = useLiveQuery(() => db.uniques.orderBy('createdAt').reverse().toArray())
+  const [filter, setFilter] = useState<Filter>('all')
+  const [q, setQ] = useState('')
+  // dopo il salvataggio apriamo il pezzo appena creato (una volta sola)
+  const [open, setOpen] = useState<string | undefined>(() => {
+    const k = sessionStorage.getItem('openUnique') ?? undefined
+    sessionStorage.removeItem('openUnique')
+    return k
+  })
+
+  const list = useMemo(
+    () =>
+      (all ?? []).filter(
+        (u) =>
+          (filter === 'all' || u.kind === filter) &&
+          (!q.trim() || [u.title, u.artist, u.baseCard, u.franchise].some((t) => matches(t, q.trim()))),
+      ),
+    [all, filter, q],
+  )
+  const total = (all ?? []).reduce((a, u) => a + uniqueValue(u), 0)
+  const animTotal = useCountUp(total)
+
+  const counts = (k: UniqueKind) => (all ?? []).filter((u) => u.kind === k).length
+
+  return (
+    <div className="page-pad">
+      <header className="uniques-head">
+        <div>
+          <div className="eyebrow">Sketch card e alterazioni</div>
+          <h1>Pezzi unici</h1>
+        </div>
+        <Link to="/unici/nuovo" className="btn">
+          <Plus />
+          Aggiungi
+        </Link>
+      </header>
+
+      {all && all.length > 0 && (
+        <div className="stats uniques-stats">
+          <div className="stat">
+            <div className="stat-num num">{all.length}</div>
+            <div className="stat-label">pezzi</div>
+          </div>
+          <div className="stat">
+            <div className="stat-num num">{counts('sketch')}</div>
+            <div className="stat-label">sketch</div>
+          </div>
+          <div className="stat">
+            <div className="stat-num num gold-text">{euro(animTotal)}</div>
+            <div className="stat-label">valore</div>
+          </div>
+        </div>
+      )}
+
+      {all?.length === 0 && (
+        <div className="empty-state big-empty">
+          <Brush className="empty-icon" />
+          <h2>La tua galleria di pezzi unici</h2>
+          <p>
+            Fotografa le tue sketch card e le carte alterate: fronte, retro, artista e valore. Ognuna avrà la sua
+            scheda, come in una galleria.
+          </p>
+          <Link to="/unici/nuovo" className="btn">
+            <Plus />
+            Aggiungi il primo pezzo
+          </Link>
+        </div>
+      )}
+
+      {all && all.length > 0 && (
+        <>
+          <div className="row gap wrap filters" style={{ marginTop: 18 }}>
+            {(['all', 'sketch', 'alterazione', 'altro'] as Filter[]).map((f) => (
+              <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
+                {f === 'all' ? 'Tutti' : KIND_LABEL[f]}
+              </button>
+            ))}
+            <SearchInput small value={q} onChange={setQ} placeholder="Titolo, artista…" />
+          </div>
+
+          <div className="gallery">
+            {list.map((u, i) => (
+              <button key={u.key} className="gallery-item" style={idx(i)} onClick={() => setOpen(u.key)}>
+                <div className="gallery-photo">
+                  <Photo imageKey={u.photos[0]} alt={u.title} />
+                  <span className={`kind-tag k-${u.kind}`}>{KIND_LABEL[u.kind]}</span>
+                  {u.photos.length > 1 && <span className="photo-count">{u.photos.length} foto</span>}
+                </div>
+                <div className="gallery-info">
+                  <div className="gallery-title">{u.title}</div>
+                  <div className="muted small">
+                    {u.artist ? `di ${u.artist}` : 'Artista sconosciuto'}
+                    {u.edition ? ` · ${u.edition}` : ''}
+                  </div>
+                  {uniqueValue(u) > 0 && <div className="value-tag num small">{euro(uniqueValue(u))}</div>}
+                </div>
+              </button>
+            ))}
+          </div>
+          {list.length === 0 && <p className="muted center">Nessun pezzo trovato.</p>}
+        </>
+      )}
+
+      {open && <UniqueSheet uniqueKey={open} onClose={() => setOpen(undefined)} onNav={(dir) => {
+        const i = list.findIndex((u) => u.key === open)
+        const next = list[i + dir]
+        if (next) setOpen(next.key)
+      }} />}
+    </div>
+  )
+}

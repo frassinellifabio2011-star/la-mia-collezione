@@ -1,0 +1,44 @@
+// Pezzi unici: sketch card, alterazioni e altri esemplari irripetibili.
+import { db, type UniqueKind, type UniqueRec } from '../db'
+import { resizeImage } from './image'
+
+export const KIND_LABEL: Record<UniqueKind, string> = {
+  sketch: 'Sketch card',
+  alterazione: 'Alterazione',
+  altro: 'Altro',
+}
+
+const uid = () => Math.random().toString(36).slice(2, 10)
+
+/** Le foto dei pezzi unici le teniamo più grandi: si devono vedere i dettagli del disegno */
+export async function savePhoto(file: Blob): Promise<string> {
+  const blob = await resizeImage(file, 1400)
+  const key = `photo:${uid()}`
+  await db.images.put({ key, blob })
+  return key
+}
+
+export async function saveUnique(data: Omit<UniqueRec, 'key' | 'createdAt'> & { key?: string; createdAt?: number }) {
+  const key = data.key ?? `unique:${uid()}`
+  const old = data.key ? await db.uniques.get(data.key) : undefined
+  const rec: UniqueRec = { ...data, key, createdAt: data.createdAt ?? old?.createdAt ?? Date.now() }
+  await db.transaction('rw', db.uniques, db.images, async () => {
+    // elimina le foto tolte durante la modifica
+    const removed = (old?.photos ?? []).filter((p) => !rec.photos.includes(p))
+    if (removed.length) await db.images.bulkDelete(removed)
+    await db.uniques.put(rec)
+  })
+  navigator.storage?.persist?.().catch(() => {})
+  return key
+}
+
+export async function deleteUnique(key: string) {
+  await db.transaction('rw', db.uniques, db.images, async () => {
+    const u = await db.uniques.get(key)
+    if (u) await db.images.bulkDelete(u.photos)
+    await db.uniques.delete(key)
+  })
+}
+
+/** Valore di un pezzo unico: stima se c'è, altrimenti quanto l'hai pagato */
+export const uniqueValue = (u: UniqueRec) => u.value ?? u.paid ?? 0

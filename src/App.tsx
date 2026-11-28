@@ -1,0 +1,132 @@
+import { Brush, Library, ListChecks, Search, Settings2, WifiOff } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
+import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrandMark, ToastHost } from './components/common'
+import { SidebarBottom, SidebarTop } from './components/Sidebar'
+import { useOnline } from './lib/install'
+import { Home } from './pages/Home'
+
+// le schermate meno usate si scaricano solo quando servono: l'app si apre prima
+const Explore = lazy(() => import('./pages/Explore').then((m) => ({ default: m.Explore })))
+const SetPage = lazy(() => import('./pages/SetPage').then((m) => ({ default: m.SetPage })))
+const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })))
+const Uniques = lazy(() => import('./pages/Uniques').then((m) => ({ default: m.Uniques })))
+const UniqueForm = lazy(() => import('./pages/UniqueForm').then((m) => ({ default: m.UniqueForm })))
+const Lists = lazy(() => import('./pages/Lists').then((m) => ({ default: m.Lists })))
+const NewSet = lazy(() => import('./pages/NewSet').then((m) => ({ default: m.NewSet })))
+const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
+
+const NAV = [
+  { to: '/', label: 'Collezione', Icon: Library, match: (p: string) => p === '/' },
+  {
+    to: '/esplora/pokemon',
+    label: 'Set',
+    Icon: Search,
+    match: (p: string) => /^\/(esplora|set|nuovo-set|cerca)/.test(p),
+  },
+  { to: '/unici', label: 'Unici', Icon: Brush, match: (p: string) => p.startsWith('/unici') },
+  { to: '/liste', label: 'Liste', Icon: ListChecks, match: (p: string) => p.startsWith('/liste') },
+  { to: '/altro', label: 'Altro', Icon: Settings2, match: (p: string) => p.startsWith('/altro') },
+]
+
+/** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
+function useShortcuts() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      const typing = t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        navigate('/cerca')
+      } else if (e.key === '/' && !typing && !document.body.classList.contains('sheet-open')) {
+        e.preventDefault()
+        navigate('/cerca')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navigate])
+}
+
+/** true su schermi larghi (PC): lì la navigazione diventa una barra laterale */
+function useWide(query = '(min-width: 1000px)') {
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const fn = () => setWide(mq.matches)
+    mq.addEventListener('change', fn)
+    return () => mq.removeEventListener('change', fn)
+  }, [query])
+  return wide
+}
+
+function Shell() {
+  const location = useLocation()
+  const online = useOnline()
+  useShortcuts()
+  const wide = useWide()
+  const active = Math.max(0, NAV.findIndex((n) => n.match(location.pathname)))
+  const navStyle = { '--items': NAV.length, '--active': active } as CSSProperties
+
+  return (
+    <div className="app">
+      <nav className="bottom-nav" style={navStyle} aria-label="Navigazione principale">
+        <div className="rail-brand" aria-hidden="true">
+          <BrandMark />
+        </div>
+        {wide && <SidebarTop />}
+        <div className="nav-items">
+          <span className="nav-pill" />
+          {NAV.map(({ to, label, Icon }, i) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={`nav-item ${i === active ? 'active' : ''}`}
+              aria-current={i === active ? 'page' : undefined}
+            >
+              <Icon strokeWidth={i === active ? 2.3 : 1.8} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </div>
+        {wide && <SidebarBottom />}
+      </nav>
+      <main>
+        {!online && (
+          <div className="offline-banner" role="status">
+            <WifiOff />
+            Sei offline: vedi i dati salvati, prezzi e nuovi set torneranno con la connessione.
+          </div>
+        )}
+        {/* la chiave fa ripartire l'animazione d'ingresso a ogni cambio di schermata */}
+        <div className="route" key={location.pathname}>
+          <Suspense fallback={<div className="page-pad route-loading" />}>
+            <Routes location={location}>
+              <Route path="/" element={<Home />} />
+              <Route path="/esplora/:game" element={<Explore />} />
+              <Route path="/set/:key" element={<SetPage />} />
+              <Route path="/cerca" element={<SearchPage />} />
+              <Route path="/unici" element={<Uniques />} />
+              <Route path="/unici/nuovo" element={<UniqueForm />} />
+              <Route path="/unici/:key" element={<UniqueForm />} />
+              <Route path="/liste" element={<Lists />} />
+              <Route path="/nuovo-set" element={<NewSet />} />
+              <Route path="/altro" element={<Settings />} />
+              <Route path="*" element={<Home />} />
+            </Routes>
+          </Suspense>
+        </div>
+      </main>
+      <ToastHost />
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <Shell />
+    </HashRouter>
+  )
+}

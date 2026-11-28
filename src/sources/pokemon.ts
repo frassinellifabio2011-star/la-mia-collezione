@@ -1,0 +1,115 @@
+// Pokémon: dati in italiano da TCGdex (https://tcgdex.dev), gratuito.
+// I prezzi arrivano da Cardmarket (in €) tramite TCGdex.
+import type { CardRec, SetRec, Variant } from '../db'
+
+const API = 'https://api.tcgdex.net/v2/it'
+const ASSETS = 'https://assets.tcgdex.net'
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(API + path)
+  if (!res.ok) throw new Error(`TCGdex: errore ${res.status}`)
+  return res.json()
+}
+
+interface TSetBrief {
+  id: string
+  name: string
+  logo?: string
+  symbol?: string
+  cardCount: { total: number; official: number }
+}
+interface TSerie {
+  id: string
+  name: string
+  releaseDate?: string
+  sets: TSetBrief[]
+}
+
+export async function fetchPokemonSets(): Promise<SetRec[]> {
+  const series = await get<{ id: string }[]>('/series')
+  const details = await Promise.all(series.map((s) => get<TSerie>(`/series/${encodeURIComponent(s.id)}`)))
+  const out: SetRec[] = []
+  let order = 0
+  for (const serie of details) {
+    for (const s of serie.sets ?? []) {
+      out.push({
+        key: `pokemon:${s.id}`,
+        game: 'pokemon',
+        id: s.id,
+        name: s.name.trim(),
+        total: s.cardCount?.total ?? 0,
+        logo: s.logo ? `${s.logo}.webp` : undefined,
+        symbol: s.symbol ? `${s.symbol}.webp` : undefined,
+        serieId: serie.id,
+        serieName: serie.name,
+        releaseDate: serie.releaseDate,
+        order: order++,
+      })
+    }
+  }
+  return out
+}
+
+interface TSetFull {
+  id: string
+  name: string
+  releaseDate?: string
+  serie?: { id: string; name: string }
+  abbreviation?: { official?: string }
+  cardCount: { total: number; official: number }
+  cards: { id: string; localId: string; name: string; image?: string }[]
+}
+
+export async function fetchPokemonSetCards(set: SetRec): Promise<{ set: Partial<SetRec>; cards: CardRec[] }> {
+  const s = await get<TSetFull>(`/sets/${encodeURIComponent(set.id)}`)
+  const serieId = s.serie?.id ?? set.serieId ?? ''
+  const cards: CardRec[] = s.cards.map((c, idx) => ({
+    key: `pokemon:${c.id}`,
+    game: 'pokemon',
+    setKey: set.key,
+    apiId: c.id,
+    num: c.localId,
+    idx,
+    name: c.name,
+    img: c.image ? `${c.image}/low.webp` : undefined,
+    imgLarge: c.image ? `${c.image}/high.webp` : undefined,
+    // se manca l'immagine italiana proviamo quella inglese
+    imgAlt: `${ASSETS}/en/${serieId}/${s.id}/${c.localId}/low.webp`,
+  }))
+  return {
+    set: {
+      releaseDate: s.releaseDate ?? set.releaseDate,
+      code: s.abbreviation?.official,
+      serieId,
+      serieName: s.serie?.name ?? set.serieName,
+      total: Math.max(s.cardCount?.total ?? 0, cards.length),
+    },
+    cards,
+  }
+}
+
+interface TCardFull {
+  rarity?: string
+  pricing?: {
+    cardmarket?: Record<string, number | string | null | undefined>
+  }
+}
+
+const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined)
+
+/** Scarica rarità e prezzi Cardmarket di una singola carta */
+export async function fetchPokemonCardDetails(card: CardRec): Promise<Partial<CardRec>> {
+  const c = await get<TCardFull>(`/cards/${encodeURIComponent(card.apiId)}`)
+  const cm = c.pricing?.cardmarket
+  const prices: Partial<Record<Variant, number>> = {}
+  if (cm) {
+    const normal = num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)
+    const holo = num(cm['trend-holo']) ?? num(cm['avg30-holo']) ?? num(cm['avg-holo'])
+    if (normal) prices.normal = normal
+    if (holo ?? normal) {
+      prices.reverse = holo ?? normal
+      prices.holo = holo ?? normal
+    }
+  }
+  return { rarity: c.rarity, prices, priceAt: Date.now() }
+}
