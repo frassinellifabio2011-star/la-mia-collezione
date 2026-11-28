@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Collefabione',
-        short_name: 'Collefabione',
+        name: 'La Mia Collezione',
+        short_name: 'La Mia Collezione',
         description: 'La mia collezione di carte e Blu-ray',
         lang: 'it',
         start_url: './',

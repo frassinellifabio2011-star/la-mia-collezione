@@ -27,7 +27,7 @@ export function Settings() {
     // sul telefono apre il menu "Condividi" (Drive, email, WhatsApp…)
     if (navigator.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'Backup Collefabione' })
+        await navigator.share({ files: [file], title: 'Backup La Mia Collezione' })
       } catch {
         /* annullato */
       }
@@ -75,13 +75,13 @@ export function Settings() {
           Installa l'app
         </h2>
         {installed ? (
-          <p className="muted">Collefabione è già installata su questo dispositivo.</p>
+          <p className="muted">La Mia Collezione è già installata su questo dispositivo.</p>
         ) : canInstall ? (
           <>
             <p className="muted">Aggiungila alla schermata Home o al menu Start: si apre a schermo intero e funziona offline.</p>
             <button className="btn" onClick={() => promptInstall()}>
               <Download />
-              Installa Collefabione
+              Installa La Mia Collezione
             </button>
           </>
         ) : (
@@ -148,7 +148,7 @@ export function Settings() {
           {storage?.persisted ? 'archivio protetto dalla pulizia automatica' : 'archivio non ancora protetto'}
         </p>
         <p className="small muted">
-          Dati Pokémon: TCGdex · Dati Magic: Scryfall · Prezzi: Cardmarket. Collefabione non è affiliata a questi
+          Dati Pokémon: TCGdex · Dati Magic: Scryfall · Prezzi: Cardmarket. La Mia Collezione non è affiliata a questi
           servizi.
         </p>
       </section>

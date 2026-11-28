@@ -36,14 +36,14 @@ export async function exportBackup(): Promise<{ blob: Blob; filename: string; co
   await setMeta('lastBackup', Date.now())
   return {
     blob: new Blob([JSON.stringify(data)], { type: 'application/json' }),
-    filename: `collefabione-backup-${date}.json`,
+    filename: `la-mia-collezione-backup-${date}.json`,
     count: owned.reduce((a, o) => a + o.total, 0),
   }
 }
 
 export async function importBackup(file: File, mode: 'replace' | 'merge') {
   const data = JSON.parse(await file.text()) as BackupFile
-  if (data.app !== 'collefabione') throw new Error('Questo file non è un backup di Collefabione')
+  if (data.app !== 'collefabione') throw new Error('Questo file non è un backup di La Mia Collezione')
   const images = await Promise.all(data.images.map(async (i) => ({ key: i.key, blob: await dataUrlToBlob(i.data) })))
   await db.transaction('rw', [db.sets, db.cards, db.owned, db.images, db.uniques], async () => {
     if (mode === 'replace') {

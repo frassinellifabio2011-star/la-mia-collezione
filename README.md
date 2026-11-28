@@ -1,4 +1,4 @@
-# Collefabione
+# La Mia Collezione
 
 App personale per gestire la collezione di carte (Pokémon, Magic, Tomodachi Press e altri set personalizzati).
 È una PWA: si installa su telefono Android e PC Windows e funziona anche offline.

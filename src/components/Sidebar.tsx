@@ -16,7 +16,7 @@ export function SidebarTop() {
   return (
     <>
       <Link to="/" className="side-brand">
-        <span className="side-brand-name">Collefabione</span>
+        <span className="side-brand-name">La Mia Collezione</span>
       </Link>
       <Link to="/cerca" className="side-search">
         <Search />

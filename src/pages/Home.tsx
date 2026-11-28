@@ -44,7 +44,7 @@ export function Home() {
       <header className="hero">
         <div className="brand">
           <BrandMark />
-          <h1>Collefabione</h1>
+          <h1>La Mia Collezione</h1>
           <Link to="/cerca" className="btn ghost icon brand-search" aria-label="Cerca una carta">
             <Search />
           </Link>
