@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, Archive, Search } from 'lucide-react'
+import { AlertTriangle, Archive, Cloud, CloudOff, Loader2, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db, getMeta, type CardRec } from '../db'
 import { useCollectionSummary } from '../lib/summary'
+import { useSyncStatus } from '../sync/sync'
 import { euro, timeAgo } from '../lib/value'
 import { CardImage } from './CardImage'
 import { CardSheet } from './CardSheet'
@@ -31,6 +32,7 @@ export function SidebarTop() {
 export function SidebarBottom() {
   const sum = useCollectionSummary()
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackup'))
+  const sync = useSyncStatus()
   const value = useCountUp(sum?.value ?? 0, 900)
   const [open, setOpen] = useState<string>()
   // le ultime carte che hai aggiunto (le più recenti per prime)
@@ -87,7 +89,7 @@ export function SidebarBottom() {
       {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
 
       <div className="side-footer">
-        <Link to="/" className="side-value">
+        <Link to="/statistiche" className="side-value" title="Statistiche">
           <span className="side-title">Valore collezione</span>
           <span className="side-value-num num">{euro(value)}</span>
           <span className="side-value-sub">
@@ -95,10 +97,25 @@ export function SidebarBottom() {
             {sum?.uniques.length ? ` · ${sum.uniques.length} pezzi unici` : ''}
           </span>
         </Link>
-        <Link to="/altro" className={`side-backup ${backupWarn ? 'warn' : ''}`}>
-          {backupWarn ? <AlertTriangle /> : <Archive />}
-          <span>{lastBackup ? `Backup ${timeAgo(lastBackup)}` : hasData ? 'Nessun backup: fallo ora' : 'Backup'}</span>
-        </Link>
+        {sync.state !== 'off' ? (
+          <Link to="/altro" className={`side-backup ${sync.state === 'needs-auth' || sync.state === 'error' ? 'warn' : ''}`}>
+            {sync.state === 'syncing' ? <Loader2 className="spin" /> : sync.state === 'idle' ? <Cloud /> : <CloudOff />}
+            <span>
+              {sync.state === 'syncing'
+                ? 'Sincronizzo…'
+                : sync.state === 'idle'
+                  ? `Sincronizzato ${timeAgo(sync.lastSync)}`
+                  : sync.state === 'needs-auth'
+                    ? 'Ricollega Google Drive'
+                    : 'Errore di sincronizzazione'}
+            </span>
+          </Link>
+        ) : (
+          <Link to="/altro" className={`side-backup ${backupWarn ? 'warn' : ''}`}>
+            {backupWarn ? <AlertTriangle /> : <Archive />}
+            <span>{lastBackup ? `Backup ${timeAgo(lastBackup)}` : hasData ? 'Nessun backup: fallo ora' : 'Backup'}</span>
+          </Link>
+        )}
       </div>
     </>
   )

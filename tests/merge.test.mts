@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import { mergeSnapshots, type Snapshot } from '../src/sync/merge.ts'
+
+const base = (device: string, at: number): Snapshot => ({ app: 'la-mia-collezione', v: 2, at, device, sets: [], cards: [], owned: [], uniques: [], wishlist: [], tombstones: {}, history: [], images: [] })
+const own = (cardKey: string, total: number, updatedAt: number, game: any = 'pokemon', setKey = 'pokemon:sv01') => ({ cardKey, setKey, game, qty: { normal: total }, total, updatedAt })
+let n = 0; const ok = (m: string) => console.log('OK', ++n, m)
+
+// 1. telefono e PC aggiungono carte diverse: le tiene tutte
+{ const a = base('tel', 10); a.owned = [own('pokemon:sv01-001', 1, 5)]
+  const b = base('pc', 12); b.owned = [own('pokemon:sv01-002', 2, 6)]
+  const m = mergeSnapshots(a, b); assert.equal(m.owned.length, 2); ok('unione di carte diverse') }
+// 2. stessa carta modificata su entrambi: vince la più recente
+{ const a = base('tel', 10); a.owned = [own('k', 3, 100)]
+  const b = base('pc', 12); b.owned = [own('k', 1, 200)]
+  assert.equal(mergeSnapshots(a, b).owned[0].total, 1)
+  assert.equal(mergeSnapshots(b, a).owned[0].total, 1); ok('vince la modifica più recente (in entrambi i versi)') }
+// 3. carta tolta (zero copie) sul PC dopo: resta tolta
+{ const a = base('tel', 10); a.owned = [own('k', 2, 100)]
+  const b = base('pc', 12); b.owned = [own('k', 0, 150)]
+  assert.equal(mergeSnapshots(a, b).owned[0].total, 0); ok('una carta tolta non ricompare') }
+// 4. pezzo unico cancellato su un dispositivo non ricompare dall'altro
+{ const u = { key: 'unique:a', kind: 'sketch', title: 'X', photos: ['photo:1'], createdAt: 50, updatedAt: 60 } as any
+  const a = base('tel', 10); a.uniques = [u]; a.images = ['photo:1']
+  const b = base('pc', 12); b.tombstones = { 'unique:a': 70, 'photo:1': 70 }
+  const m = mergeSnapshots(a, b); assert.equal(m.uniques.length, 0); assert.equal(m.images.length, 0); ok('pezzo unico cancellato resta cancellato, foto comprese') }
+// 5. ...ma se lo modifichi DOPO la cancellazione altrove, vince la modifica
+{ const u = { key: 'unique:a', kind: 'sketch', title: 'X', photos: [], createdAt: 50, updatedAt: 90 } as any
+  const a = base('tel', 10); a.uniques = [u]
+  const b = base('pc', 12); b.tombstones = { 'unique:a': 70 }
+  assert.equal(mergeSnapshots(a, b).uniques.length, 1); ok('modifica successiva alla cancellazione vince') }
+// 6. set personalizzato cancellato: spariscono set, carte e copie
+{ const a = base('tel', 10)
+  a.sets = [{ key: 'custom:s', game: 'custom', id: 's', name: 'Cuphead', total: 1, userAt: 10 } as any]
+  a.cards = [{ key: 'custom:s-1', game: 'custom', setKey: 'custom:s', apiId: '', num: '1', idx: 0, name: 'Cuphead', userAt: 10, photoKey: 'photo:c' } as any]
+  a.owned = [own('custom:s-1', 1, 20, 'custom', 'custom:s')]
+  const b = base('pc', 12); b.tombstones = { 'custom:s': 30, 'custom:s-1': 30 }
+  const m = mergeSnapshots(a, b)
+  assert.equal(m.sets.length, 0); assert.equal(m.cards.length, 0); assert.equal(m.owned.length, 0); assert.equal(m.images.length, 0)
+  ok('set personalizzato cancellato: via set, carte, copie e foto') }
+// 7. carta del catalogo: se c'è già si tiene la locale, altrimenti arriva dal remoto
+{ const a = base('tel', 10); a.cards = [{ key: 'pokemon:x', game: 'pokemon', setKey: 'pokemon:sv01', name: 'Locale', prices: { normal: 2 } } as any]
+  const b = base('pc', 12); b.cards = [{ key: 'pokemon:x', game: 'pokemon', setKey: 'pokemon:sv01', name: 'Remoto' } as any, { key: 'pokemon:y', game: 'pokemon', setKey: 'pokemon:sv01', name: 'Nuova' } as any]
+  const m = mergeSnapshots(a, b)
+  assert.equal(m.cards.find((c) => c.key === 'pokemon:x')!.name, 'Locale'); assert.ok(m.cards.find((c) => c.key === 'pokemon:y'))
+  ok('catalogo: dati locali conservati, mancanti presi dal remoto') }
+// 8. prezzo manuale cambiato sul PC (userAt più recente) arriva sul telefono
+{ const a = base('tel', 10); a.cards = [{ key: 'pokemon:x', game: 'pokemon', setKey: 's', name: 'X', manualPrice: 1, userAt: 5 } as any]
+  const b = base('pc', 12); b.cards = [{ key: 'pokemon:x', game: 'pokemon', setKey: 's', name: 'X', manualPrice: 9, userAt: 8 } as any]
+  assert.equal(mergeSnapshots(a, b).cards[0].manualPrice, 9); ok('prezzo manuale più recente vince') }
+// 9. desideri: tolto su un dispositivo resta tolto
+{ const w = { key: 'pokemon:z', cardKey: 'pokemon:z', setKey: 's', name: 'Z', num: '1', addedAt: 1, updatedAt: 5 } as any
+  const a = base('tel', 10); a.wishlist = [w]
+  const b = base('pc', 12); b.tombstones = { 'wish:pokemon:z': 6 }
+  assert.equal(mergeSnapshots(a, b).wishlist.length, 0); ok('desiderio tolto resta tolto') }
+// 10. storico: un punto per giorno, vince il più recente
+{ const a = base('tel', 10); a.history = [{ d: '2026-11-27', v: 10, n: 1, t: 1 }, { d: '2026-11-28', v: 20, n: 2, t: 5 }]
+  const b = base('pc', 12); b.history = [{ d: '2026-11-28', v: 25, n: 3, t: 9 }, { d: '2026-11-26', v: 5, n: 1, t: 1 }]
+  const m = mergeSnapshots(a, b); assert.deepEqual(m.history.map((p) => p.d), ['2026-11-26', '2026-11-27', '2026-11-28']); assert.equal(m.history[2].v, 25)
+  ok('storico unito per giorno') }
+// 11. lapidi unite col massimo
+{ const a = base('tel', 10); a.tombstones = { x: 5, y: 9 }
+  const b = base('pc', 12); b.tombstones = { x: 7 }
+  assert.deepEqual(mergeSnapshots(a, b).tombstones, { x: 7, y: 9 }); ok('lapidi unite') }
+// 12. nessuna copia remota (primo avvio): resta tutto com'è
+{ const a = base('tel', 10); a.owned = [own('k', 1, 1)]; assert.equal(mergeSnapshots(a, null), a); ok('primo caricamento') }
+console.log('TUTTI I TEST SUPERATI')

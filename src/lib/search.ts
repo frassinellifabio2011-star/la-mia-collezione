@@ -25,7 +25,7 @@ export function matches(text: string | undefined, q: string) {
 
 /** Cerca tra le carte che possiedi, nei tuoi set personalizzati e nei pezzi unici */
 export async function searchLocal(q: string) {
-  const owned = await db.owned.toArray()
+  const owned = (await db.owned.toArray()).filter((o) => o.total > 0)
   const ownedCards = (await db.cards.bulkGet(owned.map((o) => o.cardKey))).filter(Boolean) as CardRec[]
   const mine = ownedCards.filter((c) => matches(c.name, q))
   const mineKeys = new Set(mine.map((c) => c.key))

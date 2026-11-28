@@ -18,7 +18,7 @@ export function useCollectionSummary() {
     const owned = await db.owned.toArray()
     const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
     const customSets = await db.sets.where('game').equals('custom').toArray()
-    const setKeys = [...new Set([...owned.map((o) => o.setKey), ...customSets.map((s) => s.key)])]
+    const setKeys = [...new Set([...owned.filter((o) => o.total > 0).map((o) => o.setKey), ...customSets.map((s) => s.key)])]
     const sets = (await db.sets.bulkGet(setKeys)).filter(Boolean) as SetRec[]
     const bySet = new Map<string, SetSummary>(sets.map((s) => [s.key, { set: s, unique: 0, copies: 0, value: 0, dupes: 0, updatedAt: 0 }]))
     owned.forEach((o, i) => {

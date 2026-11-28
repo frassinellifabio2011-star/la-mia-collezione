@@ -6,6 +6,7 @@ import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx, setUrl } from '../components/common'
+import { WishlistView } from '../components/WishlistView'
 import { euro, priceFor } from '../lib/value'
 
 interface Group {
@@ -13,10 +14,34 @@ interface Group {
   items: { card: CardRec; owned?: OwnedRec; extra: number }[]
 }
 
-/** Mancolista (carte che ti mancano nei set iniziati) e doppie (da scambiare o vendere) */
+type Tab = 'mancanti' | 'doppie' | 'desideri'
+
+/** Liste: mancolista, doppie e desideri */
 export function Lists() {
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'doppie' ? 'doppie' : 'mancanti'
+  const p = params.get('tab')
+  const tab: Tab = p === 'doppie' || p === 'desideri' ? p : 'mancanti'
+  const wishCount = useLiveQuery(() => db.wishlist.count())
+  return (
+    <div className="page-pad">
+      <div className="tabs">
+        <button className={`tab ${tab === 'mancanti' ? 'active' : ''}`} onClick={() => setParams({})}>
+          Mancolista
+        </button>
+        <button className={`tab ${tab === 'doppie' ? 'active' : ''}`} onClick={() => setParams({ tab: 'doppie' })}>
+          Doppie
+        </button>
+        <button className={`tab ${tab === 'desideri' ? 'active' : ''}`} onClick={() => setParams({ tab: 'desideri' })}>
+          Desideri{wishCount ? ` · ${wishCount}` : ''}
+        </button>
+      </div>
+      {tab === 'desideri' ? <WishlistView /> : <SetLists tab={tab} key={tab} />}
+    </div>
+  )
+}
+
+/** Mancolista (carte che ti mancano nei set iniziati) e doppie (da scambiare o vendere) */
+function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
   const [open, setOpen] = useState<string>()
   const [copied, setCopied] = useState(false)
 
@@ -60,15 +85,7 @@ export function Lists() {
   }
 
   return (
-    <div className="page-pad">
-      <div className="tabs">
-        <button className={`tab ${tab === 'mancanti' ? 'active' : ''}`} onClick={() => setParams({})}>
-          Mancolista
-        </button>
-        <button className={`tab ${tab === 'doppie' ? 'active' : ''}`} onClick={() => setParams({ tab: 'doppie' })}>
-          Doppie
-        </button>
-      </div>
+    <>
 
       <div className="list-summary">
         <div>
@@ -124,6 +141,6 @@ export function Lists() {
       ))}
 
       {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
-    </div>
+    </>
   )
 }

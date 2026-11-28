@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { getMeta } from '../db'
 import { downloadBlob, exportBackup, importBackup } from '../lib/backup'
 import { refreshAllPrices } from '../lib/catalog'
+import { SyncSection } from '../components/SyncSection'
 import { isStandalone, promptInstall, useCanInstall } from '../lib/install'
 import { timeAgo } from '../lib/value'
 
@@ -68,6 +69,8 @@ export function Settings() {
   return (
     <div className="page-pad narrow-page">
       <h1>Altro</h1>
+
+      <SyncSection />
 
       <section className="card-box">
         <h2>

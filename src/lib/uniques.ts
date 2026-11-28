@@ -1,5 +1,5 @@
 // Pezzi unici: sketch card, alterazioni e altri esemplari irripetibili.
-import { db, type UniqueKind, type UniqueRec } from '../db'
+import { addTombstones, db, type UniqueKind, type UniqueRec } from '../db'
 import { resizeImage } from './image'
 
 export const KIND_LABEL: Record<UniqueKind, string> = {
@@ -21,23 +21,25 @@ export async function savePhoto(file: Blob): Promise<string> {
 export async function saveUnique(data: Omit<UniqueRec, 'key' | 'createdAt'> & { key?: string; createdAt?: number }) {
   const key = data.key ?? `unique:${uid()}`
   const old = data.key ? await db.uniques.get(data.key) : undefined
-  const rec: UniqueRec = { ...data, key, createdAt: data.createdAt ?? old?.createdAt ?? Date.now() }
+  const rec: UniqueRec = { ...data, key, createdAt: data.createdAt ?? old?.createdAt ?? Date.now(), updatedAt: Date.now() }
   await db.transaction('rw', db.uniques, db.images, async () => {
     // elimina le foto tolte durante la modifica
     const removed = (old?.photos ?? []).filter((p) => !rec.photos.includes(p))
     if (removed.length) await db.images.bulkDelete(removed)
     await db.uniques.put(rec)
   })
+  await addTombstones((old?.photos ?? []).filter((p) => !rec.photos.includes(p)))
   navigator.storage?.persist?.().catch(() => {})
   return key
 }
 
 export async function deleteUnique(key: string) {
+  const u = await db.uniques.get(key)
   await db.transaction('rw', db.uniques, db.images, async () => {
-    const u = await db.uniques.get(key)
     if (u) await db.images.bulkDelete(u.photos)
     await db.uniques.delete(key)
   })
+  await addTombstones([key, ...(u?.photos ?? [])])
 }
 
 /** Valore di un pezzo unico: stima se c'è, altrimenti quanto l'hai pagato */

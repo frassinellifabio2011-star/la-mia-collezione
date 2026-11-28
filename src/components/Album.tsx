@@ -122,7 +122,7 @@ export function Album({
                   if (!c) return <div key={i} className="pocket unused" />
                   const o = owned.get(c.key)
                   const has = (o?.total ?? 0) > 0
-                  const showGhost = !has && ghost && (c.img || c.hasPhoto)
+                  const showGhost = !has && ghost && (c.img || c.hasPhoto || c.photoKey)
                   return (
                     <button
                       key={c.key}

@@ -1,26 +1,61 @@
 # La Mia Collezione
 
-App personale per gestire la collezione di carte (Pokémon, Magic, Tomodachi Press e altri set personalizzati).
-È una PWA: si installa su telefono Android e PC Windows e funziona anche offline.
+App personale per gestire la collezione di carte (Pokémon, Magic, Tomodachi Press e altri set personalizzati),
+le sketch card e le alterazioni. È una PWA: si installa su telefono Android e PC Windows e funziona anche offline.
+
+**Online:** https://frassinellifabio2011-star.github.io/la-mia-collezione/
 
 ## Comandi
 
 ```bash
 npm install            # installa le dipendenze (solo la prima volta)
 npm run dev            # versione di sviluppo: http://localhost:5173
+npm test               # collaudo della sincronizzazione
 npm run build          # crea la versione finale nella cartella dist/
 npm run preview        # prova la versione finale: http://localhost:4173
 node scripts/make-icons.mjs   # rigenera le icone da public/icon.svg
 ```
 
+Ogni `git push` sul ramo `main` pubblica da solo la nuova versione su GitHub Pages.
+
 ## Come è fatta
 
-- `src/db.ts`: database locale (IndexedDB tramite Dexie): set, carte, collezione, foto
-- `src/sources/`: da dove arrivano i dati
-  - `pokemon.ts`: TCGdex, carte in italiano e prezzi Cardmarket
-  - `magic.ts`: Scryfall, carte e prezzi Cardmarket in €
-- `src/lib/catalog.ts`: aggiunta/rimozione copie, aggiornamento prezzi, set personalizzati
-- `src/components/Album.tsx`: vista raccoglitore a 9 tasche
-- `src/pages/`: le schermate dell'app
+- `src/db.ts`: database locale (IndexedDB tramite Dexie): set, carte, collezione, pezzi unici, desideri, foto
+- `src/sources/`: da dove arrivano i dati (TCGdex per Pokémon in italiano, Scryfall per Magic; prezzi Cardmarket)
+- `src/lib/`: logica (collezione, prezzi, ricerca, desideri, statistiche, backup)
+- `src/sync/`: sincronizzazione con Google Drive
+  - `merge.ts`: unione di due copie (vince la modifica più recente; le "lapidi" ricordano le cancellazioni)
+  - `drive.ts`: accesso a Google e chiamate a Drive (cartella nascosta dell'app)
+  - `sync.ts`: scarica → unisce → applica → ricarica, in automatico
+- `src/components/`, `src/pages/`: interfaccia
 
-I dati restano solo sul dispositivo: usa **Altro → Crea backup** per salvarli o spostarli su un altro dispositivo.
+## Sincronizzazione telefono ↔ PC: creare l'ID cliente Google (una volta sola, gratis)
+
+L'app salva la collezione in una cartella **nascosta** del tuo Google Drive (`appDataFolder`): solo questa app
+può leggerla, e l'app non vede né tocca gli altri tuoi file.
+
+1. Vai su <https://console.cloud.google.com> con il tuo account Google e crea un **nuovo progetto**
+   (es. "La Mia Collezione").
+2. Menu ☰ → **API e servizi → Libreria** → cerca **Google Drive API** → **Abilita**.
+3. Menu ☰ → **Google Auth Platform** (o "Schermata consenso OAuth") → **Inizia**:
+   - Nome app: `La Mia Collezione`, email di assistenza: la tua
+   - Pubblico: **Esterno**
+   - Email di contatto: la tua → **Crea**
+4. **Pubblico** → **Utenti di test** → **Aggiungi utenti** → il tuo indirizzo Gmail.
+5. **Accesso ai dati** → **Aggiungi o rimuovi ambiti** → incolla
+   `https://www.googleapis.com/auth/drive.appdata` → **Aggiorna** → **Salva**.
+6. **Client** → **Crea client**:
+   - Tipo di applicazione: **Applicazione web**
+   - Origini JavaScript autorizzate:
+     - `https://frassinellifabio2011-star.github.io`
+     - `http://localhost:4173`
+   - **Crea** e copia l'**ID client** (finisce con `.apps.googleusercontent.com`).
+7. Nell'app: **Altro → Sincronizzazione** → incolla l'ID → **Collega Google Drive**.
+   Ripeti il collegamento su ogni dispositivo con lo stesso account.
+
+Note:
+- L'ID cliente non è una password: può stare nel codice. Se lo si imposta in `VITE_GOOGLE_CLIENT_ID`
+  al momento della build, non serve incollarlo sui dispositivi.
+- Finché l'app Google resta in modalità "Test", Google chiede di ricollegarsi ogni tanto (un tocco su
+  "Ricollegati"). Inoltre l'accesso dura un'ora per volta: quando scade, la sincronizzazione automatica
+  si ferma finché non tocchi "Ricollegati" o "Sincronizza ora".

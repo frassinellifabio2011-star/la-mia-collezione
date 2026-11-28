@@ -10,11 +10,12 @@ export interface CardLike {
   imgLarge?: string
   imgAlt?: string
   hasPhoto?: boolean
+  photoKey?: string
 }
 
 export function CardImage({ card, large = false, className = '' }: { card: CardLike; large?: boolean; className?: string }) {
   // foto caricata dall'utente (set personalizzati): stessa chiave della carta
-  const photo = useImageUrl(card.hasPhoto ? card.key : undefined)
+  const photo = useImageUrl(card.photoKey ?? (card.hasPhoto ? card.key : undefined))
   const sources = [large ? card.imgLarge : undefined, card.img, card.imgAlt].filter(Boolean) as string[]
   const [attempt, setAttempt] = useState(0)
   useEffect(() => setAttempt(0), [card.key])

@@ -1,11 +1,13 @@
-import { Brush, ChevronRight, Plus, Search } from 'lucide-react'
-import { useState } from 'react'
+import { BarChart3, Brush, ChevronRight, Plus, Search, TrendingDown } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Game } from '../db'
 import { BrandMark, idx, SetRow, useCountUp } from '../components/common'
 import { Photo } from '../components/Photo'
 import { UniqueSheet } from '../components/UniqueSheet'
 import { useCollectionSummary } from '../lib/summary'
+import { useWishlist } from '../lib/wishlist'
+import { recordSnapshot } from '../lib/stats'
 import { euro, GAME_LABEL } from '../lib/value'
 
 const ORDER: Game[] = ['pokemon', 'magic', 'custom']
@@ -34,6 +36,12 @@ function Stat({ value, label }: { value: number; label: string }) {
 export function Home() {
   const sum = useCollectionSummary()
   const [openUnique, setOpenUnique] = useState<string>()
+  const wishes = useWishlist()
+  const deals = wishes?.filter((w) => w.below) ?? []
+  // ogni apertura aggiorna il punto di oggi nello storico del valore
+  useEffect(() => {
+    if (sum) recordSnapshot(sum.value, sum.copies)
+  }, [sum])
   if (!sum) return <div className="page-pad" />
 
   const empty = sum.copies === 0 && sum.sets.length === 0 && sum.uniques.length === 0
@@ -49,8 +57,18 @@ export function Home() {
             <Search />
           </Link>
         </div>
-        <div className="eyebrow">Valore della collezione</div>
-        <HeroValue value={sum.value} />
+        <div className="hero-top">
+          <div>
+            <div className="eyebrow">Valore della collezione</div>
+            <HeroValue value={sum.value} />
+          </div>
+          {!empty && (
+            <Link to="/statistiche" className="btn ghost small">
+              <BarChart3 />
+              Statistiche
+            </Link>
+          )}
+        </div>
         <div className="stats">
           <div className="stat">
             <Stat value={sum.unique} label="carte diverse" />
@@ -66,6 +84,19 @@ export function Home() {
           </Link>
         </div>
       </header>
+
+      {deals.length > 0 && (
+        <Link to="/liste?tab=desideri" className="deal-banner">
+          <TrendingDown />
+          <span>
+            <b>
+              {deals.length === 1 ? `${deals[0].wish.name} è sotto il tuo prezzo` : `${deals.length} carte desiderate sono sotto il tuo prezzo`}
+            </b>
+            <small>È il momento buono per comprarle</small>
+          </span>
+          <ChevronRight />
+        </Link>
+      )}
 
       {empty && (
         <div className="empty-state">

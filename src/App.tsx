@@ -14,10 +14,11 @@ const Uniques = lazy(() => import('./pages/Uniques').then((m) => ({ default: m.U
 const UniqueForm = lazy(() => import('./pages/UniqueForm').then((m) => ({ default: m.UniqueForm })))
 const Lists = lazy(() => import('./pages/Lists').then((m) => ({ default: m.Lists })))
 const NewSet = lazy(() => import('./pages/NewSet').then((m) => ({ default: m.NewSet })))
+const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 const NAV = [
-  { to: '/', label: 'Collezione', Icon: Library, match: (p: string) => p === '/' },
+  { to: '/', label: 'Collezione', Icon: Library, match: (p: string) => p === '/' || p.startsWith('/statistiche') },
   {
     to: '/esplora/pokemon',
     label: 'Set',
@@ -113,6 +114,7 @@ function Shell() {
               <Route path="/liste" element={<Lists />} />
               <Route path="/nuovo-set" element={<NewSet />} />
               <Route path="/altro" element={<Settings />} />
+              <Route path="/statistiche" element={<StatsPage />} />
               <Route path="*" element={<Home />} />
             </Routes>
           </Suspense>

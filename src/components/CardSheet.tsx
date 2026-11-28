@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, ChevronLeft, ChevronRight, ExternalLink, Minus, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, ExternalLink, Heart, Minus, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { db, type Variant } from '../db'
-import { changeQty, deleteCustomCard, refreshCard, updateOwnedInfo } from '../lib/catalog'
-import { resizeImage } from '../lib/image'
+import { addTombstones, db, type CardRec, type Variant } from '../db'
+import { changeQty, deleteCustomCard, refreshCard, updateCardByUser, updateOwnedInfo } from '../lib/catalog'
+import { savePhoto } from '../lib/uniques'
+import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
+import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
 import { euro, ownedValue, priceFor, timeAgo, VARIANT_LABEL, VARIANTS } from '../lib/value'
 import { CardImage } from './CardImage'
@@ -55,9 +57,13 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
 
   const onPhoto = async (f?: File) => {
     if (!f) return
-    const blob = await resizeImage(f)
-    await db.images.put({ key: card.key, blob })
-    await db.cards.update(card.key, { hasPhoto: true })
+    const key = await savePhoto(f)
+    const old = card.photoKey ?? (card.hasPhoto ? card.key : undefined)
+    await updateCardByUser(card.key, { photoKey: key, hasPhoto: false })
+    if (old) {
+      await db.images.delete(old)
+      await addTombstones([old])
+    }
   }
 
   return (
@@ -86,7 +92,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
                 num={card.num}
                 name={card.name}
                 onSave={async (num, name) => {
-                  await db.cards.update(card.key, { num, name })
+                  await updateCardByUser(card.key, { num, name })
                   setEditing(false)
                 }}
                 onDelete={async () => {
@@ -170,7 +176,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
                   key={`mp-${card.key}`}
                   onBlur={(e) => {
                     const v = e.target.value.replace(',', '.')
-                    db.cards.update(card.key, { manualPrice: v === '' ? undefined : Number(v) })
+                    updateCardByUser(card.key, { manualPrice: v === '' ? undefined : Number(v) })
                   }}
                 />
               </label>
@@ -203,6 +209,8 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
               </div>
             </div>
 
+            {card.game !== 'custom' && <WishBox card={card} owned={owned?.total ?? 0} />}
+
             <div className="links">
               {marketLinks(card, set).map((l) => (
                 <a key={l.label} href={l.url} target="_blank" rel="noreferrer" className="chip">
@@ -216,7 +224,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
               <div className="row gap">
                 <button className="btn ghost small" onClick={() => fileRef.current?.click()}>
                   <Camera />
-                  {card.hasPhoto ? 'Cambia foto' : 'Aggiungi foto'}
+                  {card.photoKey || card.hasPhoto ? 'Cambia foto' : 'Aggiungi foto'}
                 </button>
                 <button className="btn ghost small" onClick={() => setEditing(true)}>
                   <Pencil />
@@ -273,6 +281,61 @@ function EditCustom({
           Elimina carta
         </button>
       </div>
+    </div>
+  )
+}
+
+/** Cuore "Desidero" con il prezzo a cui la compreresti */
+function WishBox({ card, owned }: { card: CardRec; owned: number }) {
+  const wish = useWish(card.key)
+  const price = priceFor(card)
+  if (!wish) {
+    return (
+      <button
+        className="wish-toggle"
+        onClick={async () => {
+          await addWish(card)
+          haptic()
+          showToast('Aggiunta ai desideri', { undo: () => removeWish(card.key) })
+        }}
+      >
+        <Heart />
+        <span>
+          <b>{owned > 0 ? 'Ne vuoi un’altra?' : 'La desideri?'}</b>
+          <small>Aggiungila alla lista dei desideri con il tuo prezzo</small>
+        </span>
+      </button>
+    )
+  }
+  const below = price != null && wish.targetPrice != null && price <= wish.targetPrice
+  return (
+    <div className={`wish-box ${below ? 'below' : ''}`}>
+      <div className="wish-head">
+        <span className="wish-title">
+          <Heart className="filled" />
+          Nei desideri
+        </span>
+        <button className="link-btn" onClick={() => removeWish(card.key)}>
+          Togli
+        </button>
+      </div>
+      <label className="field">
+        <span>La compro se costa al massimo (€)</span>
+        <input
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          min="0"
+          placeholder={price != null ? `oggi ${euro(price)}` : 'es. 5,00'}
+          defaultValue={wish.targetPrice ?? ''}
+          key={`wish-${card.key}`}
+          onBlur={(e) => {
+            const v = e.target.value.replace(',', '.')
+            updateWish(card.key, { targetPrice: v === '' ? undefined : Number(v) })
+          }}
+        />
+      </label>
+      {below && <p className="wish-good">Il prezzo attuale è sotto il tuo obiettivo: è il momento giusto!</p>}
     </div>
   )
 }

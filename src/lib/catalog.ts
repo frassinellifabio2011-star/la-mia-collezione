@@ -1,5 +1,5 @@
 // Operazioni sul catalogo e sulla collezione.
-import { db, getMeta, setMeta, type CardRec, type Game, type SetRec, type Variant } from '../db'
+import { addTombstones, db, getMeta, setMeta, type CardRec, type Game, type SetRec, type Variant } from '../db'
 import { showToast, haptic } from './toast'
 import { VARIANT_LABEL } from './value'
 import { fetchMagicCardDetails, fetchMagicSetCards, fetchMagicSets } from '../sources/magic'
@@ -47,6 +47,7 @@ export async function loadSetCards(setKey: string, force = false) {
       priceAt: c.priceAt ?? o.priceAt,
       rarity: c.rarity ?? o.rarity,
       manualPrice: o.manualPrice,
+      userAt: o.userAt,
     }
   })
   await db.transaction('rw', db.cards, db.sets, async () => {
@@ -124,21 +125,23 @@ export async function changeQty(card: CardRec, variant: Variant, delta: number) 
     qty[variant] = Math.max(0, (qty[variant] ?? 0) + delta)
     if (!qty[variant]) delete qty[variant]
     const total = Object.values(qty).reduce((a, b) => a + (b ?? 0), 0)
-    if (total === 0 && !o?.paid && !o?.notes) {
-      await db.owned.delete(card.key)
-    } else {
-      await db.owned.put({
-        ...o,
-        cardKey: card.key,
-        setKey: card.setKey,
-        game: card.game,
-        qty,
-        total,
-        updatedAt: Date.now(),
-      })
-    }
+    // anche a zero copie teniamo il record: serve alla sincronizzazione per sapere
+    // che l'hai tolta (e quando), così l'altro dispositivo non la fa ricomparire
+    await db.owned.put({
+      ...o,
+      cardKey: card.key,
+      setKey: card.setKey,
+      game: card.game,
+      qty,
+      total,
+      updatedAt: Date.now(),
+    })
   })
   askPersistentStorage()
+  if (delta > 0 && (await db.wishlist.get(card.key))) {
+    await db.wishlist.delete(card.key)
+    await addTombstones([`wish:${card.key}`])
+  }
   // appena aggiungi una carta senza prezzo, lo scarichiamo in sottofondo
   if (delta > 0 && card.game !== 'custom' && !card.priceAt) queuePriceFetch(card.key)
 }
@@ -206,6 +209,7 @@ export async function createCustomSet(input: {
     total: input.entries.length,
     order: Date.now(),
     loadedAt: Date.now(),
+    userAt: Date.now(),
   }
   const cards: CardRec[] = input.entries.map((e, idx) => ({
     key: `${key}-${uid()}`,
@@ -215,6 +219,7 @@ export async function createCustomSet(input: {
     num: e.num,
     idx,
     name: e.name,
+    userAt: Date.now(),
   }))
   await db.transaction('rw', db.sets, db.cards, async () => {
     await db.sets.add(set)
@@ -226,33 +231,47 @@ export async function createCustomSet(input: {
 export async function addCustomCard(setKey: string, entry: { num: string; name: string }) {
   const cards = await db.cards.where('setKey').equals(setKey).toArray()
   const idx = cards.reduce((m, c) => Math.max(m, c.idx), -1) + 1
-  await db.cards.add({ key: `${setKey}-${uid()}`, game: 'custom', setKey, apiId: '', num: entry.num, idx, name: entry.name })
-  await db.sets.update(setKey, { total: cards.length + 1 })
+  const now = Date.now()
+  await db.cards.add({ key: `${setKey}-${uid()}`, game: 'custom', setKey, apiId: '', num: entry.num, idx, name: entry.name, userAt: now })
+  await db.sets.update(setKey, { total: cards.length + 1, userAt: now })
 }
 
 export async function deleteCustomCard(card: CardRec) {
   await db.transaction('rw', db.cards, db.owned, db.images, db.sets, async () => {
     await db.cards.delete(card.key)
     await db.owned.delete(card.key)
-    await db.images.delete(card.key)
+    const photos = [card.key, card.photoKey].filter(Boolean) as string[]
+    await db.images.bulkDelete(photos)
     const n = await db.cards.where('setKey').equals(card.setKey).count()
-    await db.sets.update(card.setKey, { total: n })
+    await db.sets.update(card.setKey, { total: n, userAt: Date.now() })
   })
+  await addTombstones([card.key, ...(card.photoKey ? [card.photoKey] : [])])
+}
+
+/** Modifica fatta da te su una carta (nome, numero, prezzo manuale): la segniamo per la sincronizzazione */
+export async function updateCardByUser(key: string, changes: Partial<CardRec>) {
+  await db.cards.update(key, { ...changes, userAt: Date.now() })
 }
 
 export async function deleteCustomSet(setKey: string) {
+  const removed: string[] = []
   await db.transaction('rw', db.cards, db.owned, db.images, db.sets, async () => {
-    const keys = (await db.cards.where('setKey').equals(setKey).primaryKeys()) as string[]
-    await db.images.bulkDelete(keys)
+    const cards = await db.cards.where('setKey').equals(setKey).toArray()
+    const keys = cards.map((c) => c.key)
+    const photos = cards.map((c) => c.photoKey).filter(Boolean) as string[]
+    await db.images.bulkDelete([...keys, ...photos])
     await db.owned.where('setKey').equals(setKey).delete()
     await db.cards.bulkDelete(keys)
     await db.sets.delete(setKey)
+    removed.push(setKey, ...keys, ...photos)
   })
+  await addTombstones(removed)
 }
 
-/** Toglie dalla collezione tutte le carte di un set */
+/** Toglie dalla collezione tutte le carte di un set (a zero copie, vedi changeQty) */
 export async function clearSetCollection(setKey: string) {
-  await db.owned.where('setKey').equals(setKey).delete()
+  const now = Date.now()
+  await db.owned.where('setKey').equals(setKey).modify({ qty: {}, total: 0, updatedAt: now })
 }
 
 /**

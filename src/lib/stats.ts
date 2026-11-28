@@ -1,0 +1,127 @@
+// Statistiche e storico del valore della collezione.
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, getMeta, setMeta, type CardRec, type Game, type SetRec } from '../db'
+import { uniqueValue } from './uniques'
+import { ownedValue, priceFor } from './value'
+
+/** Un punto dello storico: valore della collezione in un giorno */
+export interface HistoryPoint {
+  d: string // AAAA-MM-GG
+  v: number // valore in €
+  n: number // copie
+  t: number // quando è stato registrato (serve alla sincronizzazione)
+}
+
+const today = () => new Date().toLocaleDateString('sv-SE') // formato AAAA-MM-GG
+
+/** Salva il valore di oggi (uno per giorno: l'ultimo vince) */
+export async function recordSnapshot(v: number, n: number) {
+  if (n === 0 && v === 0) return
+  const h = (await getMeta<HistoryPoint[]>('history')) ?? []
+  const d = today()
+  const last = h[h.length - 1]
+  const point = { d, v: Math.round(v * 100) / 100, n, t: Date.now() }
+  if (last?.d === d) {
+    if (last.v === point.v && last.n === point.n) return
+    h[h.length - 1] = point
+  } else h.push(point)
+  await setMeta('history', h.slice(-730)) // due anni bastano
+}
+
+export function useHistory() {
+  return useLiveQuery(async () => (await getMeta<HistoryPoint[]>('history')) ?? [])
+}
+
+export interface StatsData {
+  value: number
+  copies: number
+  unique: number
+  spent: number // quanto hai speso (dove l'hai segnato)
+  spentValue: number // valore attuale di ciò di cui conosci il prezzo pagato
+  dupesValue: number
+  byGroup: { id: Game | 'uniques'; label: string; value: number }[]
+  top: { card: CardRec; set?: SetRec; qty: number; value: number; each?: number }[]
+  near: { set: SetRec; have: number; total: number; missing: number; missingCost: number }[]
+}
+
+export function useStats() {
+  return useLiveQuery(async (): Promise<StatsData> => {
+    const owned = (await db.owned.toArray()).filter((o) => o.total > 0)
+    const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
+    const sets = new Map((await db.sets.bulkGet([...new Set(owned.map((o) => o.setKey))])).filter(Boolean).map((s) => [s!.key, s!]))
+    const uniques = await db.uniques.toArray()
+
+    const groups: Record<string, number> = { pokemon: 0, magic: 0, custom: 0 }
+    let value = 0
+    let copies = 0
+    let spent = 0
+    let spentValue = 0
+    let dupesValue = 0
+    const top: StatsData['top'] = []
+    const perSet = new Map<string, number>()
+
+    owned.forEach((o, i) => {
+      const card = cards[i]
+      const v = ownedValue(card, o)
+      value += v
+      copies += o.total
+      groups[o.game] += v
+      perSet.set(o.setKey, (perSet.get(o.setKey) ?? 0) + 1)
+      const each = priceFor(card)
+      if (o.total > 1 && each) dupesValue += each * (o.total - 1)
+      if (o.paid != null) {
+        spent += o.paid
+        spentValue += v
+      }
+      if (card && v > 0) top.push({ card, set: sets.get(o.setKey), qty: o.total, value: v, each })
+    })
+    const uniquesValue = uniques.reduce((a, u) => a + uniqueValue(u), 0)
+    for (const u of uniques) {
+      if (u.paid != null) {
+        spent += u.paid
+        spentValue += uniqueValue(u)
+      }
+    }
+    value += uniquesValue
+
+    // set più vicini al completamento
+    const near: StatsData['near'] = []
+    const ownedKeys = new Set(owned.map((o) => o.cardKey))
+    for (const [setKey, have] of perSet) {
+      const set = sets.get(setKey)
+      if (!set || !set.total) continue
+      const missingCards = await db.cards
+        .where('setKey')
+        .equals(setKey)
+        .filter((c) => !ownedKeys.has(c.key))
+        .toArray()
+      near.push({
+        set,
+        have,
+        total: set.total,
+        missing: Math.max(0, set.total - have),
+        missingCost: missingCards.reduce((a, c) => a + (priceFor(c) ?? 0), 0),
+      })
+    }
+    near.sort((a, b) => b.have / b.total - a.have / a.total)
+
+    return {
+      value,
+      copies,
+      unique: owned.length,
+      spent,
+      spentValue,
+      dupesValue,
+      byGroup: [
+        { id: 'pokemon' as const, label: 'Pokémon', value: groups.pokemon },
+        { id: 'magic' as const, label: 'Magic', value: groups.magic },
+        { id: 'custom' as const, label: 'Le mie serie', value: groups.custom },
+        { id: 'uniques' as const, label: 'Pezzi unici', value: uniquesValue },
+      ]
+        .filter((g) => g.value > 0)
+        .sort((a, b) => b.value - a.value),
+      top: top.sort((a, b) => b.value - a.value).slice(0, 10),
+      near: near.slice(0, 6),
+    }
+  })
+}

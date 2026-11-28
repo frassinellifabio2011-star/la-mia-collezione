@@ -21,6 +21,7 @@ export interface SetRec {
   publisher?: string // per i set personalizzati (es. Tomodachi Press)
   order?: number // per ordinare l'elenco dei set
   loadedAt?: number // quando abbiamo scaricato le carte del set
+  userAt?: number // ultima modifica fatta da te (set personalizzati, per la sincronizzazione)
 }
 
 /** Una carta del catalogo */
@@ -40,7 +41,9 @@ export interface CardRec {
   priceAt?: number // quando abbiamo aggiornato i prezzi
   marketUrl?: string // link diretto a Cardmarket se disponibile
   manualPrice?: number // prezzo inserito a mano (ha la precedenza)
-  hasPhoto?: boolean // foto caricata dall'utente (tabella images)
+  hasPhoto?: boolean // vecchie foto: chiave = chiave della carta
+  photoKey?: string // foto caricata dall'utente (tabella images)
+  userAt?: number // ultima modifica fatta da te (nome, prezzo manuale, foto…)
 }
 
 /** Le copie che possiedi di una carta */
@@ -71,6 +74,23 @@ export interface UniqueRec {
   notes?: string
   photos: string[] // chiavi nella tabella images (fronte, retro…)
   createdAt: number
+  updatedAt?: number
+}
+
+/** Carta desiderata, con il prezzo a cui la compreresti */
+export interface WishRec {
+  key: string // = cardKey per le carte del catalogo
+  cardKey: string
+  setKey: string
+  name: string
+  num: string
+  img?: string
+  imgAlt?: string
+  setName?: string
+  targetPrice?: number
+  notes?: string
+  addedAt: number
+  updatedAt: number
 }
 
 export interface ImageRec {
@@ -89,6 +109,7 @@ class CollefabioneDB extends Dexie {
   owned!: EntityTable<OwnedRec, 'cardKey'>
   images!: EntityTable<ImageRec, 'key'>
   uniques!: EntityTable<UniqueRec, 'key'>
+  wishlist!: EntityTable<WishRec, 'key'>
   meta!: EntityTable<MetaRec, 'key'>
 
   constructor() {
@@ -104,6 +125,10 @@ class CollefabioneDB extends Dexie {
     this.version(2).stores({
       uniques: 'key, kind, createdAt',
     })
+    // v3: lista dei desideri
+    this.version(3).stores({
+      wishlist: 'key, setKey, addedAt',
+    })
   }
 }
 
@@ -115,4 +140,16 @@ export async function getMeta<T>(key: string): Promise<T | undefined> {
 
 export async function setMeta(key: string, value: unknown) {
   await db.meta.put({ key, value })
+}
+
+/**
+ * "Lapidi": ricordano cosa hai eliminato e quando, così la sincronizzazione
+ * non fa ricomparire dall'altro dispositivo un oggetto che hai cancellato.
+ */
+export async function addTombstones(keys: string[]) {
+  if (!keys.length) return
+  const t = (await getMeta<Record<string, number>>('tombstones')) ?? {}
+  const now = Date.now()
+  for (const k of keys) t[k] = now
+  await setMeta('tombstones', t)
 }
