@@ -9,6 +9,7 @@ import { UniqueSheet } from '../components/UniqueSheet'
 import { matches } from '../lib/search'
 import { KIND_LABEL, uniqueValue } from '../lib/uniques'
 import { euro } from '../lib/value'
+import { SectionNav } from '../components/SectionNav'
 
 type Filter = 'all' | UniqueKind
 
@@ -37,6 +38,7 @@ export function Uniques() {
 
   return (
     <div className="page-pad">
+      <SectionNav section="collezione" />
       <header className="uniques-head">
         <div>
           <div className="eyebrow">Sketch, alterazioni e sigillati</div>

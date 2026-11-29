@@ -1,6 +1,6 @@
 import { BookOpen, ChevronLeft, ClipboardCopy, Download, Eraser, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec } from '../db'
 import { Album } from '../components/Album'
 import { CardImage } from '../components/CardImage'
@@ -33,7 +33,11 @@ export function SetPage() {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string>()
   const [progress, setProgress] = useState<string>()
-  const [quick, setQuick] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const [quick, setQuick] = useState(params.get('rapido') === '1')
+  useEffect(() => {
+    if (params.get('rapido')) setParams({}, { replace: true })
+  }, [params, setParams])
   const [ghost, setGhost] = useState(() => localStorage.getItem('ghost') === '1')
   const [focusKey, setFocusKey] = useState<string>()
 

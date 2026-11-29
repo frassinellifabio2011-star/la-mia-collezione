@@ -18,6 +18,18 @@ node scripts/make-icons.mjs   # rigenera le icone da public/icon.svg
 
 Ogni `git push` sul ramo `main` pubblica da solo la nuova versione su GitHub Pages.
 
+## Organizzazione dell'app
+
+- **Home**: cruscotto con valore e andamento, avvisi, azioni rapide, set in corso, ultime aggiunte
+- **Collezione**: Carte (i tuoi set) · Blu-ray · Unici e sigillati
+- **＋**: tutto ciò che si può aggiungere (inserimento rapido, foto, codice a barre, import, spedizione, modalità fiera…)
+- **Scambi**: Mancolista · Doppie · Desideri · Spedizioni · Mi conviene?
+- **Profilo**: statistiche, sincronizzazione Google Drive, backup, installazione, prezzi
+- **Modalità fiera** (`/fiera`): controllo al volo di carte e Blu-ray in negozio
+
+Identità grafica "Vetrina notturna": blu notte, verde acqua per le azioni, oro per i valori;
+caratteri Fraunces (titoli e cifre) e Manrope (testi). Tema chiaro automatico.
+
 ## Come è fatta
 
 - `src/db.ts`: database locale (IndexedDB tramite Dexie): set, carte, collezione, pezzi unici, desideri, foto

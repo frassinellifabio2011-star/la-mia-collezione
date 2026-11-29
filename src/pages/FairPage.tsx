@@ -1,0 +1,348 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Camera, Check, ChevronLeft, ExternalLink, Heart, Loader2, MapPin, ScanBarcode, Search, ShoppingBag, X } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { db, type MovieRec } from '../db'
+import { BarcodeScanner } from '../components/BarcodeScanner'
+import { CardImage, type CardLike } from '../components/CardImage'
+import { CardSheet } from '../components/CardSheet'
+import { Photo } from '../components/Photo'
+import { changeQty, refreshCard, updateOwnedInfo } from '../lib/catalog'
+import { findByEan, FORMAT_LABEL, movieLinks, movieValue } from '../lib/movies'
+import { findCandidates, readCard } from '../lib/recognize'
+import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
+import { haptic, showToast } from '../lib/toast'
+import { addWish } from '../lib/wishlist'
+import { euro, priceFor } from '../lib/value'
+
+type Found = { kind: 'cards'; hits: SearchHit[] } | { kind: 'movie'; ean: string; movie?: MovieRec }
+
+const num = (v: string) => Number(v.replace(',', '.')) || 0
+
+/** Modalità fiera: controllo al volo di carte e Blu-ray in negozio o in fiera */
+export function FairPage() {
+  const navigate = useNavigate()
+  const camRef = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState<string>()
+  const [scan, setScan] = useState(false)
+  const [q, setQ] = useState('')
+  const [found, setFound] = useState<Found>()
+  const [picked, setPicked] = useState<string>()
+
+  // se una carta è chiaramente la più probabile la apriamo subito (in fiera si va di fretta)
+  const fromHits = async (hits: SearchHit[], clearWinner = hits.length === 1) => {
+    setFound({ kind: 'cards', hits })
+    if (hits.length && clearWinner) await pick(hits[0])
+  }
+
+  const onPhoto = async (f?: File) => {
+    if (!f) return
+    setFound(undefined)
+    setPicked(undefined)
+    setBusy('Leggo la carta…')
+    try {
+      const r = await readCard(f, (p) => setBusy(`Leggo la carta… ${Math.round(p * 100)}%`))
+      if (!r.num) {
+        showToast('Non riesco a leggere il numero: prova con più luce o cerca per nome', { tone: 'error' })
+      } else {
+        setBusy('Cerco la carta…')
+        const c = await findCandidates(r)
+        await fromHits(
+          c.map((x) => ({ ...x.card, setName: x.set.name })),
+          c.length === 1 || (c.length > 1 && c[0].score > c[1].score),
+        )
+      }
+    } catch {
+      showToast('Lettura non riuscita: serve internet la prima volta', { tone: 'error' })
+    }
+    setBusy(undefined)
+  }
+
+  const onSearch = async () => {
+    if (q.trim().length < 2) return
+    setFound(undefined)
+    setPicked(undefined)
+    setBusy('Cerco…')
+    const local = await searchLocal(q.trim())
+    const mine: SearchHit[] = local.mine.map((c) => ({ ...c, setName: local.setNames.get(c.setKey) }))
+    const [p, m] = await Promise.allSettled([searchPokemon(q.trim()), searchMagic(q.trim())])
+    const online = [...(p.status === 'fulfilled' ? p.value : []), ...(m.status === 'fulfilled' ? m.value : [])]
+    const seen = new Set(mine.map((h) => h.key))
+    await fromHits([...mine, ...online.filter((h) => !seen.has(h.key))].slice(0, 40))
+    setBusy(undefined)
+  }
+
+  const onDetect = useCallback(async (code: string) => {
+    setScan(false)
+    setPicked(undefined)
+    const movie = await findByEan(code)
+    haptic(30)
+    setFound({ kind: 'movie', ean: code, movie })
+  }, [])
+  const closeScan = useCallback(() => setScan(false), [])
+
+  const pick = async (h: SearchHit) => {
+    setBusy('Controllo il prezzo…')
+    try {
+      if (h.game !== 'custom') {
+        await prepareHit(h)
+        await refreshCard(h.key).catch(() => {})
+      }
+      setPicked(h.key)
+    } catch {
+      showToast('Non riesco a scaricare la carta: sei offline?', { tone: 'error' })
+    }
+    setBusy(undefined)
+  }
+
+  return (
+    <div className="page-pad narrow-page fair">
+      <header className="set-head" style={{ marginBottom: 14 }}>
+        <button className="btn ghost icon" onClick={() => navigate(-1)} aria-label="Indietro">
+          <ChevronLeft />
+        </button>
+        <div>
+          <div className="eyebrow">Negozi e fiere</div>
+          <h1>Modalità fiera</h1>
+        </div>
+      </header>
+
+      <div className="fair-actions">
+        <button className="fair-btn" onClick={() => camRef.current?.click()} disabled={!!busy}>
+          <Camera />
+          <span>Foto carta</span>
+        </button>
+        <button className="fair-btn" onClick={() => setScan(true)} disabled={!!busy}>
+          <ScanBarcode />
+          <span>Codice Blu-ray</span>
+        </button>
+      </div>
+      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
+      <form
+        className="row gap fair-search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSearch()
+        }}
+      >
+        <label className="search-wrap">
+          <Search />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="…oppure cerca per nome" />
+        </label>
+        <button className="btn" disabled={!!busy || q.trim().length < 2}>
+          Cerca
+        </button>
+      </form>
+
+      {busy && (
+        <p className="fair-busy">
+          <Loader2 className="spin" /> {busy}
+        </p>
+      )}
+
+      {found?.kind === 'cards' && !picked && found.hits.length > 0 && (
+        <section className="section">
+          <h2 className="box-title">{found.hits.length === 1 ? 'Trovata' : 'Quale di queste?'}</h2>
+          <div className="mini-grid">
+            {found.hits.map((h) => (
+              <button key={h.key} className="mini-card" onClick={() => pick(h)} disabled={!!busy}>
+                <CardImage card={h} />
+                <span className="mini-label">
+                  <b>{h.name}</b>
+                  <br />
+                  {h.setName} · {h.num}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {found?.kind === 'cards' && found.hits.length === 0 && <p className="muted center">Nessuna carta trovata.</p>}
+
+      {picked && (
+        <>
+          <CardVerdict cardKey={picked} onReset={() => setPicked(undefined)} />
+          {found?.kind === 'cards' && found.hits.length > 1 && (
+            <button className="link-btn fair-other" onClick={() => setPicked(undefined)}>
+              Non è questa? Vedi le altre {found.hits.length - 1}
+            </button>
+          )}
+        </>
+      )}
+      {found?.kind === 'movie' && <MovieVerdict ean={found.ean} movie={found.movie} />}
+
+      {scan && <BarcodeScanner onDetect={onDetect} onClose={closeScan} />}
+    </div>
+  )
+}
+
+/** Giudizio sul prezzo richiesto rispetto al valore */
+function verdictOf(price: number, market?: number) {
+  if (!market || !price) return null
+  const r = price / market
+  return r <= 0.8
+    ? { id: 'great', label: 'Affare!' }
+    : r <= 1
+      ? { id: 'good', label: 'Buon prezzo' }
+      : r <= 1.15
+        ? { id: 'fair', label: 'Nella media' }
+        : { id: 'bad', label: 'Caro' }
+}
+
+function CardVerdict({ cardKey, onReset }: { cardKey: string; onReset: () => void }) {
+  const card = useLiveQuery(() => db.cards.get(cardKey), [cardKey])
+  const owned = useLiveQuery(() => db.owned.get(cardKey), [cardKey])
+  const wish = useLiveQuery(() => db.wishlist.get(cardKey), [cardKey])
+  const set = useLiveQuery(() => (card ? db.sets.get(card.setKey) : undefined), [card?.setKey])
+  const [price, setPrice] = useState('')
+  const [sheet, setSheet] = useState(false)
+  if (!card) return null
+  const market = priceFor(card)
+  const v = verdictOf(num(price), market)
+  const have = owned?.total ?? 0
+
+  const bought = async () => {
+    await changeQty(card, 'normal', 1)
+    if (num(price) > 0) await updateOwnedInfo(card, { paid: Math.round(((owned?.paid ?? 0) + num(price)) * 100) / 100 })
+    haptic(30)
+    showToast(`${card.name} aggiunta${num(price) ? ` (pagata ${euro(num(price))})` : ''}`)
+  }
+
+  return (
+    <section className="fair-card">
+      <button className="fair-close" onClick={onReset} aria-label="Chiudi">
+        <X />
+      </button>
+      <div className="fair-top">
+        <button className="fair-img" onClick={() => setSheet(true)}>
+          <CardImage card={card as CardLike} />
+        </button>
+        <div className="fair-info">
+          <div className="eyebrow">
+            {set?.name} · {card.num}
+          </div>
+          <h2>{card.name}</h2>
+          <div className={`have ${have ? 'yes' : 'no'}`}>
+            {have ? <Check /> : <X />}
+            {have ? `Ce l'hai già: ${have} ${have === 1 ? 'copia' : 'copie'}` : 'Non ce l’hai'}
+          </div>
+          {owned?.location && (
+            <div className="muted small fair-loc">
+              <MapPin size={14} /> {owned.location}
+            </div>
+          )}
+          {wish && (
+            <div className="muted small">
+              <Heart size={14} className="filled" /> Nei desideri{wish.targetPrice != null ? ` · max ${euro(wish.targetPrice)}` : ''}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="fair-market">
+        <div>
+          <small>Valore</small>
+          <b className="num">{euro(market)}</b>
+        </div>
+        {card.market?.low != null && (
+          <div>
+            <small>Minimo</small>
+            <b className="num">{euro(card.market.low)}</b>
+          </div>
+        )}
+        {card.market?.avg30 != null && (
+          <div>
+            <small>Media 30 gg</small>
+            <b className="num">{euro(card.market.avg30)}</b>
+          </div>
+        )}
+      </div>
+
+      <label className="field fair-price">
+        <span>Quanto chiedono? (€)</span>
+        <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" autoFocus />
+      </label>
+      {v && (
+        <div className={`fair-verdict v-${v.id}`} key={v.id}>
+          {v.label}
+          <small>
+            {num(price) <= (market ?? 0) ? `risparmi ${euro((market ?? 0) - num(price))}` : `${euro(num(price) - (market ?? 0))} sopra il valore`}
+          </small>
+        </div>
+      )}
+
+      <div className="fair-buttons">
+        <button className="btn" onClick={bought}>
+          <ShoppingBag />
+          Comprata
+        </button>
+        {!wish && (
+          <button
+            className="btn ghost"
+            onClick={async () => {
+              await addWish(card, num(price) || undefined)
+              showToast('Aggiunta ai desideri')
+            }}
+          >
+            <Heart />
+            Desideri
+          </button>
+        )}
+        <button className="btn ghost" onClick={() => setSheet(true)}>
+          Scheda
+        </button>
+      </div>
+      {sheet && <CardSheet cardKey={card.key} onClose={() => setSheet(false)} />}
+    </section>
+  )
+}
+
+function MovieVerdict({ ean, movie }: { ean: string; movie?: MovieRec }) {
+  const navigate = useNavigate()
+  const links = movie ? movieLinks(movie) : movieLinks({ title: ean, format: 'bluray', ean })
+  return (
+    <section className="fair-card">
+      {movie ? (
+        <div className="fair-top">
+          <div className="fair-img movie">
+            <Photo imageKey={movie.photos[0]} alt={movie.title} />
+          </div>
+          <div className="fair-info">
+            <div className="eyebrow">
+              {FORMAT_LABEL[movie.format]}
+              {movie.edition && movie.edition !== 'Standard' ? ` · ${movie.edition}` : ''}
+            </div>
+            <h2>{movie.title}</h2>
+            <div className="have yes">
+              <Check /> Ce l'hai già
+            </div>
+            {movie.location && (
+              <div className="muted small fair-loc">
+                <MapPin size={14} /> {movie.location}
+              </div>
+            )}
+            {movieValue(movie) > 0 && <div className="gold-text num">Valore {euro(movieValue(movie))}</div>}
+          </div>
+        </div>
+      ) : (
+        <div className="fair-info">
+          <div className="eyebrow">Codice {ean}</div>
+          <h2>Non ce l'hai</h2>
+          <p className="muted">Questo Blu-ray non è nella tua videoteca.</p>
+        </div>
+      )}
+      <div className="links" style={{ margin: '12px 0' }}>
+        {links.slice(0, 3).map((l) => (
+          <a key={l.label} href={l.url} target="_blank" rel="noreferrer" className="chip">
+            {l.label} <ExternalLink />
+          </a>
+        ))}
+      </div>
+      {!movie && (
+        <button className="btn" onClick={() => navigate(`/bluray/nuovo?ean=${ean}`)}>
+          Comprato: aggiungilo
+        </button>
+      )}
+    </section>
+  )
+}

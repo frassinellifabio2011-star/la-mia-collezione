@@ -1,6 +1,7 @@
-import { Brush, Clapperboard, Layers, Library, ListChecks, Settings2, WifiOff } from 'lucide-react'
+import { ArrowLeftRight, CircleUser, House, Library, Plus, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
-import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { HashRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { AddSheet } from './components/AddSheet'
 import { BrandMark, ToastHost } from './components/common'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { applyUpdateIfReady, isChunkError, reloadOnce } from './lib/update'
@@ -36,20 +37,23 @@ const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m
 const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
 const StatsPage = page(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
+const MyCards = page(() => import('./pages/MyCards').then((m) => ({ default: m.MyCards })))
+const FairPage = page(() => import('./pages/FairPage').then((m) => ({ default: m.FairPage })))
 const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
-const NAV = [
-  { to: '/', label: 'Collezione', Icon: Library, match: (p: string) => p === '/' || p.startsWith('/statistiche') },
+// Navigazione per attività: Home · Collezione · ＋ · Scambi · Profilo
+type NavItem = { to: string; label: string; Icon: typeof House; match: (p: string) => boolean; add?: boolean }
+const NAV: NavItem[] = [
+  { to: '/', label: 'Home', Icon: House, match: (p) => p === '/' },
   {
-    to: '/esplora/pokemon',
-    label: 'Carte',
-    Icon: Layers,
-    match: (p: string) => /^\/(esplora|set|nuovo-set|cerca|riconosci)/.test(p),
+    to: '/collezione',
+    label: 'Collezione',
+    Icon: Library,
+    match: (p) => /^\/(collezione|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici)/.test(p),
   },
-  { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, match: (p: string) => p.startsWith('/bluray') },
-  { to: '/unici', label: 'Unici', Icon: Brush, match: (p: string) => p.startsWith('/unici') },
-  { to: '/liste', label: 'Liste', Icon: ListChecks, match: (p: string) => p.startsWith('/liste') },
-  { to: '/altro', label: 'Altro', Icon: Settings2, match: (p: string) => /^\/(altro|spedizioni|conviene|importa)/.test(p) },
+  { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
+  { to: '/liste', label: 'Scambi', Icon: ArrowLeftRight, match: (p) => /^\/(liste|spedizioni|conviene)/.test(p) },
+  { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|altro|statistiche)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -93,8 +97,16 @@ function Shell() {
   useEffect(() => {
     applyUpdateIfReady()
   }, [location.pathname])
-  const active = Math.max(0, NAV.findIndex((n) => n.match(location.pathname)))
-  const navStyle = { '--items': NAV.length, '--active': active } as CSSProperties
+  const [adding, setAdding] = useState(false)
+  const activeIdx = NAV.findIndex((n) => n.match(location.pathname))
+  const active = activeIdx < 0 ? 0 : activeIdx
+  // sul PC il pulsante Aggiungi sta in cima: la pillola delle voci prima di lui scende di una riga
+  const navStyle = {
+    '--items': NAV.length,
+    '--active': active,
+    '--pillpos': active < 2 ? active + 1 : active,
+    '--pill': activeIdx < 0 ? 0 : 1,
+  } as CSSProperties
 
   return (
     <div className="app">
@@ -105,17 +117,26 @@ function Shell() {
         {wide && <SidebarTop />}
         <div className="nav-items">
           <span className="nav-pill" />
-          {NAV.map(({ to, label, Icon }, i) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={`nav-item ${i === active ? 'active' : ''}`}
-              aria-current={i === active ? 'page' : undefined}
-            >
-              <Icon strokeWidth={i === active ? 2.3 : 1.8} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+          {NAV.map(({ to, label, Icon, add }, i) =>
+            add ? (
+              <button key={to} className="nav-item nav-add" onClick={() => setAdding(true)} aria-label="Aggiungi">
+                <span className="nav-add-btn">
+                  <Icon strokeWidth={2.4} />
+                </span>
+                <span className="nav-add-label">{label}</span>
+              </button>
+            ) : (
+              <NavLink
+                key={to}
+                to={to}
+                className={`nav-item ${i === activeIdx ? 'active' : ''}`}
+                aria-current={i === activeIdx ? 'page' : undefined}
+              >
+                <Icon strokeWidth={i === activeIdx ? 2.3 : 1.8} />
+                <span>{label}</span>
+              </NavLink>
+            ),
+          )}
         </div>
         {wide && <SidebarBottom />}
       </nav>
@@ -146,7 +167,10 @@ function Shell() {
               <Route path="/unici/:key" element={<UniqueForm />} />
               <Route path="/liste" element={<Lists />} />
               <Route path="/nuovo-set" element={<NewSet />} />
-              <Route path="/altro" element={<Settings />} />
+              <Route path="/collezione" element={<MyCards />} />
+              <Route path="/profilo" element={<Settings />} />
+              <Route path="/altro" element={<Navigate to="/profilo" replace />} />
+              <Route path="/fiera" element={<FairPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
               <Route path="/bluray" element={<Movies />} />
               <Route path="/bluray/nuovo" element={<MovieForm />} />
@@ -163,6 +187,7 @@ function Shell() {
           </ErrorBoundary>
         </div>
       </main>
+      {adding && <AddSheet onClose={() => setAdding(false)} />}
       <ToastHost />
       <LocationsDatalist />
     </div>

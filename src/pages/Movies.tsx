@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Clapperboard, Plus, ScanBarcode } from 'lucide-react'
 import { useEffect, useCallback, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { db, type MovieFormat } from '../db'
 import { BarcodeScanner } from '../components/BarcodeScanner'
 import { idx, SearchInput, useCountUp } from '../components/common'
@@ -11,6 +11,7 @@ import { findByEan, FORMAT_LABEL, movieValue } from '../lib/movies'
 import { matches } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { euro } from '../lib/value'
+import { SectionNav } from '../components/SectionNav'
 
 type Filter = 'all' | MovieFormat | 'steelbook'
 type Sort = 'recent' | 'title' | 'value'
@@ -21,7 +22,11 @@ export function Movies() {
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('recent')
   const [q, setQ] = useState('')
-  const [scan, setScan] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const [scan, setScan] = useState(params.get('scan') === '1')
+  useEffect(() => {
+    if (params.get('scan')) setParams({}, { replace: true })
+  }, [params, setParams])
   // dopo il salvataggio apriamo l'elemento appena creato. Il segnale si cancella solo
   // dopo che la pagina è davvero comparsa (React può scartare il primo disegno)
   const [open, setOpen] = useState<string | undefined>(() => sessionStorage.getItem('openMovie') ?? undefined)
@@ -59,6 +64,7 @@ export function Movies() {
 
   return (
     <div className="page-pad">
+      <SectionNav section="collezione" />
       <header className="uniques-head">
         <div>
           <div className="eyebrow">Film e serie</div>

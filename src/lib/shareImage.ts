@@ -20,12 +20,12 @@ const TEXT_H = 62
 const PER_PAGE = 20 // 4 × 5
 
 const C = {
-  bg: '#121110',
-  surface: '#1f1e1c',
-  text: '#f3eee4',
-  muted: '#9d978b',
-  accent: '#ff5b2e',
-  gold: '#f1b434',
+  bg: '#0b111c',
+  surface: '#141d2e',
+  text: '#eef1f7',
+  muted: '#8e99b3',
+  accent: '#2ec4b0',
+  gold: '#e9b949',
 }
 
 async function imageFor(card: CardLike): Promise<HTMLImageElement | null> {
@@ -72,8 +72,8 @@ async function renderPage(title: string, subtitle: string, items: ShareItem[], p
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')!
-  const display = "'Bricolage Grotesque Variable', 'Segoe UI', sans-serif"
-  const body = "'Inter Variable', 'Segoe UI', sans-serif"
+  const display = "'Fraunces Variable', Georgia, serif"
+  const body = "'Manrope Variable', 'Segoe UI', sans-serif"
 
   ctx.fillStyle = C.bg
   ctx.fillRect(0, 0, W, H)
@@ -125,7 +125,7 @@ async function renderPage(title: string, subtitle: string, items: ShareItem[], p
       ctx.fillStyle = C.accent
       roundRect(ctx, x + CARD_W - bw - 8, y + 8, bw, 36, 18)
       ctx.fill()
-      ctx.fillStyle = '#1b0b05'
+      ctx.fillStyle = '#04211d'
       ctx.fillText(it.badge, x + CARD_W - bw + 3, y + 35)
     }
     ctx.fillStyle = C.text

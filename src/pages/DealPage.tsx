@@ -1,6 +1,6 @@
-import { ChevronLeft, Loader2, Plus, Search, Trash2 } from 'lucide-react'
+import { Loader2, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { db } from '../db'
 import { CardImage, type CardLike } from '../components/CardImage'
 import { Photo } from '../components/Photo'
@@ -9,6 +9,7 @@ import { FORMAT_LABEL, movieValue } from '../lib/movies'
 import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { euro, priceFor } from '../lib/value'
+import { SectionNav } from '../components/SectionNav'
 
 interface Item {
   id: string
@@ -32,7 +33,7 @@ const num = (v: string) => Number(v.replace(',', '.')) || 0
 
 /** "Mi conviene?": confronta un'offerta con il valore di mercato */
 export function DealPage() {
-  const navigate = useNavigate()
+
   const [params] = useSearchParams()
   const [items, setItems] = useState<Item[]>([])
   const [price, setPrice] = useState('')
@@ -89,10 +90,8 @@ export function DealPage() {
 
   return (
     <div className="page-pad narrow-page deal-page">
+      <SectionNav section="scambi" />
       <header className="set-head" style={{ marginBottom: 18 }}>
-        <button className="btn ghost icon" onClick={() => navigate(-1)} aria-label="Indietro">
-          <ChevronLeft />
-        </button>
         <div>
           <div className="eyebrow">Prima di comprare</div>
           <h1>Mi conviene?</h1>

@@ -1,16 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Copy, ExternalLink, Package, Pencil, Plus } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Copy, ExternalLink, Package, Pencil, Plus } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { db, type ShipmentRec } from '../db'
 import { idx } from '../components/common'
 import { carrierById, daysSince, isDone, setStatus, STEPS, stepLabel, universalTracking } from '../lib/shipments'
 import { haptic, showToast } from '../lib/toast'
 import { euro } from '../lib/value'
+import { SectionNav } from '../components/SectionNav'
 
 type Tab = 'in' | 'out' | 'done'
 
 export function Shipments() {
-  const navigate = useNavigate()
+
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) || 'in'
   const all = useLiveQuery(() => db.shipments.orderBy('updatedAt').reverse().toArray())
@@ -21,11 +22,9 @@ export function Shipments() {
 
   return (
     <div className="page-pad">
+      <SectionNav section="scambi" />
       <header className="uniques-head">
         <div className="row gap">
-          <button className="btn ghost icon" onClick={() => navigate(-1)} aria-label="Indietro">
-            <ChevronLeft />
-          </button>
           <div>
             <div className="eyebrow">Pacchi in arrivo e in partenza</div>
             <h1>Spedizioni</h1>

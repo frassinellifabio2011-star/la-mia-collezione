@@ -10,6 +10,7 @@ import { CardSheet } from '../components/CardSheet'
 import { idx, setUrl } from '../components/common'
 import { WishlistView } from '../components/WishlistView'
 import { euro, priceFor } from '../lib/value'
+import { SectionNav } from '../components/SectionNav'
 
 interface Group {
   set: SetRec
@@ -20,23 +21,12 @@ type Tab = 'mancanti' | 'doppie' | 'desideri'
 
 /** Liste: mancolista, doppie e desideri */
 export function Lists() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const p = params.get('tab')
   const tab: Tab = p === 'doppie' || p === 'desideri' ? p : 'mancanti'
-  const wishCount = useLiveQuery(() => db.wishlist.count())
   return (
     <div className="page-pad">
-      <div className="tabs">
-        <button className={`tab ${tab === 'mancanti' ? 'active' : ''}`} onClick={() => setParams({})}>
-          Mancolista
-        </button>
-        <button className={`tab ${tab === 'doppie' ? 'active' : ''}`} onClick={() => setParams({ tab: 'doppie' })}>
-          Doppie
-        </button>
-        <button className={`tab ${tab === 'desideri' ? 'active' : ''}`} onClick={() => setParams({ tab: 'desideri' })}>
-          Desideri{wishCount ? ` · ${wishCount}` : ''}
-        </button>
-      </div>
+      <SectionNav section="scambi" />
       {tab === 'desideri' ? <WishlistView /> : <SetLists tab={tab} key={tab} />}
     </div>
   )

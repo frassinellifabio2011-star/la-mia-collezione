@@ -98,7 +98,7 @@ export function SidebarBottom() {
           </span>
         </Link>
         {sync.state !== 'off' ? (
-          <Link to="/altro" className={`side-backup ${sync.state === 'needs-auth' || sync.state === 'error' ? 'warn' : ''}`}>
+          <Link to="/profilo" className={`side-backup ${sync.state === 'needs-auth' || sync.state === 'error' ? 'warn' : ''}`}>
             {sync.state === 'syncing' ? <Loader2 className="spin" /> : sync.state === 'idle' ? <Cloud /> : <CloudOff />}
             <span>
               {sync.state === 'syncing'
@@ -111,7 +111,7 @@ export function SidebarBottom() {
             </span>
           </Link>
         ) : (
-          <Link to="/altro" className={`side-backup ${backupWarn ? 'warn' : ''}`}>
+          <Link to="/profilo" className={`side-backup ${backupWarn ? 'warn' : ''}`}>
             {backupWarn ? <AlertTriangle /> : <Archive />}
             <span>{lastBackup ? `Backup ${timeAgo(lastBackup)}` : hasData ? 'Nessun backup: fallo ora' : 'Backup'}</span>
           </Link>
