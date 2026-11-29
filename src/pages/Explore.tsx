@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
 import { db, type Game, type SetRec } from '../db'
 import { SearchInput, SetRow } from '../components/common'
+import { CatalogSection } from '../components/CatalogSection'
 import { ensureSetList } from '../lib/catalog'
 import { GAME_LABEL } from '../lib/value'
 
@@ -105,16 +106,11 @@ export function Explore() {
       {status === 'loading' && !sets?.length && <p className="muted">Scarico l'elenco dei set…</p>}
       {status === 'error' && <p className="error">Non riesco a scaricare l'elenco. Sei connesso a internet?</p>}
 
-      {game === 'custom' && sets?.length === 0 && (
-        <div className="empty-state">
-          <p>
-            Qui vanno le collezioni senza un database pubblico, come le carte <b>Tomodachi Press</b>. Crei il set una
-            volta con la sua checklist e poi lo gestisci come gli altri.
-          </p>
-          <Link to="/nuovo-set" className="btn">
-            <Plus />
-            Crea il primo set
-          </Link>
+      {game === 'custom' && <CatalogSection />}
+
+      {game === 'custom' && sets && sets.length > 0 && (
+        <div className="section-head" style={{ marginTop: 28 }}>
+          <h2>I tuoi set</h2>
         </div>
       )}
 

@@ -20,6 +20,7 @@ export interface SetRec {
   serieName?: string
   code?: string // sigla ufficiale (es. SVI)
   publisher?: string // per i set personalizzati (es. Tomodachi Press)
+  catalogId?: string // voce del catalogo da cui è stato creato (es. "mcs-2")
   order?: number // per ordinare l'elenco dei set
   loadedAt?: number // quando abbiamo scaricato le carte del set
   userAt?: number // ultima modifica fatta da te (set personalizzati, per la sincronizzazione)

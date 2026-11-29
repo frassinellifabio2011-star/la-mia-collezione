@@ -1,0 +1,89 @@
+{
+  "publisher": "Tomodachi Press",
+  "updatedAt": "2026-11-29",
+  "note": "Solo set presenti sul sito ufficiale tomodachipress.com: nomi e numerazioni dai titoli dei prodotti. Nessun dato da altri siti.",
+  "sets": [
+    {
+      "id": "mcs-1",
+      "series": "Masterpiece Card Series",
+      "name": "Masterpiece Card Series · Volume 1: Walker – Gipi",
+      "from": 1,
+      "to": 36,
+      "source": "ufficiale",
+      "aliases": [
+        "walker",
+        "gipi"
+      ]
+    },
+    {
+      "id": "mcs-2",
+      "series": "Masterpiece Card Series",
+      "name": "Masterpiece Card Series · Volume 2: Lupo Alberto – Silver",
+      "from": 37,
+      "to": 81,
+      "source": "ufficiale",
+      "aliases": [
+        "lupo alberto",
+        "silver"
+      ]
+    },
+    {
+      "id": "mcs-3",
+      "series": "Masterpiece Card Series",
+      "name": "Masterpiece Card Series · Volume 3: Viaggio al centro della Terra – Arturo Lauria",
+      "from": 82,
+      "to": 117,
+      "source": "ufficiale",
+      "aliases": [
+        "viaggio al centro della terra",
+        "arturo lauria"
+      ]
+    },
+    {
+      "id": "mcs-4",
+      "series": "Masterpiece Card Series",
+      "name": "Masterpiece Card Series · Volume 4: Alice nel paese delle meraviglie – Agnese Innocente",
+      "from": 118,
+      "to": 153,
+      "source": "ufficiale",
+      "aliases": [
+        "alice nel paese delle meraviglie",
+        "agnese innocente"
+      ]
+    },
+    {
+      "id": "mcs-promo-1",
+      "series": "Masterpiece Card Series",
+      "name": "Masterpiece Card Series · Promo 1: Giovanni Caselli",
+      "from": 1,
+      "to": 9,
+      "prefix": "PR",
+      "source": "ufficiale",
+      "aliases": [
+        "giovanni caselli",
+        "promo 1",
+        "promo i"
+      ]
+    },
+    {
+      "id": "cuphead",
+      "series": "Cuphead",
+      "name": "Cuphead – Out of the Cards",
+      "source": "ufficiale",
+      "aliases": [
+        "cuphead out of the cards",
+        "box cuphead"
+      ]
+    },
+    {
+      "id": "dinosaurs",
+      "series": "Release the Creatures",
+      "name": "Release the Creatures: Dinosaurs!",
+      "source": "ufficiale",
+      "aliases": [
+        "dinosaurs",
+        "release the creatures"
+      ]
+    }
+  ]
+}

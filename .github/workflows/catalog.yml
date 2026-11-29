@@ -1,0 +1,46 @@
+# Ogni lunedì controlla il sito ufficiale di Tomodachi Press: se è uscito un nuovo set
+# di carte lo aggiunge al catalogo dell'app, ripubblica l'app e ti avvisa con un'issue
+# (GitHub ti manda una email). Si può lanciare anche a mano da GitHub → Actions.
+name: Aggiorna catalogo Tomodachi Press
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # lunedì alle 7 (ora italiana)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: check
+        run: node scripts/update-tomodachi-catalog.mjs
+      - name: Salva il catalogo aggiornato
+        if: steps.check.outputs.added != '0'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/catalog/tomodachi.json
+          git commit -m "Catalogo Tomodachi Press: nuovi set"
+          git push
+      - name: Ripubblica l'app
+        if: steps.check.outputs.added != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
+      - name: Avvisami
+        if: steps.check.outputs.added != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAMES: ${{ steps.check.outputs.names }}
+        run: |
+          printf 'Sono usciti nuovi set e li ho aggiunti al catalogo dell app:\n\n%s\n\nLi trovi in Collezione > Le mie serie. Se la numerazione non era nel titolo del prodotto, l app ti chiedera quante carte ha il set.\n' "$NAMES" > body.md
+          gh issue create --title "Nuovi set Tomodachi Press nel catalogo" --body-file body.md

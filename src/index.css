@@ -5554,3 +5554,83 @@ body.binder-open {
 .warn-card h2 svg {
   color: var(--gold);
 }
+
+/* catalogo Tomodachi Press */
+.catalog-note {
+  margin: -6px 0 10px;
+}
+.catalog-group {
+  margin-top: 12px;
+}
+.catalog-list {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 1000px) {
+  .catalog-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.catalog-row {
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 12px 12px 12px 14px;
+  transition: border-color 0.2s;
+}
+.catalog-row.added {
+  opacity: 0.8;
+}
+.catalog-row.open {
+  border-color: var(--accent);
+}
+.catalog-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.catalog-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.catalog-info b {
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+.catalog-main .btn {
+  flex: none;
+}
+.new-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  vertical-align: 2px;
+  background: var(--gold);
+  color: #1b1405;
+}
+.new-tag svg {
+  width: 11px;
+  height: 11px;
+}
+.catalog-form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  animation: rise 0.3s var(--ease);
+}
+.catalog-form p {
+  margin: 0 0 8px;
+}
+.link-hint {
+  color: var(--accent);
+  font-weight: 600;
+}

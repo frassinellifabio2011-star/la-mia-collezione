@@ -36,7 +36,7 @@ export function MyCards() {
             <span className={`dot ${g}`} />
             <span>
               <b>{g === 'custom' ? 'Le mie serie' : `Set ${GAME_LABEL[g]}`}</b>
-              <small>{g === 'custom' ? 'Tomodachi Press e altri' : 'Sfoglia tutti i set'}</small>
+              <small>{g === 'custom' ? 'Catalogo Tomodachi Press e set tuoi' : 'Sfoglia tutti i set'}</small>
             </span>
             <ChevronRight />
           </Link>

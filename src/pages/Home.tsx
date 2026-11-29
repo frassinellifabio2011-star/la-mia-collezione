@@ -14,6 +14,7 @@ import {
   Scale,
   ScanBarcode,
   Search,
+  Sparkles,
   Store,
   TrendingDown,
   Zap,
@@ -28,6 +29,7 @@ import { isDone } from '../lib/shipments'
 import { recordSnapshot, useHistory } from '../lib/stats'
 import { useCollectionSummary } from '../lib/summary'
 import { useWishlist } from '../lib/wishlist'
+import { refreshCatalog, useCatalog } from '../lib/catalogs'
 import { euro, timeAgo } from '../lib/value'
 import { useSyncStatus } from '../sync/sync'
 
@@ -70,6 +72,10 @@ export function Home() {
   const wishes = useWishlist()
   const sync = useSyncStatus()
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackup'))
+  const catalog = useCatalog()
+  useEffect(() => {
+    refreshCatalog()
+  }, [])
   const [openCard, setOpenCard] = useState<string>()
   const lastCards = useLiveQuery(async () => {
     const owned = (await db.owned.toArray()).filter((o) => o.total > 0).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 14)
@@ -151,6 +157,16 @@ export function Home() {
             <span>
               <b>{deals.length === 1 ? `${deals[0].wish.name} è sotto il tuo prezzo` : `${deals.length} desideri sotto il tuo prezzo`}</b>
               <small>È il momento buono per comprare</small>
+            </span>
+            <ChevronRight />
+          </Link>
+        )}
+        {!!catalog?.newCount && (
+          <Link to="/esplora/custom" className="alert a-info">
+            <Sparkles />
+            <span>
+              <b>{catalog.newCount === 1 ? 'Nuovo set Tomodachi Press' : `${catalog.newCount} nuovi set Tomodachi Press`}</b>
+              <small>Aggiungilo alla collezione con un tocco</small>
             </span>
             <ChevronRight />
           </Link>
