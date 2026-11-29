@@ -149,24 +149,76 @@ export async function findCandidates(r: Pick<Reading, 'num' | 'total' | 'codes'>
  * sulla carta non confondono il risultato.
  */
 export async function readNumberIn(file: Blob, nums: string[], onProgress?: (p: number) => void): Promise<string | undefined> {
+  return (await readNumberDetail(file, nums, onProgress))?.num
+}
+
+/** Come readNumberIn, ma dice anche se il numero è "sicuro" (#37, 37/150, PR3) o solo una cifra isolata */
+export async function readNumberDetail(file: Blob, nums: string[], onProgress?: (p: number) => void): Promise<{ num: string; strong: boolean } | undefined> {
   const wanted = new Map(nums.map((n) => [normNum(n), n]))
   const worker = await getWorker(onProgress)
   const regions = await prepare(file)
+  let weak: string | undefined
   // prima la fascia in basso, poi tutta la carta (alcune carte hanno il numero in alto)
   for (const r of regions) {
     const { data } = await worker.recognize(r)
     const t = data.text.toUpperCase().replace(/[|]/g, '/')
     // in ordine di affidabilità: "#37", "37/153", "PR3", poi un numero isolato
-    const tries = [
+    const strong = [
       ...[...t.matchAll(/#\s*([A-Z]{0,3}\d{1,4})/g)].map((m) => m[1]),
       ...[...t.matchAll(/\b([A-Z]{0,3}\d{1,4})\s*\/\s*\d{1,4}\b/g)].map((m) => m[1]),
       ...[...t.matchAll(/\b([A-Z]{1,3}\d{1,3})\b/g)].map((m) => m[1]),
-      ...[...t.matchAll(/\b(\d{1,4})\b/g)].map((m) => m[1]),
     ]
-    for (const x of tries) {
+    for (const x of strong) {
       const hit = wanted.get(normNum(x))
-      if (hit) return hit
+      if (hit) return { num: hit, strong: true }
     }
+    weak ??= [...t.matchAll(/\b(\d{1,4})\b/g)].map((m) => wanted.get(normNum(m[1]))).find(Boolean)
   }
-  return undefined
+  return weak ? { num: weak, strong: false } : undefined
+}
+
+const nameKey = (s: string) =>
+  s
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim()
+// "Hilda Berg II" → "HILDA BERG": sulla carta il numero romano spesso non c'è
+const baseName = (s: string) => nameKey(s).replace(/\s+(I{1,3}|IV|V|VI{0,3}|IX|X)$/, '')
+
+/**
+ * Riconosce una carta di un set personalizzato: prima dal numero stampato, poi — per le
+ * carte senza numero, come quelle di Cuphead — dal nome scritto sulla carta.
+ * `sure: false` quando più carte hanno lo stesso nome (es. Cuphead normale e promo).
+ */
+export async function recognizeCustomCard(
+  file: Blob,
+  cards: { key: string; num: string; name: string; owned?: boolean; taken?: boolean }[],
+): Promise<{ key: string; by: 'numero' | 'nome'; sure: boolean } | undefined> {
+  const read = await readNumberDetail(
+    file,
+    cards.map((c) => c.num),
+  )
+  const byNum = read && cards.find((x) => x.num === read.num)
+  if (byNum && read.strong) return { key: byNum.key, by: 'numero', sure: true }
+  // dal nome: tutto il testo della carta, cerchiamo il nome più lungo che compare
+  const worker = await getWorker()
+  const regions = await prepare(file)
+  let text = ''
+  for (const r of regions) text += ' ' + (await worker.recognize(r)).data.text
+  const t = ` ${nameKey(text)} `
+  let best: { score: number; list: typeof cards } = { score: 0, list: [] }
+  for (const c of cards) {
+    const full = nameKey(c.name),
+      base = baseName(c.name)
+    const score = full.length > 2 && t.includes(` ${full} `) ? full.length + 1 : base.length > 2 && t.includes(` ${base} `) ? base.length : 0
+    if (score > best.score) best = { score, list: [c] }
+    else if (score && score === best.score) best.list.push(c)
+  }
+  // nessun nome riconosciuto: resta la cifra isolata, da controllare
+  if (!best.list.length) return byNum ? { key: byNum.key, by: 'numero', sure: false } : undefined
+  // a parità di nome: prima le carte che hai e non ancora fotografate
+  const pick = [...best.list].sort((a, b) => Number(!!a.taken) - Number(!!b.taken) || Number(!!b.owned) - Number(!!a.owned))[0]
+  return { key: pick.key, by: 'nome', sure: best.list.length === 1 }
 }

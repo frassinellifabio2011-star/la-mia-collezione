@@ -4,6 +4,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMeta, setMeta, type SetRec } from '../db'
 import { createCustomSet, parseChecklist } from './catalog'
+import { applyChecklist, type ChecklistEntry } from './checklistFile'
 
 export interface CatalogSet {
   id: string
@@ -113,9 +114,10 @@ export async function markCatalogSeen() {
 }
 
 /** Crea il set dal catalogo: con la numerazione nota la checklist è già pronta */
-export async function addFromCatalog(cs: CatalogSet, opts: { count?: number; checklist?: string } = {}) {
+export async function addFromCatalog(cs: CatalogSet, opts: { count?: number; checklist?: string; file?: { entries: ChecklistEntry[]; hasOwned: boolean } } = {}) {
   let entries: { num: string; name: string }[]
-  if (opts.checklist?.trim()) entries = parseChecklist(opts.checklist, 0)
+  if (opts.file) entries = opts.file.entries.map((e) => ({ num: e.num, name: e.name }))
+  else if (opts.checklist?.trim()) entries = parseChecklist(opts.checklist, 0)
   else if (cs.from != null && cs.to != null) {
     entries = Array.from({ length: cs.to - cs.from + 1 }, (_, i) => {
       const n = `${cs.prefix ?? ''}${cs.from! + i}`
@@ -125,6 +127,8 @@ export async function addFromCatalog(cs: CatalogSet, opts: { count?: number; che
   if (!entries.length) throw new Error('Indica quante carte ha il set')
   const key = await createCustomSet({ name: cs.name, publisher: 'Tomodachi Press', entries })
   await db.sets.update(key, { catalogId: cs.id, serieName: cs.series })
+  // dal file: anche rarità e carte che hai
+  if (opts.file) await applyChecklist(key, opts.file.entries, { owned: opts.file.hasOwned })
   return key
 }
 

@@ -5849,3 +5849,9 @@ body.binder-open {
 .kyub-page .btn {
   white-space: nowrap;
 }
+.bulk-row.st-guess {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
+}
+.bulk-status.guess {
+  color: var(--gold);
+}

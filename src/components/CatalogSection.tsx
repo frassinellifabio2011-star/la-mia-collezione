@@ -1,7 +1,8 @@
-import { Check, ChevronRight, Link2, Loader2, Plus, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, ChevronRight, FileSpreadsheet, Link2, Loader2, Plus, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { addFromCatalog, countOf, linkToCatalog, markCatalogSeen, rangeLabel, refreshCatalog, useCatalog, type CatalogSet } from '../lib/catalogs'
+import { readChecklistFile } from '../lib/checklistFile'
 import { showToast } from '../lib/toast'
 import { setUrl } from './common'
 
@@ -73,11 +74,17 @@ function CatalogRow({
   const [list, setList] = useState('')
   const [busy, setBusy] = useState(false)
   const known = countOf(cs)
+  const fileRef = useRef<HTMLInputElement>(null)
 
-  const add = async () => {
+  const add = async (file?: File) => {
     setBusy(true)
     try {
-      const key = await addFromCatalog(cs, { count: Number(count) || undefined, checklist: list })
+      const fromFile = file ? await readChecklistFile(file) : undefined
+      const key = await addFromCatalog(cs, { count: Number(count) || undefined, checklist: list, file: fromFile })
+      if (fromFile)
+        showToast(
+          `${fromFile.entries.length} carte dalla checklist` + (fromFile.hasOwned ? `, ${fromFile.entries.filter((e) => e.qty).length} segnate come tue` : ''),
+        )
       showToast(`${cs.name} aggiunto`)
       navigate(setUrl(key))
     } catch (e) {
@@ -122,7 +129,7 @@ function CatalogRow({
             </button>
           )
         ) : known ? (
-          <button className="btn small" onClick={add} disabled={busy}>
+          <button className="btn small" onClick={() => add()} disabled={busy}>
             {busy ? <Loader2 className="spin" /> : <Plus />}
             Aggiungi
           </button>
@@ -135,8 +142,8 @@ function CatalogRow({
       {open && !existing && !known && (
         <div className="catalog-form">
           <p className="muted small">
-            Il numero di carte di questo set non è pubblicato sul sito ufficiale: scrivilo tu (lo trovi sulla checklist della confezione)
-            oppure incolla l'elenco delle carte, una per riga.
+            Il numero di carte di questo set non è pubblicato sul sito ufficiale: scrivilo tu (lo trovi sulla checklist della confezione),
+            incolla l'elenco delle carte, una per riga, oppure carica il tuo foglio (numero, nome, rarità e "ce l'ho?").
           </p>
           <div className="two-col">
             <label className="field narrow">
@@ -148,10 +155,27 @@ function CatalogRow({
               <textarea rows={2} value={list} onChange={(e) => setList(e.target.value)} placeholder={'1 Cuphead\n2 Mugman'} />
             </label>
           </div>
-          <button className="btn small" onClick={add} disabled={busy || (!count && !list.trim())}>
-            {busy ? <Loader2 className="spin" /> : <Plus />}
-            Crea il set
-          </button>
+          <div className="row gap wrap">
+            <button className="btn small" onClick={() => add()} disabled={busy || (!count && !list.trim())}>
+              {busy ? <Loader2 className="spin" /> : <Plus />}
+              Crea il set
+            </button>
+            <button className="btn ghost small" onClick={() => fileRef.current?.click()} disabled={busy}>
+              <FileSpreadsheet />
+              Carica la checklist (CSV o Excel)
+            </button>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,.tsv,.txt,.xlsx,text/csv"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (f) add(f)
+            }}
+          />
         </div>
       )}
     </div>

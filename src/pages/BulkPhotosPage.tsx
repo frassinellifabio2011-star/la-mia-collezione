@@ -7,7 +7,7 @@ import { CardImage } from '../components/CardImage'
 import { Photo } from '../components/Photo'
 import { setUrl } from '../components/common'
 import { changeQty, updateCardByUser } from '../lib/catalog'
-import { readNumberIn } from '../lib/recognize'
+import { recognizeCustomCard } from '../lib/recognize'
 import { showToast } from '../lib/toast'
 import { savePhoto } from '../lib/uniques'
 
@@ -15,7 +15,8 @@ interface Shot {
   id: string
   photo: string // chiave della foto nel database
   card?: string // carta a cui è assegnata
-  status: 'reading' | 'found' | 'manual'
+  status: 'reading' | 'found' | 'guess' | 'manual'
+  by?: 'numero' | 'nome'
 }
 
 /** Foto delle carte di un set personalizzato: tante insieme, abbinate leggendo il numero */
@@ -49,25 +50,28 @@ export function BulkPhotosPage() {
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length || !cards) return
-    const nums = cards.map((c) => c.num)
+    const ownedKeys = new Set((await db.owned.where('setKey').equals(setKey).toArray()).filter((o) => o.total > 0).map((o) => o.cardKey))
     for (const f of [...files]) {
       const id = Math.random().toString(36).slice(2)
       const photo = await savePhoto(f)
       setShots((s) => [...s, { id, photo, status: 'reading' }])
       // la lettura dei numeri va in fila, una foto alla volta
       queue.current = queue.current.then(async () => {
-        let num: string | undefined
+        const taken = new Set(shotsRef.current.map((s) => s.card).filter(Boolean))
+        let hit: Awaited<ReturnType<typeof recognizeCustomCard>>
         try {
-          num = await readNumberIn(f, nums)
+          hit = await recognizeCustomCard(
+            f,
+            cards.map((c) => ({ key: c.key, num: c.num, name: c.name, owned: ownedKeys.has(c.key), taken: taken.has(c.key) || !!(c.photoKey || c.hasPhoto) })),
+          )
         } catch {
           /* lettore non disponibile (offline la prima volta): si assegna a mano */
         }
-        const card = num ? cards.find((c) => c.num === num) : undefined
         setShots((list) =>
           list.map((x) => {
             if (x.id !== id) return x
-            const usedElsewhere = card && list.some((o) => o.id !== id && o.card === card.key)
-            return card && !usedElsewhere ? { ...x, card: card.key, status: 'found' } : { ...x, status: 'manual' }
+            const usedElsewhere = hit && list.some((o) => o.id !== id && o.card === hit.key)
+            return hit && !usedElsewhere ? { ...x, card: hit.key, by: hit.by, status: hit.sure ? 'found' : 'guess' } : { ...x, status: 'manual' }
           }),
         )
       })
@@ -119,7 +123,7 @@ export function BulkPhotosPage() {
 
       <section className="card-box">
         <p className="muted" style={{ marginTop: 0 }}>
-          Fotografa le tue carte (anche tante insieme): leggo il <b>numero</b> stampato su ognuna e la metto al posto giusto. Le foto restano
+          Fotografa le tue carte (anche tante insieme): leggo il <b>numero</b> stampato su ognuna (o il <b>nome</b>, se il numero non c'è) e la metto al posto giusto. Le foto restano
           sul tuo dispositivo. Ora {withPhoto}/{cards.length} carte hanno una foto.
         </p>
         <div className="row gap wrap">
@@ -174,8 +178,10 @@ export function BulkPhotosPage() {
                         </>
                       ) : s.status === 'found' ? (
                         <>
-                          <Check /> numero letto
+                          <Check /> {s.by === 'nome' ? 'nome letto' : 'numero letto'}
                         </>
+                      ) : s.status === 'guess' ? (
+                        s.by === 'nome' ? 'nome letto: più carte con questo nome, controlla' : 'forse è questa: controlla'
                       ) : (
                         'scegli la carta'
                       )}
@@ -195,7 +201,7 @@ export function BulkPhotosPage() {
                         </option>
                       ))}
                     </select>
-                    {s.status === 'manual' && !s.card && (
+                    {s.status !== 'reading' && s.status !== 'found' && !s.card && (
                       <button
                         className="link-btn"
                         onClick={() => {

@@ -1,5 +1,5 @@
-import { BookOpen, Camera, ChevronLeft, Maximize2, ClipboardCopy, Download, Eraser, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { BookOpen, Camera, ChevronLeft, Maximize2, ClipboardCopy, Download, Eraser, FileSpreadsheet, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec } from '../db'
 import { Album } from '../components/Album'
@@ -9,6 +9,7 @@ import { CardSheet } from '../components/CardSheet'
 import { Progress, SearchInput, SetIcon, useCountUp } from '../components/common'
 import { QuickBar } from '../components/QuickBar'
 import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, quickAdd, refreshSetPrices, setSetLocation } from '../lib/catalog'
+import { applyChecklist, readChecklistFile } from '../lib/checklistFile'
 import { haptic, showToast } from '../lib/toast'
 import { shareAsImages } from '../lib/shareImage'
 import { useSetData } from '../lib/summary'
@@ -27,6 +28,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 export function SetPage() {
   const setKey = decodeURIComponent(useParams().key ?? '')
   const navigate = useNavigate()
+  const checklistRef = useRef<HTMLInputElement>(null)
   const data = useSetData(setKey)
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('loading')
   const [view, setView] = useState<View>(() => (localStorage.getItem('view') as View) ?? 'album')
@@ -238,6 +240,17 @@ export function SetPage() {
                 <ImageDown />
                 Condividi le mancanti come immagine
               </button>
+              {set.game === 'custom' && (
+                <button
+                  onClick={(e) => {
+                    closeMenu(e)
+                    checklistRef.current?.click()
+                  }}
+                >
+                  <FileSpreadsheet />
+                  Aggiorna dalla checklist (CSV o Excel)
+                </button>
+              )}
               {set.game !== 'custom' && (
                 <button
                   onClick={(e) => {
@@ -275,6 +288,27 @@ export function SetPage() {
               )}
             </div>
           </details>
+          <input
+            ref={checklistRef}
+            type="file"
+            accept=".csv,.tsv,.txt,.xlsx,text/csv"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              try {
+                const { entries, hasOwned } = await readChecklistFile(f)
+                const mine = entries.filter((x) => x.qty).length
+                if (!confirm(`Nel file ci sono ${entries.length} carte. Aggiorno nomi e rarità e aggiungo quelle che mancano al set?`)) return
+                const owned = hasOwned && confirm(`Il file dice anche quali hai (${mine} carte). Segno le copie come nel file?`)
+                const r = await applyChecklist(setKey, entries, { owned })
+                showToast(`Checklist: ${r.added} carte aggiunte, ${r.renamed} aggiornate${owned ? `, ${r.qtyChanged} quantità cambiate` : ''}`)
+              } catch (err) {
+                showToast((err as Error).message, { tone: 'error' })
+              }
+            }}
+          />
         </div>
       </div>
 
