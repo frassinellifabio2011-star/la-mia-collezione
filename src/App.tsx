@@ -1,29 +1,42 @@
 import { Brush, Clapperboard, Layers, Library, ListChecks, Settings2, WifiOff } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark, ToastHost } from './components/common'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { applyUpdateIfReady, isChunkError, reloadOnce } from './lib/update'
 import { SidebarBottom, SidebarTop } from './components/Sidebar'
 import { useOnline } from './lib/install'
 import { LOCATIONS_LIST_ID, useLocations } from './lib/locations'
 import { Home } from './pages/Home'
 
-// le schermate meno usate si scaricano solo quando servono: l'app si apre prima
-const Explore = lazy(() => import('./pages/Explore').then((m) => ({ default: m.Explore })))
-const SetPage = lazy(() => import('./pages/SetPage').then((m) => ({ default: m.SetPage })))
-const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })))
-const Uniques = lazy(() => import('./pages/Uniques').then((m) => ({ default: m.Uniques })))
-const UniqueForm = lazy(() => import('./pages/UniqueForm').then((m) => ({ default: m.UniqueForm })))
-const Lists = lazy(() => import('./pages/Lists').then((m) => ({ default: m.Lists })))
-const NewSet = lazy(() => import('./pages/NewSet').then((m) => ({ default: m.NewSet })))
-const Movies = lazy(() => import('./pages/Movies').then((m) => ({ default: m.Movies })))
-const MovieForm = lazy(() => import('./pages/MovieForm').then((m) => ({ default: m.MovieForm })))
-const Shipments = lazy(() => import('./pages/Shipments').then((m) => ({ default: m.Shipments })))
-const ShipmentForm = lazy(() => import('./pages/ShipmentForm').then((m) => ({ default: m.ShipmentForm })))
-const DealPage = lazy(() => import('./pages/DealPage').then((m) => ({ default: m.DealPage })))
-const ImportPage = lazy(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
-const RecognizePage = lazy(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
-const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
-const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
+// le schermate meno usate si scaricano solo quando servono: l'app si apre prima.
+// Se il file di una schermata non si trova (succede dopo un aggiornamento), ricarichiamo
+// l'app una volta invece di lasciare lo schermo vuoto.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function page(load: () => Promise<{ default: ComponentType<any> }>) {
+  return lazy(() =>
+    load().catch((e) => {
+      if (isChunkError(e) && reloadOnce()) return new Promise<never>(() => {}) // la pagina si sta ricaricando
+      throw e
+    }),
+  )
+}
+const Explore = page(() => import('./pages/Explore').then((m) => ({ default: m.Explore })))
+const SetPage = page(() => import('./pages/SetPage').then((m) => ({ default: m.SetPage })))
+const SearchPage = page(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })))
+const Uniques = page(() => import('./pages/Uniques').then((m) => ({ default: m.Uniques })))
+const UniqueForm = page(() => import('./pages/UniqueForm').then((m) => ({ default: m.UniqueForm })))
+const Lists = page(() => import('./pages/Lists').then((m) => ({ default: m.Lists })))
+const NewSet = page(() => import('./pages/NewSet').then((m) => ({ default: m.NewSet })))
+const Movies = page(() => import('./pages/Movies').then((m) => ({ default: m.Movies })))
+const MovieForm = page(() => import('./pages/MovieForm').then((m) => ({ default: m.MovieForm })))
+const Shipments = page(() => import('./pages/Shipments').then((m) => ({ default: m.Shipments })))
+const ShipmentForm = page(() => import('./pages/ShipmentForm').then((m) => ({ default: m.ShipmentForm })))
+const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m.DealPage })))
+const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
+const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
+const StatsPage = page(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
+const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 const NAV = [
   { to: '/', label: 'Collezione', Icon: Library, match: (p: string) => p === '/' || p.startsWith('/statistiche') },
@@ -76,6 +89,10 @@ function Shell() {
   const online = useOnline()
   useShortcuts()
   const wide = useWide()
+  // nuova versione pronta? la carichiamo al cambio di pagina, così non resta mai a metà
+  useEffect(() => {
+    applyUpdateIfReady()
+  }, [location.pathname])
   const active = Math.max(0, NAV.findIndex((n) => n.match(location.pathname)))
   const navStyle = { '--items': NAV.length, '--active': active } as CSSProperties
 
@@ -111,7 +128,14 @@ function Shell() {
         )}
         {/* la chiave fa ripartire l'animazione d'ingresso a ogni cambio di schermata */}
         <div className="route" key={location.pathname}>
-          <Suspense fallback={<div className="page-pad route-loading" />}>
+          <ErrorBoundary key={location.pathname}>
+          <Suspense
+            fallback={
+              <div className="page-pad route-loading" aria-busy="true">
+                <span className="route-spinner" />
+              </div>
+            }
+          >
             <Routes location={location}>
               <Route path="/" element={<Home />} />
               <Route path="/esplora/:game" element={<Explore />} />
@@ -136,6 +160,7 @@ function Shell() {
               <Route path="*" element={<Home />} />
             </Routes>
           </Suspense>
+          </ErrorBoundary>
         </div>
       </main>
       <ToastHost />

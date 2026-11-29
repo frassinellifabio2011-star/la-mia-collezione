@@ -4131,3 +4131,29 @@ svg.filled {
 .recog-info .btn {
   margin-top: auto;
 }
+
+/* caricamento di una schermata e schermata di errore */
+.route-loading {
+  display: grid;
+  place-items: center;
+}
+.route-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+  opacity: 0;
+  animation:
+    spin 0.8s linear infinite,
+    fade-in-late 0.2s 0.25s forwards; /* compare solo se il caricamento dura */
+}
+@keyframes fade-in-late {
+  to {
+    opacity: 1;
+  }
+}
+.error-state .empty-icon {
+  color: var(--gold);
+}
