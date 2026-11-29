@@ -5634,3 +5634,95 @@ body.binder-open {
   color: var(--accent);
   font-weight: 600;
 }
+
+/* foto delle carte in blocco */
+.bulk-summary {
+  display: flex;
+  align-items: center;
+  margin: 16px 0 8px;
+  font-weight: 650;
+}
+.bulk-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bulk-summary svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.bulk-list {
+  display: grid;
+  gap: 8px;
+}
+.bulk-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  animation: rise 0.35s var(--ease) both;
+}
+.bulk-row.st-manual {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
+}
+.bulk-photo {
+  width: 56px;
+  height: 78px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex: none;
+}
+.bulk-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bulk-main select {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  width: 100%;
+}
+.bulk-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+.bulk-status svg {
+  width: 14px;
+  height: 14px;
+}
+.bulk-status.found {
+  color: var(--ok);
+}
+.bulk-status.manual {
+  color: var(--gold);
+}
+.bulk-target {
+  flex: 0 0 40px;
+}
+.bulk-target .card-img {
+  width: 40px;
+  aspect-ratio: 63 / 88;
+  object-fit: cover;
+  border-radius: 4px;
+  font-size: 0.35rem;
+}
+.bulk-main .link-btn {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 0.8rem;
+}

@@ -41,7 +41,7 @@ async function getWorker(onProgress?: (p: number) => void) {
     })
     await w.setParameters({
       tessedit_pageseg_mode: PSM.SPARSE_TEXT,
-      tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/★ ',
+      tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#★ ',
     })
     return w
   })()
@@ -141,4 +141,32 @@ export async function findCandidates(r: Pick<Reading, 'num' | 'total' | 'codes'>
     if (card) out.push({ card, set: s, score })
   }
   return out.sort((a, b) => b.score - a.score)
+}
+
+/**
+ * Legge il numero di una carta di un set personalizzato (es. "#37", "PR3", "37/153"),
+ * accettando solo i numeri che esistono in quel set: così gli altri numeri stampati
+ * sulla carta non confondono il risultato.
+ */
+export async function readNumberIn(file: Blob, nums: string[], onProgress?: (p: number) => void): Promise<string | undefined> {
+  const wanted = new Map(nums.map((n) => [normNum(n), n]))
+  const worker = await getWorker(onProgress)
+  const regions = await prepare(file)
+  // prima la fascia in basso, poi tutta la carta (alcune carte hanno il numero in alto)
+  for (const r of regions) {
+    const { data } = await worker.recognize(r)
+    const t = data.text.toUpperCase().replace(/[|]/g, '/')
+    // in ordine di affidabilità: "#37", "37/153", "PR3", poi un numero isolato
+    const tries = [
+      ...[...t.matchAll(/#\s*([A-Z]{0,3}\d{1,4})/g)].map((m) => m[1]),
+      ...[...t.matchAll(/\b([A-Z]{0,3}\d{1,4})\s*\/\s*\d{1,4}\b/g)].map((m) => m[1]),
+      ...[...t.matchAll(/\b([A-Z]{1,3}\d{1,3})\b/g)].map((m) => m[1]),
+      ...[...t.matchAll(/\b(\d{1,4})\b/g)].map((m) => m[1]),
+    ]
+    for (const x of tries) {
+      const hit = wanted.get(normNum(x))
+      if (hit) return hit
+    }
+  }
+  return undefined
 }

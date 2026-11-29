@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, Maximize2, ClipboardCopy, Download, Eraser, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
+import { BookOpen, Camera, ChevronLeft, Maximize2, ClipboardCopy, Download, Eraser, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec } from '../db'
@@ -182,6 +182,12 @@ export function SetPage() {
           {set.game !== 'custom' && (
             <button className="btn ghost small icon" onClick={updatePrices} disabled={!!progress} aria-label="Aggiorna prezzi" title="Aggiorna prezzi">
               <RefreshCw className={progress ? 'spin' : ''} />
+            </button>
+          )}
+          {set.game === 'custom' && (
+            <button className="btn ghost small" onClick={() => navigate(`/set/${encodeURIComponent(setKey)}/foto`)} title="Aggiungi le foto delle carte">
+              <Camera />
+              Foto
             </button>
           )}
           {set.game === 'custom' && (
