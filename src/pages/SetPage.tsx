@@ -1,8 +1,9 @@
-import { BookOpen, ChevronLeft, ClipboardCopy, Download, Eraser, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
+import { BookOpen, ChevronLeft, Maximize2, ClipboardCopy, Download, Eraser, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec } from '../db'
 import { Album } from '../components/Album'
+import { BinderView } from '../components/BinderView'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { Progress, SearchInput, SetIcon, useCountUp } from '../components/common'
@@ -35,6 +36,7 @@ export function SetPage() {
   const [progress, setProgress] = useState<string>()
   const [params, setParams] = useSearchParams()
   const [quick, setQuick] = useState(params.get('rapido') === '1')
+  const [binder, setBinder] = useState(false)
   useEffect(() => {
     if (params.get('rapido')) setParams({}, { replace: true })
   }, [params, setParams])
@@ -153,6 +155,10 @@ export function SetPage() {
           </button>
         </div>
         <div className="row gap wrap">
+          <button className="btn ghost small" onClick={() => setBinder(true)} disabled={!cards.length} title="Raccoglitore a schermo intero">
+            <Maximize2 />
+            Raccoglitore
+          </button>
           <button
             className={`btn small ${quick ? '' : 'ghost'}`}
             onClick={() => setQuick((v) => !v)}
@@ -314,6 +320,7 @@ export function SetPage() {
         />
       )}
       {quick && <div className="quick-spacer" />}
+      {binder && <BinderView set={set} cards={cards} owned={owned} onClose={() => setBinder(false)} />}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, BarChart3, ChevronRight, Download, FileSpreadsheet, Info, MonitorSmartphone, RefreshCw, TrendingUp, Upload } from 'lucide-react'
+import { Archive, BarChart3, ChevronRight, Download, FileDown, FileSpreadsheet, Info, MonitorSmartphone, RefreshCw, TrendingUp, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useRef, useState } from 'react'
 import { getMeta } from '../db'
@@ -73,6 +73,14 @@ export function Settings() {
       <h1>Profilo</h1>
 
       <div className="tools">
+        <Link to="/esporta" className="tool">
+          <FileDown />
+          <span>
+            <b>Esporta la collezione</b>
+            <small>Excel, report PDF, CSV</small>
+          </span>
+          <ChevronRight />
+        </Link>
         <Link to="/importa" className="tool">
           <FileSpreadsheet />
           <span>

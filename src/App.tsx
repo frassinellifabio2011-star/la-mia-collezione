@@ -39,6 +39,8 @@ const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ 
 const StatsPage = page(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
 const MyCards = page(() => import('./pages/MyCards').then((m) => ({ default: m.MyCards })))
 const FairPage = page(() => import('./pages/FairPage').then((m) => ({ default: m.FairPage })))
+const ExportPage = page(() => import('./pages/ExportPage').then((m) => ({ default: m.ExportPage })))
+const ReportPage = page(() => import('./pages/ReportPage').then((m) => ({ default: m.ReportPage })))
 const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 // Navigazione per attività: Home · Collezione · ＋ · Scambi · Profilo
@@ -53,7 +55,7 @@ const NAV: NavItem[] = [
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
   { to: '/liste', label: 'Scambi', Icon: ArrowLeftRight, match: (p) => /^\/(liste|spedizioni|conviene)/.test(p) },
-  { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|altro|statistiche)/.test(p) },
+  { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|altro|statistiche|esporta|report)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -171,6 +173,8 @@ function Shell() {
               <Route path="/profilo" element={<Settings />} />
               <Route path="/altro" element={<Navigate to="/profilo" replace />} />
               <Route path="/fiera" element={<FairPage />} />
+              <Route path="/esporta" element={<ExportPage />} />
+              <Route path="/report" element={<ReportPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
               <Route path="/bluray" element={<Movies />} />
               <Route path="/bluray/nuovo" element={<MovieForm />} />
