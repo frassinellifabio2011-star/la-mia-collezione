@@ -137,6 +137,12 @@ export function BulkPhotosPage() {
         <p className="muted small" style={{ marginBottom: 0 }}>
           Consiglio: carta dritta, buona luce, numero ben visibile. Se un numero non si legge, scegli tu la carta dall'elenco.
         </p>
+        <p className="muted small" style={{ marginBottom: 0 }}>
+          Hai il set su Kyub?{' '}
+          <button className="link-btn" onClick={() => navigate('/importa/kyub')}>
+            Importa dagli screenshot di Kyub
+          </button>
+        </p>
       </section>
 
       {shots.length > 0 && (

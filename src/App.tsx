@@ -42,6 +42,7 @@ const FairPage = page(() => import('./pages/FairPage').then((m) => ({ default: m
 const ExportPage = page(() => import('./pages/ExportPage').then((m) => ({ default: m.ExportPage })))
 const ReportPage = page(() => import('./pages/ReportPage').then((m) => ({ default: m.ReportPage })))
 const BulkPhotosPage = page(() => import('./pages/BulkPhotosPage').then((m) => ({ default: m.BulkPhotosPage })))
+const KyubImportPage = page(() => import('./pages/KyubImportPage').then((m) => ({ default: m.KyubImportPage })))
 const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 // Navigazione per attività: Home · Collezione · ＋ · Scambi · Profilo
@@ -165,6 +166,7 @@ function Shell() {
               <Route path="/esplora/:game" element={<Explore />} />
               <Route path="/set/:key" element={<SetPage />} />
               <Route path="/set/:key/foto" element={<BulkPhotosPage />} />
+              <Route path="/importa/kyub" element={<KyubImportPage />} />
               <Route path="/cerca" element={<SearchPage />} />
               <Route path="/unici" element={<Uniques />} />
               <Route path="/unici/nuovo" element={<UniqueForm />} />

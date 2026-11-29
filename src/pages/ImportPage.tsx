@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, FileSpreadsheet, Loader2, Undo2, Upload } from 'lucide-react'
+import { Check, ChevronLeft, FileSpreadsheet, Images, Loader2, Undo2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Game } from '../db'
@@ -111,6 +111,22 @@ export function ImportPage() {
             Scegli file
           </button>
           <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        </section>
+      )}
+      {step === 'file' && (
+        <section className="card-box">
+          <h2>
+            <Images />
+            Dagli screenshot di Kyub
+          </h2>
+          <p className="muted">
+            Hai le liste di un set su Kyub (possedute, scambiabili, mancanti)? Salva le immagini di "Condividi" e caricale: leggo
+            numeri e copie e uso le immagini come foto delle tue carte.
+          </p>
+          <button className="btn ghost" onClick={() => navigate('/importa/kyub')}>
+            <Images />
+            Importa da Kyub
+          </button>
         </section>
       )}
 

@@ -5726,3 +5726,126 @@ body.binder-open {
   padding: 0;
   font-size: 0.8rem;
 }
+
+/* importazione da Kyub */
+.kyub-reading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.kyub-reading > svg {
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+  flex: none;
+}
+.kyub-reading > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kyub-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--line-soft);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.kyub-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.4s var(--ease);
+}
+.kyub-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.kyub-stats span {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-raised);
+}
+.kyub-stats b {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+.kyub-stats small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.kyub-check {
+  display: grid;
+  gap: 8px;
+}
+.kyub-check-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.kyub-check-row img {
+  width: 52px;
+  aspect-ratio: 221 / 307;
+  object-fit: cover;
+  border-radius: 6px;
+  flex: none;
+}
+.kyub-check-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.kyub-check-row input {
+  max-width: 160px;
+}
+.kyub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.kyub-cell {
+  margin: 0;
+}
+.kyub-cell img {
+  width: 100%;
+  aspect-ratio: 221 / 307;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+}
+.kyub-cell.st-mancanti img {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.kyub-cell figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  margin-top: 3px;
+}
+.kyub-cell.st-scambiabili small {
+  color: var(--accent);
+  font-weight: 700;
+}
+.kyub-page select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 12px;
+  width: 100%;
+}
+.kyub-page .btn {
+  white-space: nowrap;
+}
