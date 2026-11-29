@@ -160,7 +160,11 @@ export function parseLabel(text: string): { num?: string; name?: string } {
     .replace(/\s+/g, ' ')
     .trim()
   const m = t.match(/^([A-Za-z]{0,3}\s?\d{1,3}\s?[A-Za-z]{0,3})\s*(?:[-–—~]\s*(.*))?$/)
-  if (!m) return {}
+  // alcune carte hanno solo il nome (es. "Evil Cuphead", "Hourglass - …")
+  if (!m) {
+    const name = t.replace(/(\.{2,}|…)\s*$/, '').replace(/\s*[-–—]\s*$/, '').trim()
+    return /[A-Za-z]{3,}/.test(name) ? { name } : {}
+  }
   let num = m[1].replace(/\s/g, '').toUpperCase()
   // il lettore confonde a volte O/0 e I/1 dentro i numeri
   num = num.replace(/^([A-Z]*)([0-9OIl]+)([A-Z]*)$/, (_, a: string, d: string, b: string) => a + d.replace(/O/g, '0').replace(/[Il]/g, '1') + b)

@@ -36,6 +36,7 @@ export interface CardRec {
   idx: number // posizione nel set (per checklist e album)
   name: string
   rarity?: string
+  artist?: string // illustratore (set personalizzati)
   img?: string // immagine piccola
   imgLarge?: string
   imgAlt?: string // immagine di riserva

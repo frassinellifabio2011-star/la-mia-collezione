@@ -7,6 +7,7 @@ import { analyzeKyub, compareNums, findBadge, numSortKey, parseLabel, type KyubL
 
 export interface KyubItem {
   id: string
+  set?: string // titolo del set letto sullo screenshot
   list: KyubList
   num?: string
   name?: string
@@ -74,7 +75,6 @@ function cropBlob(src: HTMLCanvasElement, r: Rect): Promise<Blob> {
 export async function readKyubShot(
   file: Blob,
   onCard?: (done: number, total: number) => void,
-  wantTitle = false,
 ): Promise<{ list?: KyubList; items: KyubItem[]; title?: string }> {
   const bmp = await createImageBitmap(file)
   const canvas = document.createElement('canvas')
@@ -90,7 +90,7 @@ export async function readKyubShot(
 
   // titolo "Le mie possedute · Release the Creat…": ci dice di che set si tratta
   let title: string | undefined
-  if (wantTitle) {
+  {
     const s = canvas.width / 1080
     const t = await readText(canvas, { x: Math.round(40 * s), y: Math.round(35 * s), w: Math.round(780 * s), h: Math.round(60 * s) })
     // "Le mie possedute · Release the Creat…" (il punto in mezzo a volte si legge "-" o "+")
@@ -122,7 +122,8 @@ export async function readKyubShot(
       name,
       section: sl.section ? sectionName.get(sl.section.y) : undefined,
       spare: page.list === 'scambiabili' ? (badge?.qty ?? 1) : undefined,
-      check: !num ? 'numero non letto' : badge && !badge.sure ? 'quantità da controllare' : undefined,
+      set: title,
+      check: !num ? (name ? 'solo il nome: scegli la carta' : 'numero non letto') : badge && !badge.sure ? 'quantità da controllare' : undefined,
       image,
       thumb: URL.createObjectURL(image),
     })
@@ -263,4 +264,49 @@ export async function applyKyub(
   })
   await db.sets.update(setKey, { total: all.length, userAt: Date.now() })
   return { setKey, added, photos, qtyChanged }
+}
+
+const normTitle = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '')
+
+/** Raggruppa gli screenshot per set (i titoli sono tagliati in modi diversi: "Release the Crea…", "Release the Creatur…") */
+export function groupBySet(items: KyubItem[]) {
+  const groups: { title: string; items: KyubItem[] }[] = []
+  for (const it of items) {
+    const t = normTitle(it.set ?? '')
+    const g = groups.find((g) => {
+      const o = normTitle(g.title)
+      const n = Math.min(o.length, t.length, 14)
+      return n >= 6 ? o.slice(0, n) === t.slice(0, n) : !t || !o
+    })
+    if (g) {
+      g.items.push(it)
+      if ((it.set ?? '').length > g.title.length) g.title = it.set!
+    } else groups.push({ title: it.set ?? 'Set senza titolo', items: [it] })
+  }
+  return groups
+}
+
+const normName = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/** Carte con solo il nome: le abbiniamo alle carte del set scelto, se il nome è di una sola carta */
+export function resolveByName(items: KyubItem[], cards: { num: string; name: string }[]) {
+  return items.map((it) => {
+    if (it.num || !it.name) return it
+    const n = normName(it.name)
+    if (n.length < 3) return it
+    const exact = cards.filter((c) => normName(c.name) === n)
+    const hits = exact.length ? exact : cards.filter((c) => normName(c.name).startsWith(n))
+    return hits.length === 1 ? { ...it, num: hits[0].num, check: undefined } : it
+  })
 }

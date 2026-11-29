@@ -9,7 +9,7 @@ import { CardSheet } from '../components/CardSheet'
 import { Progress, SearchInput, SetIcon, useCountUp } from '../components/common'
 import { QuickBar } from '../components/QuickBar'
 import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, quickAdd, refreshSetPrices, setSetLocation } from '../lib/catalog'
-import { applyChecklist, readChecklistFile } from '../lib/checklistFile'
+import { applyChecklist, readChecklistFiles } from '../lib/checklistFile'
 import { haptic, showToast } from '../lib/toast'
 import { shareAsImages } from '../lib/shareImage'
 import { useSetData } from '../lib/summary'
@@ -292,15 +292,16 @@ export function SetPage() {
             ref={checklistRef}
             type="file"
             accept=".csv,.tsv,.txt,.xlsx,text/csv"
+            multiple
             hidden
             onChange={async (e) => {
-              const f = e.target.files?.[0]
+              const files = [...(e.target.files ?? [])]
               e.target.value = ''
-              if (!f) return
+              if (!files.length) return
               try {
-                const { entries, hasOwned } = await readChecklistFile(f)
+                const { entries, hasOwned } = await readChecklistFiles(files)
                 const mine = entries.filter((x) => x.qty).length
-                if (!confirm(`Nel file ci sono ${entries.length} carte. Aggiorno nomi e rarità e aggiungo quelle che mancano al set?`)) return
+                if (!confirm(`Nel${files.length > 1 ? ` ${files.length} file` : ' file'} ci sono ${entries.length} carte. Aggiorno nomi, rarità e artisti e aggiungo quelle che mancano al set?`)) return
                 const owned = hasOwned && confirm(`Il file dice anche quali hai (${mine} carte). Segno le copie come nel file?`)
                 const r = await applyChecklist(setKey, entries, { owned })
                 showToast(`Checklist: ${r.added} carte aggiunte, ${r.renamed} aggiornate${owned ? `, ${r.qtyChanged} quantità cambiate` : ''}`)

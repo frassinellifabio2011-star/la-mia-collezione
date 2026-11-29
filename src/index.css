@@ -5855,3 +5855,8 @@ body.binder-open {
 .bulk-status.guess {
   color: var(--gold);
 }
+.kyub-page .chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

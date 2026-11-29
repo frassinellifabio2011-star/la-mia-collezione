@@ -111,6 +111,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
                 <div className="eyebrow">
                   N. {card.num}
                   {card.rarity ? ` · ${card.rarity}` : ''}
+                  {card.artist ? ` · di ${card.artist}` : ''}
                 </div>
                 <h2 className="meta">{card.name}</h2>
                 <p className="muted small meta">{set?.name}</p>

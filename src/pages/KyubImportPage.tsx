@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { db, getMeta } from '../db'
 import { setUrl } from '../components/common'
 import type { Catalog } from '../lib/catalogs'
-import { applyKyub, readKyubShot, reconcile, summarize, type KyubItem } from '../lib/kyubImport'
+import { applyKyub, groupBySet, readKyubShot, reconcile, resolveByName, summarize, type KyubItem } from '../lib/kyubImport'
 import { showToast } from '../lib/toast'
 
 const norm = (s: string) =>
@@ -24,8 +24,12 @@ export function KyubImportPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<Step>('pick')
   const [progress, setProgress] = useState({ page: 0, pages: 0, card: 0, cards: 0 })
-  const [items, setItems] = useState<KyubItem[]>([])
-  const [title, setTitle] = useState<string>()
+  // screenshot di set diversi: un gruppo per set, si importa un set alla volta
+  const [groups, setGroups] = useState<{ title: string; items: KyubItem[] }[]>([])
+  const [gi, setGi] = useState(0)
+  const raw = groups[gi]?.items ?? []
+  const title = groups[gi]?.title
+  const setItems = (f: (l: KyubItem[]) => KyubItem[]) => setGroups((gs) => gs.map((g, i) => (i === gi ? { ...g, items: f(g.items) } : g)))
   const [skipped, setSkipped] = useState(0)
   const [target, setTarget] = useState<string>('') // chiave del set, oppure "new"
   const [newName, setNewName] = useState('')
@@ -38,9 +42,9 @@ export function KyubImportPage() {
   const catalog = useLiveQuery(() => getMeta<Catalog>('catalog:tomodachi'))
 
   // libera le anteprime quando esci
-  const itemsRef = useRef(items)
-  itemsRef.current = items
-  useEffect(() => () => itemsRef.current.forEach((i) => URL.revokeObjectURL(i.thumb)), [])
+  const itemsRef = useRef(groups)
+  itemsRef.current = groups
+  useEffect(() => () => itemsRef.current.forEach((g) => g.items.forEach((i) => URL.revokeObjectURL(i.thumb))), [])
 
   // il set giusto, dal titolo dello screenshot ("Release the Creat…")
   const guess = useMemo(() => {
@@ -65,25 +69,27 @@ export function KyubImportPage() {
     setStep('reading')
     const all: KyubItem[] = []
     let notKyub = 0
-    let t: string | undefined
     const list = [...files]
     for (const [i, f] of list.entries()) {
       setProgress({ page: i + 1, pages: list.length, card: 0, cards: 0 })
       try {
-        const r = await readKyubShot(f, (card, cards) => setProgress({ page: i + 1, pages: list.length, card, cards }), !t)
+        const r = await readKyubShot(f, (card, cards) => setProgress({ page: i + 1, pages: list.length, card, cards }))
         if (!r.list) notKyub++
-        t ??= r.title
         all.push(...r.items)
       } catch {
         notKyub++
       }
     }
-    setTitle(t)
     setSkipped(notKyub)
-    setItems(reconcile(all))
+    setGroups(groupBySet(all).map((g) => ({ ...g, items: reconcile(g.items) })))
+    setGi(0)
+    setTarget('')
     setStep('review')
   }
 
+  // le carte con solo il nome si abbinano a quelle del set scelto
+  const targetCards = useLiveQuery(() => (target && target !== 'new' ? db.cards.where('setKey').equals(target).toArray() : []), [target])
+  const items = useMemo(() => resolveByName(raw, targetCards ?? []), [raw, targetCards])
   const sum = useMemo(() => summarize(items), [items])
   const toCheck = items.filter((i) => i.check)
   const setItem = (id: string, num: string) =>
@@ -98,7 +104,14 @@ export function KyubImportPage() {
         { photos, quantities },
       )
       showToast(`Fatto: ${r.photos} immagini, ${r.added} carte aggiunte al set, ${r.qtyChanged} quantità aggiornate`)
-      navigate(setUrl(r.setKey), { replace: true })
+      if (groups.length > 1) {
+        // restano altri set da importare
+        setGroups((gs) => gs.filter((_, i) => i !== gi))
+        setGi(0)
+        setTarget('')
+        setSaving(false)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else navigate(setUrl(r.setKey), { replace: true })
     } catch (e) {
       showToast((e as Error).message, { tone: 'error' })
       setSaving(false)
@@ -151,6 +164,27 @@ export function KyubImportPage() {
 
       {step === 'review' && (
         <>
+          {groups.length > 1 && (
+            <section className="card-box">
+              <p className="muted small" style={{ marginTop: 0 }}>
+                Gli screenshot sono di {groups.length} set diversi: li importi uno alla volta.
+              </p>
+              <div className="chip-row">
+                {groups.map((g, i) => (
+                  <button
+                    key={g.title + i}
+                    className={`chip ${i === gi ? 'active' : ''}`}
+                    onClick={() => {
+                      setGi(i)
+                      setTarget('')
+                    }}
+                  >
+                    {g.title} · {g.items.length}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <section className="card-box">
             <div className="kyub-stats">
               <span>
@@ -167,7 +201,7 @@ export function KyubImportPage() {
               </span>
             </div>
             <p className="muted small" style={{ marginBottom: 0 }}>
-              {items.length} carte lette in {progress.pages} immagini
+              {items.length} carte lette{groups.length > 1 ? ` per questo set` : ` in ${progress.pages} immagini`}
               {skipped ? ` · ${skipped} immagini non sembrano di Kyub e le ho saltate` : ''}. Quantità: 1 copia per le possedute, più le copie
               che hai tra le scambiabili.
             </p>
