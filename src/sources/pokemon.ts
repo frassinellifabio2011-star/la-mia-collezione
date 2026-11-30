@@ -91,6 +91,7 @@ export async function fetchPokemonSetCards(set: SetRec): Promise<{ set: Partial<
 
 interface TCardFull {
   rarity?: string
+  illustrator?: string
   pricing?: {
     cardmarket?: Record<string, number | string | null | undefined>
   }
@@ -113,5 +114,5 @@ export async function fetchPokemonCardDetails(card: CardRec): Promise<Partial<Ca
     }
   }
   const market = cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined
-  return { rarity: c.rarity, prices, market, priceAt: Date.now() }
+  return { rarity: c.rarity, prices, market, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
 }

@@ -13,6 +13,7 @@ const SECTIONS: Record<'collezione' | 'scambi', { title: string; items: Item[] }
       { label: 'Carte', to: '/collezione', match: (p) => p === '/collezione' },
       { label: 'Blu-ray', to: '/bluray', match: (p) => p === '/bluray' },
       { label: 'Unici e sigillati', to: '/unici', match: (p) => p === '/unici' },
+      { label: 'Raccoglitori', to: '/raccoglitori', match: (p) => p === '/raccoglitori' },
     ],
   },
   scambi: {

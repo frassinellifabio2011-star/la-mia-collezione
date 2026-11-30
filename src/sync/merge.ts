@@ -7,7 +7,7 @@
 //   la sua ultima modifica non ricompare
 // - i dati del catalogo (carte e set di Pokémon/Magic) non hanno data: se ce li
 //   hai già teniamo i tuoi, altrimenti prendiamo quelli dell'altro dispositivo
-import type { CardRec, MovieRec, OwnedRec, SetRec, ShipmentRec, UniqueRec, WishRec } from '../db'
+import type { BinderRec, CardRec, MovieRec, OwnedRec, SetRec, ShipmentRec, UniqueRec, WishRec } from '../db'
 import type { HistoryPoint } from '../lib/stats'
 
 export interface Snapshot {
@@ -22,6 +22,7 @@ export interface Snapshot {
   wishlist: WishRec[]
   movies?: MovieRec[]
   shipments?: ShipmentRec[]
+  binders?: BinderRec[]
   tombstones: Record<string, number>
   history: HistoryPoint[]
   images: string[] // chiavi delle foto usate
@@ -91,6 +92,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapsh
   const wishlist = mergeRecords(local.wishlist, remote.wishlist, (w) => w.key, (w) => w.updatedAt, tombs, (w) => [`wish:${w.key}`])
   const movies = mergeRecords(local.movies ?? [], remote.movies ?? [], (m) => m.key, (m) => m.updatedAt, tombs)
   const shipments = mergeRecords(local.shipments ?? [], remote.shipments ?? [], (s) => s.key, (s) => s.updatedAt, tombs)
+  const binders = mergeRecords(local.binders ?? [], remote.binders ?? [], (b) => b.key, (b) => b.updatedAt, tombs)
 
   // foto usate da ciò che è rimasto
   const images = new Set<string>()
@@ -113,6 +115,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapsh
     wishlist,
     movies,
     shipments,
+    binders,
     tombstones: tombs,
     history: mergeHistory(local.history, remote.history),
     images: [...images],

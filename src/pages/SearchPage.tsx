@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, Loader2 } from 'lucide-react'
+import { ChevronLeft, Loader2, Brush } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { db, type CardRec } from '../db'
 import { CardImage, type CardLike } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
@@ -121,6 +121,9 @@ export function SearchPage() {
         </button>
         <SearchInput value={text} onChange={setText} placeholder="Cerca una carta in tutti i set" autoFocus />
       </div>
+      <Link className="artist-link" to={text.trim().length > 1 ? `/illustratori?nome=${encodeURIComponent(text.trim())}` : '/illustratori'} style={{ margin: '0 0 10px' }}>
+        <Brush /> Cerca per illustratore{text.trim().length > 1 ? `: "${text.trim()}"` : ''}
+      </Link>
 
       <div className="row gap wrap filters">
         {(

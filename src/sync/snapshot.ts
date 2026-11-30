@@ -20,6 +20,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
   const wishlist = await db.wishlist.toArray()
   const movies = await db.movies.toArray()
   const shipments = await db.shipments.toArray()
+  const binders = await db.binders.toArray()
   const customSets = await db.sets.where('game').equals('custom').toArray()
   const ownedSetKeys = [...new Set(owned.filter((o) => o.total > 0).map((o) => o.setKey))]
   const catalogSets = (await db.sets.bulkGet(ownedSetKeys)).filter((s): s is SetRec => !!s && s.game !== 'custom')
@@ -52,6 +53,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
     wishlist,
     movies,
     shipments,
+    binders,
     tombstones: (await getMeta<Record<string, number>>('tombstones')) ?? {},
     history: (await getMeta<HistoryPoint[]>('history')) ?? [],
     images: [...images],
@@ -69,7 +71,7 @@ export async function applySnapshot(local: Snapshot, merged: Snapshot) {
     return after.filter((r) => old.get(key(r)) !== JSON.stringify(r))
   }
 
-  await db.transaction('rw', [db.sets, db.cards, db.owned, db.uniques, db.wishlist, db.movies, db.shipments, db.images, db.meta], async () => {
+  await db.transaction('rw', [db.sets, db.cards, db.owned, db.uniques, db.wishlist, db.movies, db.shipments, db.binders, db.images, db.meta], async () => {
     // set e carte del catalogo già presenti in locale non vanno sovrascritti con dati più vecchi
     const setsToPut = changed(local.sets, merged.sets, (s) => s.key)
     for (const s of setsToPut) {
@@ -99,6 +101,9 @@ export async function applySnapshot(local: Snapshot, merged: Snapshot) {
     const ls = local.shipments ?? [], ms = merged.shipments ?? []
     await db.shipments.bulkPut(changed(ls, ms, (s) => s.key))
     await db.shipments.bulkDelete(gone(ls, ms, (s) => s.key))
+    const lb = local.binders ?? [], mb = merged.binders ?? []
+    await db.binders.bulkPut(changed(lb, mb, (b) => b.key))
+    await db.binders.bulkDelete(gone(lb, mb, (b) => b.key))
     // foto non più usate da nessuno
     await db.images.bulkDelete(gone(local.images.map((k) => ({ k })), merged.images.map((k) => ({ k })), (r) => r.k))
 

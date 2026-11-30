@@ -1,6 +1,7 @@
+import { spotText, spotsFor, useBinderLayouts } from '../lib/binders'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, ChevronLeft, ChevronRight, ExternalLink, Heart, Minus, Pencil, Plus, RefreshCw, Scale, Trash2 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { BookOpen, Brush, Camera, ChevronLeft, ChevronRight, ExternalLink, Heart, Minus, Pencil, Plus, RefreshCw, Scale, Trash2 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { addTombstones, db, type CardRec, type Variant } from '../db'
 import { changeQty, deleteCustomCard, refreshCard, updateCardByUser, updateOwnedInfo } from '../lib/catalog'
@@ -111,10 +112,15 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
                 <div className="eyebrow">
                   N. {card.num}
                   {card.rarity ? ` · ${card.rarity}` : ''}
-                  {card.artist ? ` · di ${card.artist}` : ''}
                 </div>
                 <h2 className="meta">{card.name}</h2>
                 <p className="muted small meta">{set?.name}</p>
+                {card.artist && (
+                  <Link className="artist-link" to={`/illustratori?nome=${encodeURIComponent(card.artist)}`} onClick={() => close()}>
+                    <Brush /> {card.artist} · altre carte
+                  </Link>
+                )}
+                <BinderSpot cardKey={card.key} />
               </div>
             )}
 
@@ -350,5 +356,18 @@ function WishBox({ card, owned }: { card: CardRec; owned: number }) {
       </label>
       {below && <p className="wish-good">Il prezzo attuale è sotto il tuo obiettivo: è il momento giusto!</p>}
     </div>
+  )
+}
+
+/** In che raccoglitore, pagina e tasca va questa carta */
+function BinderSpot({ cardKey }: { cardKey: string }) {
+  const data = useBinderLayouts()
+  const spots = spotsFor(data?.layouts, cardKey)
+  if (!spots.length) return null
+  return (
+    <p className="binder-spot">
+      <BookOpen />
+      <span>{spots.map(spotText).join(' — ')}</span>
+    </p>
   )
 }

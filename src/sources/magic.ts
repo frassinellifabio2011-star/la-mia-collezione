@@ -73,6 +73,7 @@ interface SCard {
   card_faces?: { image_uris?: { small: string; normal: string; large: string } }[]
   prices: { eur?: string | null; eur_foil?: string | null }
   purchase_uris?: { cardmarket?: string }
+  artist?: string
 }
 
 const RARITY: Record<string, string> = {
@@ -102,6 +103,7 @@ function mapCard(c: SCard, setKey: string, idx: number): CardRec {
     prices: { normal: eur(c.prices.eur), foil: eur(c.prices.eur_foil) },
     priceAt: Date.now(),
     marketUrl: c.purchase_uris?.cardmarket,
+    artist: c.artist,
   }
 }
 

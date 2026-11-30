@@ -22,6 +22,8 @@ function page(load: () => Promise<{ default: ComponentType<any> }>) {
     }),
   )
 }
+const BindersPage = page(() => import('./pages/BindersPage').then((m) => ({ default: m.BindersPage })))
+const ArtistPage = page(() => import('./pages/ArtistPage').then((m) => ({ default: m.ArtistPage })))
 const TradePage = page(() => import('./pages/TradePage').then((m) => ({ default: m.TradePage })))
 const Explore = page(() => import('./pages/Explore').then((m) => ({ default: m.Explore })))
 const SetPage = page(() => import('./pages/SetPage').then((m) => ({ default: m.SetPage })))
@@ -189,6 +191,8 @@ function Shell() {
               <Route path="/spedizioni/:key" element={<ShipmentForm />} />
               <Route path="/conviene" element={<DealPage />} />
               <Route path="/bilancia" element={<TradePage />} />
+              <Route path="/raccoglitori" element={<BindersPage />} />
+              <Route path="/illustratori" element={<ArtistPage />} />
               <Route path="/importa" element={<ImportPage />} />
               <Route path="/riconosci" element={<RecognizePage />} />
               <Route path="*" element={<Home />} />

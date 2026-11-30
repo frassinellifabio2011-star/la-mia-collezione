@@ -137,6 +137,18 @@ export interface MovieRec {
 
 /** Una spedizione in arrivo o in partenza */
 export type ShipDirection = 'in' | 'out'
+/** Raccoglitore fisico: in che pagina e tasca va ogni carta */
+export interface BinderRec {
+  key: string
+  name: string
+  pockets: 4 | 9 | 12 | 16 // tasche per pagina
+  pages: number // pagine (facciate) disponibili
+  sets: string[] // set contenuti, nell'ordine in cui li sistemi
+  reserve: boolean // lascia la tasca vuota per le carte che mancano (le posizioni non cambiano)
+  newPage: boolean // ogni set comincia su una pagina nuova
+  updatedAt: number
+}
+
 export interface ShipmentRec {
   key: string // "ship:abc123"
   direction: ShipDirection
@@ -179,6 +191,7 @@ class CollefabioneDB extends Dexie {
   wishlist!: EntityTable<WishRec, 'key'>
   movies!: EntityTable<MovieRec, 'key'>
   shipments!: EntityTable<ShipmentRec, 'key'>
+  binders!: EntityTable<BinderRec, 'key'>
   prices!: EntityTable<PriceHistRec, 'key'>
   meta!: EntityTable<MetaRec, 'key'>
 
@@ -207,6 +220,9 @@ class CollefabioneDB extends Dexie {
     // v5: storico dei prezzi delle carte
     this.version(5).stores({
       prices: 'key',
+    })
+    this.version(6).stores({
+      binders: 'key',
     })
   }
 }
