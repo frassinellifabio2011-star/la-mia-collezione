@@ -1,12 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronRight, Heart, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { db, type BinderRec, type SetRec } from '../db'
-import { CardImage } from '../components/CardImage'
-import { CardSheet } from '../components/CardSheet'
+import { BinderView } from '../components/BinderView'
 import { SectionNav } from '../components/SectionNav'
 import { Sheet } from '../components/Sheet'
-import { COLS, deleteBinder, saveBinder, useBinderLayouts, type Layout } from '../lib/binders'
+import { COVERS, coverColor, deleteBinder, saveBinder, useBinderLayouts } from '../lib/binders'
 import { loadSetCards } from '../lib/catalog'
 import { showToast } from '../lib/toast'
 
@@ -37,7 +36,7 @@ export function BindersPage() {
         </div>
       </header>
       <p className="muted small">
-        Dimmi come sono fatti i tuoi raccoglitori e quali set contengono: ti dico in che pagina e tasca va ogni carta. Lo vedi anche nella scheda di ogni carta.
+        Dimmi come sono fatti i tuoi raccoglitori e quali set contengono: li sfogli come quelli veri e sai in che pagina e tasca va ogni carta. Lo vedi anche nella scheda di ogni carta.
       </p>
       {data && data.layouts.length === 0 && (
         <div className="empty-state">
@@ -48,16 +47,21 @@ export function BindersPage() {
         {data?.layouts.map((l) => {
           const cap = l.binder.pages * l.binder.pockets
           const owned = l.slots.filter((s) => s.owned).length
+          const wishes = l.slots.filter((s) => s.wish).length
           return (
             <button key={l.binder.key} className="binder-card" onClick={() => setOpen(l.binder.key)}>
-              <BookOpen />
+              <span className="binder-spine" style={{ ['--cover' as string]: coverColor(l.binder.color) }} aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
               <span>
                 <b>{l.binder.name}</b>
                 <small>
-                  {l.binder.sets.map((k) => data.sets.get(k)?.name ?? '…').join(' · ')}
+                  {[...l.binder.sets.map((k) => data.sets.get(k)?.name ?? '…'), ...(l.binder.wishes ? ['Desideri'] : [])].join(' · ')}
                 </small>
                 <small>
-                  {l.binder.pockets} tasche × {l.binder.pages} pagine · {owned} carte · {l.usedPages}/{l.binder.pages} pagine usate
+                  {l.binder.pockets} tasche · {owned} carte{wishes ? ` · ${wishes} desideri` : ''} · {l.usedPages}/{l.binder.pages} pagine usate
                 </small>
                 <span className="progress-thin">
                   <i style={{ width: `${Math.min(100, (l.slots.length / cap) * 100)}%` }} />
@@ -73,89 +77,17 @@ export function BindersPage() {
         <Plus /> Nuovo raccoglitore
       </button>
 
-      {current && <BinderViewer layout={current} sets={data!.sets} onClose={() => setOpen(undefined)} onEdit={() => setForm(current.binder)} />}
+      {current && (
+        <BinderView
+          layout={current}
+          sets={data!.sets}
+          ownedMap={data!.ownedMap}
+          onClose={() => setOpen(undefined)}
+          onEdit={() => (setOpen(undefined), setForm(current.binder))}
+        />
+      )}
       {form && <BinderForm binder={form === 'new' ? undefined : form} onClose={() => setForm(undefined)} />}
     </div>
-  )
-}
-
-function BinderViewer({ layout, sets, onClose, onEdit }: { layout: Layout; sets: Map<string, SetRec>; onClose: () => void; onEdit: () => void }) {
-  const b = layout.binder
-  const pages = Math.max(1, Math.min(b.pages, Math.max(layout.usedPages, 1)))
-  const [page, setPage] = useState(1)
-  const [card, setCard] = useState<string>()
-  const [q, setQ] = useState('')
-  const cols = COLS[b.pockets]
-  const onPage = layout.slots.filter((s) => s.page === page)
-  const startsHere = layout.setStarts.filter((s) => s.page === page)
-  const found = q.trim().length > 1 ? layout.slots.filter((s) => s.card.name.toLowerCase().includes(q.toLowerCase()) || s.card.num === q.trim()).slice(0, 6) : []
-  return (
-    <Sheet label={b.name} onClose={onClose}>
-      {(close) => (
-        <div className="binder-viewer">
-          <label className="search-wrap small">
-            <Search />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Dove va una carta? (nome o numero)" />
-          </label>
-          {found.length > 0 && (
-            <ul className="binder-found">
-              {found.map((s) => (
-                <li key={s.card.key}>
-                  <button onClick={() => (setPage(s.page), setQ(''))}>
-                    <b>{s.card.name}</b> {s.card.num} → pagina {s.page}, tasca {s.pocket}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="binder-pager">
-            <button className="btn ghost icon" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label="Pagina precedente">
-              <ChevronLeft />
-            </button>
-            <span>
-              <b>Pagina {page}</b> di {pages}
-              <small>{page % 2 ? 'fronte' : 'retro'} del foglio {Math.ceil(page / 2)}</small>
-            </span>
-            <button className="btn ghost icon" onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages} aria-label="Pagina successiva">
-              <ChevronRight />
-            </button>
-          </div>
-          {startsHere.map((s) => (
-            <div key={s.setKey} className="binder-set-start">
-              Inizia: {sets.get(s.setKey)?.name ?? s.setKey}
-            </div>
-          ))}
-          <div className="binder-page" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-            {Array.from({ length: b.pockets }, (_, i) => {
-              const s = onPage.find((x) => x.pocket === i + 1)
-              return (
-                <button key={i} className={`binder-pocket ${s ? (s.owned ? 'full' : 'ghost') : 'empty'}`} onClick={() => s && setCard(s.card.key)} disabled={!s}>
-                  {s && (s.owned ? <CardImage card={s.card} /> : <span className="ghost-num">{s.card.num}</span>)}
-                  <i>{i + 1}</i>
-                </button>
-              )
-            })}
-          </div>
-          <p className="muted small">Le tasche tratteggiate sono riservate alle carte che ti mancano.</p>
-          <div className="row gap">
-            <button className="btn ghost small" onClick={() => (close(), setTimeout(onEdit, 280))}>
-              <Pencil /> Modifica
-            </button>
-            <button
-              className="btn ghost small danger"
-              onClick={async () => {
-                if (!confirm(`Eliminare il raccoglitore "${b.name}"? Le carte restano nella collezione.`)) return
-                await deleteBinder(b.key)
-                close()
-              }}
-            >
-              <Trash2 /> Elimina
-            </button>
-          </div>
-          {card && <CardSheet cardKey={card} onClose={() => setCard(undefined)} />}
-        </div>
-      )}
-    </Sheet>
   )
 }
 
@@ -166,6 +98,8 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
   const [chosen, setChosen] = useState<string[]>(binder?.sets ?? [])
   const [reserve, setReserve] = useState(binder?.reserve ?? true)
   const [newPage, setNewPage] = useState(binder?.newPage ?? true)
+  const [color, setColor] = useState(binder?.color ?? 'nero')
+  const [wishes, setWishes] = useState(binder?.wishes ?? false)
   const [q, setQ] = useState('')
   // i tuoi set: quelli personalizzati e quelli in cui hai almeno una carta
   const mySets = useLiveQuery(async () => {
@@ -186,10 +120,10 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
     next.splice(i + d, 0, x)
     setChosen(next)
   }
-  const ok = name.trim() && chosen.length && Number(pages) > 0
+  const ok = name.trim() && (chosen.length || wishes) && Number(pages) > 0
   const save = async () => {
     if (!ok) return
-    await saveBinder({ key: binder?.key, name: name.trim(), pockets, pages: Number(pages), sets: chosen, reserve, newPage })
+    await saveBinder({ key: binder?.key, name: name.trim(), pockets, pages: Number(pages), sets: chosen, reserve, newPage, color, wishes })
     showToast(binder ? 'Raccoglitore aggiornato' : 'Raccoglitore creato')
     onClose()
   }
@@ -202,6 +136,22 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
             <span>Nome</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="es. Raccoglitore rosso" />
           </label>
+          <div className="field">
+            <span>Copertina</span>
+            <div className="row gap wrap">
+              {COVERS.map((c) => (
+                <button
+                  key={c.id}
+                  className={`cover-swatch ${color === c.id ? 'active' : ''}`}
+                  style={{ ['--cover' as string]: c.c }}
+                  onClick={() => setColor(c.id)}
+                  aria-label={c.label}
+                  aria-pressed={color === c.id}
+                  title={c.label}
+                />
+              ))}
+            </div>
+          </div>
           <div className="field">
             <span>Tasche per pagina</span>
             <div className="row gap">
@@ -253,9 +203,29 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
             <input type="checkbox" checked={newPage} onChange={(e) => setNewPage(e.target.checked)} />
             Ogni set comincia su una pagina nuova
           </label>
-          <button className="btn" onClick={save} disabled={!ok}>
-            <Check /> Salva
-          </button>
+          <label className="check">
+            <input type="checkbox" checked={wishes} onChange={(e) => setWishes(e.target.checked)} />
+            <span>
+              <Heart className="inline-icon" /> In fondo, la sezione <b>Lista dei desideri</b>: le carte che cerchi, pronte da mostrare in fiera
+            </span>
+          </label>
+          <div className="row gap wrap">
+            <button className="btn" onClick={save} disabled={!ok}>
+              <Check /> Salva
+            </button>
+            {binder && (
+              <button
+                className="btn ghost danger"
+                onClick={async () => {
+                  if (!confirm(`Eliminare il raccoglitore "${binder.name}"? Le carte restano nella collezione.`)) return
+                  await deleteBinder(binder.key)
+                  onClose()
+                }}
+              >
+                <Trash2 /> Elimina
+              </button>
+            )}
+          </div>
         </div>
       )}
     </Sheet>

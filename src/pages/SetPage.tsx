@@ -1,14 +1,12 @@
-import { BookOpen, Camera, ChevronLeft, Maximize2, ClipboardCopy, Download, Eraser, FileSpreadsheet, Ghost, ImageDown, List, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
+import { Camera, ChevronLeft, ClipboardCopy, Download, Eraser, FileSpreadsheet, ImageDown, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec } from '../db'
-import { Album } from '../components/Album'
-import { BinderView } from '../components/BinderView'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { Progress, SearchInput, SetIcon, useCountUp } from '../components/common'
 import { QuickBar } from '../components/QuickBar'
-import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, quickAdd, refreshSetPrices, setSetLocation } from '../lib/catalog'
+import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, refreshSetPrices, setSetLocation } from '../lib/catalog'
 import { applyChecklist, readChecklistFiles } from '../lib/checklistFile'
 import { haptic, showToast } from '../lib/toast'
 import { shareAsImages } from '../lib/shareImage'
@@ -17,7 +15,6 @@ import { CompleteCost } from '../components/CompleteCost'
 import { euro, ownedValue, priceFor, VARIANTS } from '../lib/value'
 
 type Filter = 'all' | 'have' | 'missing' | 'dupes'
-type View = 'list' | 'album'
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Tutte' },
@@ -32,22 +29,15 @@ export function SetPage() {
   const checklistRef = useRef<HTMLInputElement>(null)
   const data = useSetData(setKey)
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('loading')
-  const [view, setView] = useState<View>(() => (localStorage.getItem('view') as View) ?? 'album')
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string>()
   const [progress, setProgress] = useState<string>()
   const [params, setParams] = useSearchParams()
   const [quick, setQuick] = useState(params.get('rapido') === '1')
-  const [binder, setBinder] = useState(false)
   useEffect(() => {
     if (params.get('rapido')) setParams({}, { replace: true })
   }, [params, setParams])
-  const [ghost, setGhost] = useState(() => localStorage.getItem('ghost') === '1')
-  const [focusKey, setFocusKey] = useState<string>()
-
-  useEffect(() => localStorage.setItem('view', view), [view])
-  useEffect(() => localStorage.setItem('ghost', ghost ? '1' : '0'), [ghost])
 
   useEffect(() => {
     loadSetCards(setKey).then(
@@ -81,8 +71,7 @@ export function SetPage() {
   const copies = [...owned.values()].reduce((a, o) => a + o.total, 0)
   const total = Math.max(set.total, cards.length)
 
-  // nella vista album la navigazione segue l'ordine del raccoglitore
-  const navList = view === 'album' ? cards : filtered
+  const navList = filtered
   const nav = (dir: -1 | 1) => {
     const i = navList.findIndex((c) => c.key === open)
     const next = navList[i + dir]
@@ -147,42 +136,16 @@ export function SetPage() {
       <CompleteCost cards={cards} owned={owned} onOpen={setOpen} />
 
       <div className="toolbar">
-        <div className="segmented">
-          <span className="seg-pill" style={{ transform: view === 'list' ? 'translateX(100%)' : 'none' }} />
-          <button className={view === 'album' ? 'active' : ''} onClick={() => setView('album')}>
-            <BookOpen />
-            Album
-          </button>
-          <button className={view === 'list' ? 'active' : ''} onClick={() => setView('list')}>
-            <List />
-            Lista
-          </button>
-        </div>
         <div className="row gap wrap">
-          <button className="btn ghost small" onClick={() => setBinder(true)} disabled={!cards.length} title="Raccoglitore a schermo intero">
-            <Maximize2 />
-            Raccoglitore
-          </button>
           <button
             className={`btn small ${quick ? '' : 'ghost'}`}
             onClick={() => setQuick((v) => !v)}
             aria-pressed={quick}
-            title="Inserimento rapido: scrivi il numero o tocca le tasche"
+            title="Inserimento rapido: scrivi il numero della carta"
           >
             <Zap />
             Rapido
           </button>
-          {view === 'album' && (
-            <button
-              className={`btn small icon ${ghost ? 'toggled' : 'ghost'}`}
-              onClick={() => setGhost((v) => !v)}
-              aria-pressed={ghost}
-              aria-label="Mostra le carte mancanti sbiadite"
-              title="Carte mancanti sbiadite"
-            >
-              <Ghost />
-            </button>
-          )}
           {set.game !== 'custom' && (
             <button className="btn ghost small icon" onClick={updatePrices} disabled={!!progress} aria-label="Aggiorna prezzi" title="Aggiorna prezzi">
               <RefreshCw className={progress ? 'spin' : ''} />
@@ -321,20 +284,7 @@ export function SetPage() {
         <p className="error">Non riesco a scaricare le carte. Controlla la connessione e riapri il set.</p>
       )}
 
-      {view === 'album' ? (
-        cards.length > 0 && (
-          <Album
-            cards={cards}
-            owned={owned}
-            onOpen={setOpen}
-            quick={quick}
-            ghost={ghost}
-            focusKey={focusKey}
-            onQuickAdd={(c) => quickAdd(c)}
-            storageKey={setKey}
-          />
-        )
-      ) : (
+      {
         <>
           <div className="row gap wrap filters">
             {FILTERS.map((f) => (
@@ -351,19 +301,18 @@ export function SetPage() {
             {filtered.length === 0 && cards.length > 0 && <p className="muted center">Nessuna carta.</p>}
           </div>
         </>
-      )}
+      }
 
       {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} onNav={nav} />}
       {quick && cards.length > 0 && (
         <QuickBar
           cards={cards}
           variants={VARIANTS[set.game]}
-          onAdded={(c) => setFocusKey(`${c.key}#${Date.now()}`)}
+          onAdded={() => {}}
           onClose={() => setQuick(false)}
         />
       )}
       {quick && <div className="quick-spacer" />}
-      {binder && <BinderView set={set} cards={cards} owned={owned} onClose={() => setBinder(false)} />}
     </div>
   )
 }

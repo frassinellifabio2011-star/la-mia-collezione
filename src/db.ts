@@ -146,6 +146,8 @@ export interface BinderRec {
   sets: string[] // set contenuti, nell'ordine in cui li sistemi
   reserve: boolean // lascia la tasca vuota per le carte che mancano (le posizioni non cambiano)
   newPage: boolean // ogni set comincia su una pagina nuova
+  color?: string // colore della copertina
+  wishes?: boolean // in fondo, una sezione con la lista dei desideri
   updatedAt: number
 }
 

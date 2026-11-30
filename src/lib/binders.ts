@@ -1,6 +1,6 @@
 // Raccoglitori fisici: dai set che contengono, calcoliamo pagina e tasca di ogni carta.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { addTombstones, db, type BinderRec, type CardRec } from '../db'
+import { addTombstones, db, type BinderRec, type CardRec, type OwnedRec } from '../db'
 
 export interface Spot {
   binder: string // chiave del raccoglitore
@@ -13,6 +13,7 @@ export interface Spot {
 export interface Slot {
   card: CardRec
   owned: boolean
+  wish?: boolean // dalla lista dei desideri
   page: number
   pocket: number
 }
@@ -25,10 +26,22 @@ export interface Layout {
 }
 
 export const COLS: Record<BinderRec['pockets'], number> = { 4: 2, 9: 3, 12: 3, 16: 4 }
+/** Colori della copertina, come le finiture dei raccoglitori veri */
+export const COVERS: { id: string; label: string; c: string }[] = [
+  { id: 'nero', label: 'Nero', c: '#1b1d22' },
+  { id: 'rosso', label: 'Rosso', c: '#7a1f24' },
+  { id: 'blu', label: 'Blu', c: '#1d3461' },
+  { id: 'verde', label: 'Verde', c: '#1f4d3a' },
+  { id: 'marrone', label: 'Cuoio', c: '#5a3a22' },
+  { id: 'grigio', label: 'Grigio', c: '#4a4f58' },
+]
+export const coverColor = (id?: string) => COVERS.find((x) => x.id === id)?.c ?? COVERS[0].c
+/** Chiave della sezione desideri in setStarts */
+export const WISH_SECTION = '__desideri'
 export const uid = () => Math.random().toString(36).slice(2, 10)
 
 /** Dispone le carte nel raccoglitore, set dopo set */
-export function layout(binder: BinderRec, cardsBySet: Map<string, CardRec[]>, ownedKeys: Set<string>): Layout {
+export function layout(binder: BinderRec, cardsBySet: Map<string, CardRec[]>, ownedKeys: Set<string>, wishCards: CardRec[] = []): Layout {
   const P = binder.pockets
   const slots: Slot[] = []
   const setStarts: Layout['setStarts'] = []
@@ -41,6 +54,19 @@ export function layout(binder: BinderRec, cardsBySet: Map<string, CardRec[]>, ow
     for (const card of cards) {
       slots.push({ card, owned: ownedKeys.has(card.key), page: Math.floor(i / P) + 1, pocket: (i % P) + 1 })
       i++
+    }
+  }
+  // sezione desideri: le carte che cerchi e non hai, se non hanno già un posto nei set
+  if (binder.wishes) {
+    const placed = new Set(slots.map((s) => s.card.key))
+    const wishes = wishCards.filter((c) => !ownedKeys.has(c.key) && !placed.has(c.key))
+    if (wishes.length) {
+      if (i % P) i += P - (i % P)
+      setStarts.push({ setKey: WISH_SECTION, page: Math.floor(i / P) + 1 })
+      for (const card of wishes) {
+        slots.push({ card, owned: false, wish: true, page: Math.floor(i / P) + 1, pocket: (i % P) + 1 })
+        i++
+      }
     }
   }
   const usedPages = Math.ceil(i / P)
@@ -56,9 +82,22 @@ export function useBinderLayouts() {
     const cards = setKeys.length ? await db.cards.where('setKey').anyOf(setKeys).toArray() : []
     const bySet = new Map<string, CardRec[]>()
     for (const c of cards.sort((a, b) => a.idx - b.idx)) bySet.set(c.setKey, [...(bySet.get(c.setKey) ?? []), c])
-    const owned = new Set((await db.owned.where('setKey').anyOf(setKeys).toArray()).filter((o) => o.total > 0).map((o) => o.cardKey))
+    const ownedRecs = (await db.owned.where('setKey').anyOf(setKeys).toArray()).filter((o) => o.total > 0)
+    const owned = new Set(ownedRecs.map((o) => o.cardKey))
+    const ownedMap = new Map<string, OwnedRec>(ownedRecs.map((o) => [o.cardKey, o]))
     const sets = new Map((await db.sets.bulkGet(setKeys)).filter(Boolean).map((s) => [s!.key, s!]))
-    return { layouts: binders.map((b) => layout(b, bySet, owned)), sets, missingSets: setKeys.filter((k) => !bySet.has(k)) }
+    // desideri: la carta del catalogo se c'è, altrimenti i dati salvati nel desiderio
+    let wishCards: CardRec[] = []
+    if (binders.some((b) => b.wishes)) {
+      const wishes = await db.wishlist.orderBy('addedAt').toArray()
+      const cards = await db.cards.bulkGet(wishes.map((w) => w.cardKey))
+      const wOwned = await db.owned.bulkGet(wishes.map((w) => w.cardKey))
+      wOwned.forEach((o) => o && o.total > 0 && owned.add(o.cardKey))
+      wishCards = wishes.map(
+        (w, i) => cards[i] ?? ({ key: w.cardKey, setKey: w.setKey, game: 'custom', name: w.name, num: w.num, img: w.img, imgAlt: w.imgAlt, idx: i } as unknown as CardRec),
+      )
+    }
+    return { layouts: binders.map((b) => layout(b, bySet, owned, wishCards)), sets, ownedMap, missingSets: setKeys.filter((k) => !bySet.has(k)) }
   })
 }
 
