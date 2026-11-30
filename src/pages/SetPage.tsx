@@ -13,6 +13,7 @@ import { applyChecklist, readChecklistFiles } from '../lib/checklistFile'
 import { haptic, showToast } from '../lib/toast'
 import { shareAsImages } from '../lib/shareImage'
 import { useSetData } from '../lib/summary'
+import { CompleteCost } from '../components/CompleteCost'
 import { euro, ownedValue, priceFor, VARIANTS } from '../lib/value'
 
 type Filter = 'all' | 'have' | 'missing' | 'dupes'
@@ -143,6 +144,7 @@ export function SetPage() {
         <div className="gold num">{euro(animValue)}</div>
       </div>
       <Progress value={unique} total={total} />
+      <CompleteCost cards={cards} owned={owned} onOpen={setOpen} />
 
       <div className="toolbar">
         <div className="segmented">

@@ -11,7 +11,7 @@ import { showToast } from '../lib/toast'
 import { euro, priceFor } from '../lib/value'
 import { SectionNav } from '../components/SectionNav'
 
-interface Item {
+export interface Item {
   id: string
   label: string
   sub?: string
@@ -259,7 +259,7 @@ export function DealPage() {
 }
 
 /** Ricerca di una carta da aggiungere al conto */
-function ItemPicker({ onPick, onCancel }: { onPick: (i: Item) => void; onCancel: () => void }) {
+export function ItemPicker({ onPick, onCancel }: { onPick: (i: Item) => void; onCancel: () => void }) {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<SearchHit[]>()
   const [busy, setBusy] = useState(false)

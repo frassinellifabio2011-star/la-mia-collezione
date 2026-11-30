@@ -22,6 +22,7 @@ const SECTIONS: Record<'collezione' | 'scambi', { title: string; items: Item[] }
       { label: 'Doppie', to: '/liste?tab=doppie', match: (p, s) => p === '/liste' && s.includes('tab=doppie') },
       { label: 'Desideri', to: '/liste?tab=desideri', match: (p, s) => p === '/liste' && s.includes('tab=desideri') },
       { label: 'Spedizioni', to: '/spedizioni', match: (p) => p === '/spedizioni' },
+      { label: 'Bilancia', to: '/bilancia', match: (p) => p === '/bilancia' },
       { label: 'Mi conviene?', to: '/conviene', match: (p) => p === '/conviene' },
     ],
   },

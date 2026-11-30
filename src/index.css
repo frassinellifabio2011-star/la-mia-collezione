@@ -5860,3 +5860,188 @@ body.binder-open {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* --- bilancia degli scambi --- */
+.trade-side .box-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.trade-side.give .box-title svg {
+  color: var(--danger);
+}
+.trade-side.get .box-title svg {
+  color: var(--ok);
+}
+.trade-side .section-head .num {
+  color: var(--gold);
+  font-size: 1.1rem;
+}
+.deal-item-name.plain {
+  border: 0;
+  background: none;
+  padding: 0;
+  width: 100%;
+  font-weight: 650;
+  color: var(--text);
+  outline: none;
+}
+.warn-text {
+  color: var(--gold);
+  font-weight: 650;
+}
+.trade-verdict {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  border-width: 2px;
+}
+.trade-verdict > svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  margin-top: 2px;
+}
+.trade-verdict > div {
+  flex: 1;
+  min-width: 0;
+}
+.trade-verdict p {
+  margin: 4px 0 10px;
+}
+.trade-verdict.v-ok {
+  border-color: var(--accent);
+}
+.trade-verdict.v-good {
+  border-color: var(--ok);
+}
+.trade-verdict.v-bad {
+  border-color: var(--danger);
+}
+.trade-verdict.v-ok > svg {
+  color: var(--accent);
+}
+.trade-verdict.v-good > svg {
+  color: var(--ok);
+}
+.trade-verdict.v-bad > svg {
+  color: var(--danger);
+}
+.scale-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.scale-bars span {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  transition: width 0.5s var(--ease);
+  min-width: 4px;
+}
+.scale-bars .give {
+  background: color-mix(in srgb, var(--danger) 70%, transparent);
+}
+.scale-bars .get {
+  background: color-mix(in srgb, var(--ok) 70%, transparent);
+}
+.scale-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- costo per completare il set --- */
+.complete-cost {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  transition: border-color 0.2s;
+}
+.complete-cost:hover {
+  border-color: var(--accent);
+}
+.complete-cost > svg:first-child {
+  color: var(--gold);
+}
+.complete-cost span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.complete-cost small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.complete-sum {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.complete-sum > div {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.complete-sum small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.complete-sum b {
+  font-size: 1.5rem;
+}
+.complete-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.complete-list button {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.complete-list .thumb {
+  width: 38px;
+  aspect-ratio: 63 / 88;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
+}
+.complete-list span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.complete-list small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.complete-list em {
+  font-style: normal;
+  color: var(--gold);
+  font-weight: 700;
+}
