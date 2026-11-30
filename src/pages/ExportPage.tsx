@@ -77,7 +77,7 @@ export function ExportPage() {
         </h2>
         <p className="muted">
           Un file con un foglio per ogni parte: riepilogo, carte (con lingua, condizioni, gradazione, posizione e valore), Blu-ray, pezzi
-          unici e sigillati, desideri.
+          pezzi unici, desideri.
         </p>
         <button className="btn" onClick={() => run('xlsx')} disabled={!!busy}>
           {busy === 'xlsx' ? <Loader2 className="spin" /> : <FileDown />}

@@ -32,7 +32,7 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
     { icon: Camera, label: 'Riconosci da foto', sub: 'Fotografa la carta', to: '/riconosci' },
     { icon: ScanBarcode, label: 'Scansiona Blu-ray', sub: 'Codice a barre', to: '/bluray?scan=1' },
     { icon: Clapperboard, label: 'Nuovo Blu-ray', sub: 'Cerca il titolo', to: '/bluray/nuovo' },
-    { icon: Brush, label: 'Pezzo unico', sub: 'Sketch, alterazione, sigillato', to: '/unici/nuovo' },
+    { icon: Brush, label: 'Pezzo unico', sub: 'Sketch, alterazione', to: '/unici/nuovo' },
     { icon: Package, label: 'Spedizione', sub: 'In arrivo o in partenza', to: '/spedizioni/nuova' },
     { icon: FileSpreadsheet, label: 'Importa da file', sub: 'CSV o Excel', to: '/importa' },
     { icon: Store, label: 'Modalità fiera', sub: 'Controlla prezzi al volo', to: '/fiera' },

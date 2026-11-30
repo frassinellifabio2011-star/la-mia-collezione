@@ -7,7 +7,7 @@ import { showToast } from '../lib/toast'
 import { KIND_LABEL, saveUnique, savePhoto } from '../lib/uniques'
 import { LOCATIONS_LIST_ID } from '../lib/locations'
 
-const KINDS: UniqueKind[] = ['sketch', 'alterazione', 'sigillato', 'altro']
+const KINDS: UniqueKind[] = ['sketch', 'alterazione', 'altro']
 
 const toNum = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')) || 0)
 
@@ -21,6 +21,9 @@ export function UniqueForm() {
 
   const [loaded, setLoaded] = useState(!editKey)
   const [kind, setKind] = useState<UniqueKind>('sketch')
+  // i sigillati non si aggiungono più: resta la scelta solo per quelli salvati prima
+  const [oldSealed, setOldSealed] = useState(false)
+  const kinds: UniqueKind[] = oldSealed ? [...KINDS, 'sigillato'] : KINDS
   const [title, setTitle] = useState('')
   const [artist, setArtist] = useState('')
   const [franchise, setFranchise] = useState('')
@@ -50,6 +53,7 @@ export function UniqueForm() {
     db.uniques.get(editKey).then((u) => {
       if (!u) return navigate('/unici', { replace: true })
       setKind(u.kind)
+      setOldSealed(u.kind === 'sigillato')
       setTitle(u.title)
       setArtist(u.artist ?? '')
       setFranchise(u.franchise ?? '')
@@ -118,9 +122,9 @@ export function UniqueForm() {
         </div>
       </header>
 
-      <div className="segmented four" style={{ marginBottom: 18 }}>
-        <span className="seg-pill" style={{ transform: `translateX(${KINDS.indexOf(kind) * 100}%)` }} />
-        {KINDS.map((k) => (
+      <div className={`segmented ${kinds.length === 4 ? 'four' : 'three'}`} style={{ marginBottom: 18 }}>
+        <span className="seg-pill" style={{ transform: `translateX(${kinds.indexOf(kind) * 100}%)` }} />
+        {kinds.map((k) => (
           <button key={k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
             {k === 'sketch' ? 'Sketch' : KIND_LABEL[k]}
           </button>

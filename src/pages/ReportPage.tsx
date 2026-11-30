@@ -100,7 +100,7 @@ export function ReportPage() {
               <td className="r">{euro(d.value.movies)}</td>
             </tr>
             <tr>
-              <td>Pezzi unici e sigillati</td>
+              <td>Pezzi unici</td>
               <td className="r">{d.uniques.reduce((a, u) => a + (u.qty ?? 1), 0)}</td>
               <td className="r">{euro(d.value.uniques)}</td>
             </tr>
@@ -142,7 +142,7 @@ export function ReportPage() {
 
         {d.uniques.length > 0 && (
           <section className="report-section">
-            <h2>Pezzi unici e sigillati</h2>
+            <h2>Pezzi unici</h2>
             <div className="report-uniques">
               {d.uniques.map((u) => (
                 <div key={u.key} className="report-unique">
