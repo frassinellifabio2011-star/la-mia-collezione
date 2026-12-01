@@ -10,12 +10,21 @@ export const setUrl = (key: string) => `/set/${encodeURIComponent(key)}`
 /** Variabile CSS --i per animazioni "a cascata" */
 export const idx = (i: number) => ({ '--i': i }) as CSSProperties
 
+/** Il logo: un oblò con una carta sospesa sopra un pianeta */
 export function BrandMark() {
   return (
     <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="10" y="10" width="26" height="36" rx="4" fill="var(--surface-2)" transform="rotate(-14 23 28)" />
-      <rect x="28" y="12" width="26" height="36" rx="4" fill="var(--gold)" transform="rotate(12 41 30)" />
-      <rect x="19" y="14" width="26" height="36" rx="4" fill="var(--accent)" />
+      <circle cx="32" cy="32" r="30" fill="#16181b" />
+      <circle cx="32" cy="32" r="24" fill="#030405" />
+      <clipPath id="bm-glass">
+        <circle cx="32" cy="32" r="24" />
+      </clipPath>
+      <g clipPath="url(#bm-glass)">
+        <ellipse cx="32" cy="70" rx="46" ry="30" fill="#2b5a92" />
+        <rect x="23" y="17" width="17" height="23" rx="2" fill="#f2f2f0" transform="rotate(-8 32 28)" />
+        <circle cx="31" cy="23" r="3" fill="#e9b02a" />
+      </g>
+      <circle cx="53" cy="11" r="3.2" fill="#d6281f" />
     </svg>
   )
 }

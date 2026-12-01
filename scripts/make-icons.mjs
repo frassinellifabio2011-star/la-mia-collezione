@@ -13,7 +13,7 @@ await sharp(svg).resize(180, 180).png().toFile(out('apple-touch-icon.png'))
 
 // Icona "maskable": Android la ritaglia a cerchio/goccia, quindi lasciamo margine
 const inner = await sharp(svg).resize(400, 400).png().toBuffer()
-await sharp({ create: { width: 512, height: 512, channels: 4, background: '#0b111c' } })
+await sharp({ create: { width: 512, height: 512, channels: 4, background: '#efefec' } })
   .composite([{ input: inner, top: 56, left: 56 }])
   .png()
   .toFile(out('pwa-maskable-512.png'))
