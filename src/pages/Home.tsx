@@ -11,7 +11,6 @@ import {
   Layers,
   Package,
   Plus,
-  Scale,
   ScanBarcode,
   Search,
   Sparkles,
@@ -19,12 +18,12 @@ import {
   TrendingDown,
   Zap,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { db, getMeta, type CardRec } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
-import { BrandMark, idx, SetIcon, setUrl, useCountUp } from '../components/common'
+import { idx, setUrl, useCountUp } from '../components/common'
 import { isDone } from '../lib/shipments'
 import { recordSnapshot, useHistory } from '../lib/stats'
 import { useCollectionSummary } from '../lib/summary'
@@ -33,10 +32,11 @@ import { refreshCatalog, useCatalog } from '../lib/catalogs'
 import { euro, timeAgo } from '../lib/value'
 import { useSyncStatus } from '../sync/sync'
 
-function greeting() {
-  const h = new Date().getHours()
-  return h < 6 ? 'Buonanotte' : h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'
-}
+// stelle lontane nell'oblò (fisse: niente casuale, così non saltano a ogni apertura)
+const STARS: [number, number, number][] = [
+  [20, 40, 1], [70, 150, 0.8], [120, 80, 1.2], [160, 180, 0.7], [210, 30, 0.9], [250, 120, 1.1], [300, 60, 0.8], [340, 160, 1],
+  [380, 90, 0.7], [45, 100, 0.6], [190, 140, 0.6], [275, 20, 0.7],
+]
 
 function HeroValue({ value }: { value: number }) {
   const v = useCountUp(value, 1100)
@@ -46,22 +46,6 @@ function HeroValue({ value }: { value: number }) {
       {int}
       <span className="cents">,{dec} €</span>
     </div>
-  )
-}
-
-/** Piccolo grafico dell'andamento del valore (ultimi 30 punti) */
-function MiniTrend({ points }: { points: { v: number }[] }) {
-  if (points.length < 2) return null
-  const pts = points.slice(-30)
-  const min = Math.min(...pts.map((p) => p.v))
-  const max = Math.max(...pts.map((p) => p.v))
-  const span = max - min || 1
-  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * 100).toFixed(2)},${(36 - ((p.v - min) / span) * 32).toFixed(2)}`).join('')
-  return (
-    <svg className="hero-trend" viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true">
-      <path d={`${d}L100,38L0,38Z`} className="hero-trend-area" />
-      <path d={d} className="hero-trend-line" vectorEffect="non-scaling-stroke" />
-    </svg>
   )
 }
 
@@ -106,48 +90,82 @@ export function Home() {
   const backupOld = sync.state === 'off' && !empty && (!lastBackup || Date.now() - lastBackup > 14 * 86400000)
   const last = recentSets[0]
 
+  const today = new Date()
+  const dateLabel = `${today.toLocaleDateString('it-IT', { weekday: 'long' })} ${today.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, ' · ')}`
+  const rings = recentSets.slice(0, 6)
+
   return (
     <div className="page-pad home">
-      <header className="home-top">
-        <div className="brand">
-          <BrandMark />
-          <div>
-            <div className="eyebrow">{greeting()}</div>
-            <h1>La Mia Collezione</h1>
-          </div>
-        </div>
-        <div className="row gap">
-          <Link to="/fiera" className="btn ghost icon" aria-label="Modalità fiera" title="Modalità fiera">
-            <Store />
-          </Link>
-          <Link to="/cerca" className="btn ghost icon" aria-label="Cerca" title="Cerca">
-            <Search />
-          </Link>
-        </div>
+      <header className="home-head">
+        <span className="mono-label">{dateLabel}</span>
+        <h1>
+          La mia
+          <br />
+          collezione
+        </h1>
+        <span className="home-rule" aria-hidden="true" />
+        <Link to="/cerca" className="btn ghost icon home-search" aria-label="Cerca" title="Cerca">
+          <Search />
+        </Link>
       </header>
 
-      {/* valore della collezione */}
-      <Link to="/statistiche" className="hero-card">
-        <div className="hero-card-main">
-          <div className="eyebrow">Valore della collezione</div>
-          <HeroValue value={sum.value} />
-          <div className="hero-meta">
-            {delta != null && Math.abs(delta) >= 0.01 ? (
-              <span className={`delta ${delta >= 0 ? 'up' : 'down'}`}>
-                {delta >= 0 ? <ArrowUpRight /> : <ArrowDownRight />}
-                {delta >= 0 ? '+' : ''}
-                {euro(delta)} in 30 giorni
-              </span>
-            ) : (
-              <span className="muted">{sum.copies.toLocaleString('it-IT')} carte</span>
-            )}
-            <span className="hero-link">
-              <BarChart3 /> Statistiche
+      {/* valore della collezione, dentro l'oblò */}
+      <section className="porthole-block" aria-label="Valore della collezione">
+        <Link to="/statistiche" className="porthole" aria-label={`Valore ${euro(sum.value)}: apri le statistiche`}>
+          <span className="porthole-glass">
+            <svg className="porthole-stars" viewBox="0 0 400 220" aria-hidden="true">
+              {STARS.map(([x, y, r], i) => (
+                <circle key={i} cx={x} cy={y} r={r} />
+              ))}
+            </svg>
+            <span className="porthole-planet" aria-hidden="true" />
+            <span className="porthole-read">
+              <span className="mono-label">Valore</span>
+              <HeroValue value={sum.value} />
+              <span className="porthole-sub num">{sum.copies.toLocaleString('it-IT')} carte</span>
             </span>
-          </div>
-          <MiniTrend points={history ?? []} />
+          </span>
+        </Link>
+        <div className="porthole-meta">
+          {delta != null && Math.abs(delta) >= 0.01 ? (
+            <span className={`delta mono ${delta >= 0 ? 'up' : 'down'}`}>
+              {delta >= 0 ? <ArrowUpRight /> : <ArrowDownRight />}
+              {delta >= 0 ? '+' : '−'}
+              {euro(Math.abs(delta))} · 30 giorni
+            </span>
+          ) : null}
+          <Link to="/statistiche" className="link-more">
+            <BarChart3 /> Statistiche
+          </Link>
         </div>
-      </Link>
+      </section>
+
+      {/* azioni rapide */}
+      <nav className="quick-actions" aria-label="Azioni rapide">
+        {last ? (
+          <Link to={`${setUrl(last.set.key)}?rapido=1`} className="qa main" title={`Inserimento rapido in ${last.set.name}`}>
+            <Zap />
+            <b>Rapido</b>
+          </Link>
+        ) : (
+          <Link to="/esplora/pokemon" className="qa main">
+            <Layers />
+            <b>Scegli set</b>
+          </Link>
+        )}
+        <Link to="/riconosci" className="qa">
+          <Camera />
+          <b>Foto carta</b>
+        </Link>
+        <Link to="/fiera" className="qa">
+          <Store />
+          <b>Fiera</b>
+        </Link>
+        <Link to="/bluray?scan=1" className="qa">
+          <ScanBarcode />
+          <b>Blu-ray</b>
+        </Link>
+      </nav>
 
       {/* avvisi: solo quando c'è qualcosa da fare */}
       <div className="alerts">
@@ -207,40 +225,6 @@ export function Home() {
         )}
       </div>
 
-      {/* azioni rapide */}
-      <div className="quick-actions">
-        {last && (
-          <Link to={`${setUrl(last.set.key)}?rapido=1`} className="qa main">
-            <Zap />
-            <span>
-              <b>Inserimento rapido</b>
-              <small>{last.set.name}</small>
-            </span>
-          </Link>
-        )}
-        <Link to="/riconosci" className="qa">
-          <Camera />
-          <span>
-            <b>Foto carta</b>
-            <small>Riconoscila</small>
-          </span>
-        </Link>
-        <Link to="/bluray?scan=1" className="qa">
-          <ScanBarcode />
-          <span>
-            <b>Blu-ray</b>
-            <small>Scansiona</small>
-          </span>
-        </Link>
-        <Link to="/conviene" className="qa">
-          <Scale />
-          <span>
-            <b>Mi conviene?</b>
-            <small>Valuta un'offerta</small>
-          </span>
-        </Link>
-      </div>
-
       {empty && (
         <div className="empty-state big-empty welcome">
           <h2>Benvenuto nella tua collezione</h2>
@@ -258,27 +242,34 @@ export function Home() {
         </div>
       )}
 
-      {/* set in corso */}
-      {recentSets.length > 0 && (
-        <section className="section">
+      {/* set in corso: quadranti */}
+      {rings.length > 0 && (
+        <section className="section dial-panel">
           <div className="section-head">
-            <h2>Continua</h2>
+            <h2>Set in corso</h2>
             <Link to="/collezione" className="link-more">
-              Tutti i set <ChevronRight />
+              Tutti <ChevronRight />
             </Link>
           </div>
-          <div className="rail">
-            {recentSets.map((s, i) => {
+          <div className="dials">
+            {rings.map((s, i) => {
               const pct = s.set.total ? Math.min(100, Math.round((s.unique / s.set.total) * 100)) : 0
               return (
-                <Link key={s.set.key} to={setUrl(s.set.key)} className="set-tile" style={idx(i)}>
-                  <SetIcon set={s.set} />
-                  <b className="set-tile-name">{s.set.name}</b>
-                  <span className="muted small">
-                    {s.unique}/{s.set.total} · {pct}%
-                  </span>
-                  <span className="set-tile-bar">
-                    <span style={{ width: `${pct}%` }} className={pct >= 100 ? 'done' : ''} />
+                <Link key={s.set.key} to={setUrl(s.set.key)} className={`dial ${pct >= 100 ? 'done' : ''}`} style={idx(i)}>
+                  <span className="dial-code mono">{s.set.code ?? s.set.id.toUpperCase().slice(0, 6)}</span>
+                  <svg viewBox="0 0 80 52" aria-hidden="true">
+                    <circle className="dial-track" cx="40" cy="26" r="22" pathLength="100" />
+                    <circle className="dial-fill" cx="40" cy="26" r="22" pathLength="100" style={{ '--pct': pct } as CSSProperties} />
+                    <g className="dial-sweep">
+                      <line x1="40" y1="6" x2="40" y2="11" />
+                    </g>
+                    <text x="40" y="30" textAnchor="middle">
+                      {pct}%
+                    </text>
+                  </svg>
+                  <span className="dial-name">{s.set.name}</span>
+                  <span className="dial-count mono">
+                    {s.unique}/{s.set.total}
                   </span>
                 </Link>
               )

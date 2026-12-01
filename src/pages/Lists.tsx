@@ -56,15 +56,18 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
     return out
   }, [tab])
 
-  const totalCount = groups?.reduce((a, g) => a + g.items.reduce((b, i) => b + i.extra, 0), 0) ?? 0
-  const totalValue = groups?.reduce((a, g) => a + g.items.reduce((b, i) => b + i.extra * (priceFor(i.card) ?? 0), 0), 0) ?? 0
+  // nelle doppie contano solo quelle scambiabili (le altre le tieni tu)
+  const offered = (g: Group) => (tab === 'doppie' ? g.items.filter((i) => !i.owned?.keep) : g.items)
+  const kept = tab === 'doppie' ? (groups?.reduce((a, g) => a + g.items.filter((i) => i.owned?.keep).length, 0) ?? 0) : 0
+  const totalCount = groups?.reduce((a, g) => a + offered(g).reduce((b, i) => b + i.extra, 0), 0) ?? 0
+  const totalValue = groups?.reduce((a, g) => a + offered(g).reduce((b, i) => b + i.extra * (priceFor(i.card) ?? 0), 0), 0) ?? 0
 
   const [sharing, setSharing] = useState(false)
   const shareImg = async () => {
     if (!groups?.length) return
     setSharing(true)
     const items = groups.flatMap((g) =>
-      g.items.map((i) => ({
+      offered(g).map((i) => ({
         card: i.card,
         line1: `${i.card.num} ${i.card.name}`,
         line2: [g.set.code ?? g.set.name, priceFor(i.card) != null ? euro(priceFor(i.card)) : ''].filter(Boolean).join(' · '),
@@ -72,7 +75,11 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
       })),
     )
     const title = tab === 'mancanti' ? 'Cerco queste carte' : 'Doppie: scambio o vendo'
-    const sets = groups.map((g) => g.set.name).join(', ')
+    if (!items.length) {
+      setSharing(false)
+      return showToast('Nessuna carta scambiabile')
+    }
+    const sets = groups.filter((g) => offered(g).length).map((g) => g.set.name).join(', ')
     try {
       const r = await shareAsImages(title, sets, items)
       if (r.truncated) showToast(`Nell'immagine ci sono le prime ${MAX_SHARE} carte`)
@@ -89,10 +96,11 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
     const text =
       `${title}\n\n` +
       groups
+        .filter((g) => offered(g).length)
         .map(
           (g) =>
             `${g.set.name}${g.set.code ? ` (${g.set.code})` : ''}\n` +
-            g.items.map((i) => `  ${i.card.num} ${i.card.name}${i.extra > 1 ? ` ×${i.extra}` : ''}`).join('\n'),
+            offered(g).map((i) => `  ${i.card.num} ${i.card.name}${i.extra > 1 ? ` ×${i.extra}` : ''}`).join('\n'),
         )
         .join('\n\n')
     await navigator.clipboard.writeText(text)
@@ -126,7 +134,7 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
       <p className="muted small">
         {tab === 'mancanti'
           ? 'Solo i set in cui hai almeno una carta. Copia la lista e incollala su Vinted, Kyub o nelle chat di scambio.'
-          : 'Le copie oltre la prima di ogni carta, pronte per scambi o vendite.'}
+          : `Le copie oltre la prima di ogni carta. Togli "scambiabile" a quelle che vuoi tenere: non finiscono nella lista né nell'immagine.${kept ? ` Ne tieni ${kept}.` : ''}`}
       </p>
 
       {groups?.length === 0 && (
@@ -141,22 +149,31 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
             <Link to={setUrl(g.set.key)}>
               <h3>{g.set.name}</h3>
             </Link>
-            <span className="muted small num">{g.items.reduce((a, i) => a + i.extra, 0)}</span>
+            <span className="muted small num">{offered(g).reduce((a, i) => a + i.extra, 0)}</span>
           </div>
           <div className="mini-grid">
             {g.items.map((it, i) => (
-              <button
-                key={it.card.key}
-                className={`mini-card ${tab === 'mancanti' ? 'missing' : ''}`}
-                style={idx(i)}
-                onClick={() => setOpen(it.card.key)}
-              >
-                <CardImage card={it.card} />
-                {tab === 'doppie' && <span className="badge">+{it.extra}</span>}
-                <span className="mini-label num">
-                  {it.card.num} · {euro(priceFor(it.card))}
-                </span>
-              </button>
+              <div key={it.card.key} className={`mini-wrap ${it.owned?.keep ? 'kept' : ''}`} style={idx(i)}>
+                <button className={`mini-card ${tab === 'mancanti' ? 'missing' : ''}`} onClick={() => setOpen(it.card.key)}>
+                  <CardImage card={it.card} />
+                  {tab === 'doppie' && <span className="badge">+{it.extra}</span>}
+                  <span className="mini-label num">
+                    {it.card.num} · {euro(priceFor(it.card))}
+                  </span>
+                </button>
+                {tab === 'doppie' && it.owned && (
+                  <button
+                    className="trade-switch"
+                    role="switch"
+                    aria-checked={!it.owned.keep}
+                    aria-label={`${it.card.name}: scambiabile`}
+                    onClick={() => db.owned.update(it.card.key, { keep: !it.owned!.keep || undefined, updatedAt: Date.now() })}
+                  >
+                    <span className="trade-switch-track" aria-hidden="true" />
+                    {it.owned.keep ? 'La tengo' : 'Scambiabile'}
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </section>

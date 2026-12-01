@@ -1,11 +1,22 @@
-import '@fontsource-variable/fraunces/full.css'
-import '@fontsource-variable/manrope'
+import '@fontsource/michroma/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-500.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
 import './lib/update'
 import { startAutoSync } from './sync/sync'
+import { applyTheme } from './lib/theme'
+import euroFont from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url'
+
+// Michroma disegna € come uno zero e % come "o/o": questi due caratteri lo prendiamo da IBM Plex
+document.fonts.add(new FontFace('Euro', `url(${euroFont})`, { unicodeRange: 'U+20AC, U+0025' }))
+
+applyTheme()
 
 startAutoSync()
 

@@ -74,6 +74,7 @@ export interface OwnedRec {
   notes?: string
   lots?: CopyLot[] // dettagli facoltativi di alcune copie
   location?: string // dove si trova (raccoglitore, scatola…)
+  keep?: boolean // doppie: true = le tieni, non sono da scambiare
   updatedAt: number
 }
 

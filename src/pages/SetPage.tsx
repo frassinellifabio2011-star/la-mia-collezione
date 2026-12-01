@@ -1,10 +1,10 @@
 import { Camera, ChevronLeft, ClipboardCopy, Download, Eraser, FileSpreadsheet, ImageDown, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
-import { Progress, SearchInput, SetIcon, useCountUp } from '../components/common'
+import { SearchInput, SetIcon, useCountUp } from '../components/common'
 import { QuickBar } from '../components/QuickBar'
 import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, refreshSetPrices, setSetLocation } from '../lib/catalog'
 import { applyChecklist, readChecklistFiles } from '../lib/checklistFile'
@@ -59,6 +59,17 @@ export function SetPage() {
     })
   }, [data, filter, q])
 
+  const counts = useMemo(() => {
+    const c = { all: 0, have: 0, missing: 0, dupes: 0 }
+    for (const card of data?.cards ?? []) {
+      const t = data?.owned.get(card.key)?.total ?? 0
+      c.all++
+      if (t > 0) c.have++
+      else c.missing++
+      if (t > 1) c.dupes++
+    }
+    return c
+  }, [data])
   const unique = data ? data.cards.filter((c) => (data.owned.get(c.key)?.total ?? 0) > 0).length : 0
   const value = data ? data.cards.reduce((a, c) => a + ownedValue(c, data.owned.get(c.key)), 0) : 0
   const animUnique = useCountUp(unique, 600)
@@ -122,17 +133,23 @@ export function SetPage() {
         </div>
       </header>
 
-      <div className="set-stats">
-        <div className="big-count num">
-          {Math.round(animUnique)}
-          <small>/{total}</small>
+      <section className="set-status" aria-label="Stato del set">
+        <SetRing pct={total ? (unique / total) * 100 : 0} />
+        <div className="set-status-nums">
+          <div>
+            <span className="mono-label">Possedute</span>
+            <span className="big-count num">
+              {Math.round(animUnique)}
+              <small> / {total}</small>
+            </span>
+          </div>
+          <div>
+            <span className="mono-label">Valore</span>
+            <span className="big-count gold-text num">{euro(animValue)}</span>
+          </div>
+          <span className="muted small mono">{copies} copie</span>
         </div>
-        <div className="muted small">
-          {total ? Math.round((unique / total) * 100) : 0}% · {copies} copie
-        </div>
-        <div className="gold num">{euro(animValue)}</div>
-      </div>
-      <Progress value={unique} total={total} />
+      </section>
       <CompleteCost cards={cards} owned={owned} onOpen={setOpen} />
 
       <div className="toolbar">
@@ -286,12 +303,17 @@ export function SetPage() {
 
       {
         <>
-          <div className="row gap wrap filters">
-            {FILTERS.map((f) => (
-              <button key={f.id} className={`chip ${filter === f.id ? 'active' : ''}`} onClick={() => setFilter(f.id)}>
-                {f.label}
-              </button>
-            ))}
+          <div className="set-filters">
+            <label className="show-select">
+              <span>Mostra</span>
+              <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+                {FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label} · {counts[f.id]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <SearchInput small value={q} onChange={setQ} placeholder="Nome o numero…" />
           </div>
           <div className="checklist">
@@ -314,6 +336,20 @@ export function SetPage() {
       )}
       {quick && <div className="quick-spacer" />}
     </div>
+  )
+}
+
+/** anello di completamento del set, si riempie piano all'apertura */
+function SetRing({ pct }: { pct: number }) {
+  const p = Math.min(100, Math.round(pct))
+  return (
+    <svg className={`set-ring ${p >= 100 ? 'done' : ''}`} viewBox="0 0 110 110" role="img" aria-label={`Completo al ${p} per cento`}>
+      <circle className="set-ring-track" cx="55" cy="55" r="46" pathLength="100" />
+      <circle className="set-ring-fill" cx="55" cy="55" r="46" pathLength="100" style={{ '--pct': p } as CSSProperties} />
+      <text x="55" y="61" textAnchor="middle">
+        {p}%
+      </text>
+    </svg>
   )
 }
 

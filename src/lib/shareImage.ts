@@ -20,12 +20,12 @@ const TEXT_H = 62
 const PER_PAGE = 20 // 4 × 5
 
 const C = {
-  bg: '#0b111c',
-  surface: '#141d2e',
-  text: '#eef1f7',
-  muted: '#8e99b3',
-  accent: '#2ec4b0',
-  gold: '#e9b949',
+  bg: '#0b0c0f', // tema Spazio: le carte risaltano sul nero
+  surface: '#16181d',
+  text: '#f2f2f0',
+  muted: '#9ba0a7',
+  accent: '#f2f2f0',
+  gold: '#e9b02a',
 }
 
 async function imageFor(card: CardLike): Promise<HTMLImageElement | null> {
@@ -72,8 +72,8 @@ async function renderPage(title: string, subtitle: string, items: ShareItem[], p
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')!
-  const display = "'Fraunces Variable', Georgia, serif"
-  const body = "'Manrope Variable', 'Segoe UI', sans-serif"
+  const display = "'Michroma', 'Segoe UI', sans-serif"
+  const body = "'IBM Plex Sans', 'Segoe UI', sans-serif"
 
   ctx.fillStyle = C.bg
   ctx.fillRect(0, 0, W, H)
@@ -83,8 +83,8 @@ async function renderPage(title: string, subtitle: string, items: ShareItem[], p
   roundRect(ctx, PAD, 52, 10, 70, 5)
   ctx.fill()
   ctx.fillStyle = C.text
-  ctx.font = `800 54px ${display}`
-  ctx.fillText(fitText(ctx, title, W - PAD * 2 - 30), PAD + 28, 96)
+  ctx.font = `400 40px ${display}`
+  ctx.fillText(fitText(ctx, title.toUpperCase(), W - PAD * 2 - 30), PAD + 28, 96)
   ctx.fillStyle = C.muted
   ctx.font = `500 26px ${body}`
   ctx.fillText(fitText(ctx, subtitle + (pages > 1 ? ` · ${page}/${pages}` : ''), W - PAD * 2 - 30), PAD + 28, 134)
@@ -110,7 +110,7 @@ async function renderPage(title: string, subtitle: string, items: ShareItem[], p
       ctx.fillStyle = C.surface
       ctx.fillRect(x, y, CARD_W, CARD_H)
       ctx.fillStyle = C.accent
-      ctx.font = `800 40px ${display}`
+      ctx.font = `400 32px ${display}`
       ctx.textAlign = 'center'
       ctx.fillText(it.card.num, x + CARD_W / 2, y + CARD_H / 2)
       ctx.fillStyle = C.text
@@ -120,16 +120,16 @@ async function renderPage(title: string, subtitle: string, items: ShareItem[], p
     }
     ctx.restore()
     if (it.badge) {
-      ctx.font = `800 24px ${display}`
+      ctx.font = `400 20px ${display}`
       const bw = ctx.measureText(it.badge).width + 22
       ctx.fillStyle = C.accent
       roundRect(ctx, x + CARD_W - bw - 8, y + 8, bw, 36, 18)
       ctx.fill()
-      ctx.fillStyle = '#04211d'
+      ctx.fillStyle = '#050608'
       ctx.fillText(it.badge, x + CARD_W - bw + 3, y + 35)
     }
     ctx.fillStyle = C.text
-    ctx.font = `650 22px ${body}`
+    ctx.font = `600 22px ${body}`
     ctx.fillText(fitText(ctx, it.line1, CARD_W), x, y + CARD_H + 30)
     if (it.line2) {
       ctx.fillStyle = C.muted

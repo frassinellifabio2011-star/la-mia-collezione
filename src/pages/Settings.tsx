@@ -8,6 +8,13 @@ import { refreshAllPrices } from '../lib/catalog'
 import { SyncSection } from '../components/SyncSection'
 import { isStandalone, promptInstall, useCanInstall } from '../lib/install'
 import { timeAgo } from '../lib/value'
+import { setTheme, useTheme, type ThemeChoice } from '../lib/theme'
+
+const THEMES: { v: ThemeChoice; label: string }[] = [
+  { v: 'auto', label: 'Automatico' },
+  { v: 'light', label: 'Chiaro' },
+  { v: 'dark', label: 'Spazio' },
+]
 
 export function Settings() {
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackup'))
@@ -16,6 +23,7 @@ export function Settings() {
   const fileRef = useRef<HTMLInputElement>(null)
   const canInstall = useCanInstall()
   const installed = isStandalone()
+  const theme = useTheme()
   const storage = useLiveQuery(async () => {
     const est = await navigator.storage?.estimate?.()
     const persisted = await navigator.storage?.persisted?.()
@@ -71,6 +79,25 @@ export function Settings() {
     <div className="page-pad narrow-page">
       <div className="eyebrow">La tua app</div>
       <h1>Profilo</h1>
+
+      <section className="theme-pick" aria-label="Aspetto">
+        <span className="mono-label">Aspetto</span>
+        <div className="theme-options" role="radiogroup" aria-label="Aspetto dell'app">
+          {THEMES.map((t) => (
+            <button
+              key={t.v}
+              role="radio"
+              aria-checked={theme === t.v}
+              className={`theme-option t-${t.v} ${theme === t.v ? 'active' : ''}`}
+              onClick={() => setTheme(t.v)}
+            >
+              <span className="theme-swatch" aria-hidden="true" />
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <small className="muted">Automatico segue il telefono: chiaro di giorno, Spazio se il telefono è in modalità scura.</small>
+      </section>
 
       <div className="tools">
         <Link to="/esporta" className="tool">

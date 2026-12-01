@@ -98,6 +98,39 @@ export function DealPage() {
         </div>
       </header>
 
+      {verdict && (
+        <section className={`verdict v-${verdict.id}`} key={verdict.id}>
+          <span className="mono-label">Verdetto</span>
+          <div className="verdict-label">{verdict.label}</div>
+          {num(price) > 0 && r.market > 0 && (
+            <div className={`verdict-saving mono ${r.saving >= 0 ? 'up' : 'down'}`}>
+              {r.saving >= 0 ? 'Risparmi' : 'Paghi in più'} {euro(Math.abs(r.saving))}
+              {r.market > 0 && ` (${r.saving >= 0 ? '−' : '+'}${Math.round((Math.abs(r.saving) / r.market) * 100)}%)`}
+            </div>
+          )}
+          <p>{verdict.text}</p>
+          <div className="meter" aria-hidden="true">
+            <div className="meter-zones">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+            <span className="meter-mark" style={{ left: `${Math.min(100, Math.max(0, ((r.ratio! - 0.6) / 0.8) * 100))}%` }} />
+          </div>
+          <div className="meter-scale">
+            <span>affare</span>
+            <span>valore di mercato</span>
+            <span>caro</span>
+          </div>
+          {r.maxOffer != null && r.market > 0 && (
+            <p className="verdict-advice">
+              Non pagare più di <b className="num">{euro(r.maxOffer)}</b>
+            </p>
+          )}
+        </section>
+      )}
+
       <section className="card-box deal-items">
         <div className="section-head">
           <h2>Cosa compri</h2>
@@ -202,27 +235,6 @@ export function DealPage() {
         )}
         {fee === 'vinted' && <p className="muted small">Tariffa indicativa della protezione acquisti: controlla quella mostrata da Vinted al pagamento.</p>}
       </section>
-
-      {verdict && (
-        <section className={`verdict v-${verdict.id}`} key={verdict.id}>
-          <div className="verdict-label">{verdict.label}</div>
-          <p>{verdict.text}</p>
-          <div className="meter" aria-hidden="true">
-            <div className="meter-zones">
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
-            <span className="meter-mark" style={{ left: `${Math.min(100, Math.max(0, ((r.ratio! - 0.6) / 0.8) * 100))}%` }} />
-          </div>
-          <div className="meter-scale">
-            <span>affare</span>
-            <span>valore di mercato</span>
-            <span>caro</span>
-          </div>
-        </section>
-      )}
 
       {items.length > 0 && (
         <section className="card-box deal-sum">
