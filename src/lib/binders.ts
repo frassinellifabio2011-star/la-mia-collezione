@@ -42,12 +42,10 @@ export const coverColor = (id?: string) => COVERS.find((x) => x.id === id)?.c ??
 export const WISH_SECTION = '__desideri'
 export const uid = () => Math.random().toString(36).slice(2, 10)
 
-/** true se il numero ha la sigla delle cel (es. sigla "C": C1, C12, 3C) */
-export function isOverlayNum(num: string, mark?: string) {
-  const m = mark?.trim().toUpperCase()
-  if (!m) return false
-  const letters = num.toUpperCase().replace(/[^A-Z]/g, '')
-  return letters === m && /\d/.test(num)
+/** "12b" → base "12", strato "b" (le cel a strati: la b va sopra la a) */
+export function layerOf(num: string): { base: string; layer: string } | undefined {
+  const m = num.trim().match(/^(.*\d)\s*([a-z])$/i)
+  return m ? { base: m[1].toUpperCase(), layer: m[2].toLowerCase() } : undefined
 }
 
 /** Dispone le carte nel raccoglitore, set dopo set */
@@ -61,14 +59,18 @@ export function layout(binder: BinderRec, cardsBySet: Map<string, CardRec[]>, ow
     if (!cards.length) continue
     if (binder.newPage && i % P) i += P - (i % P)
     setStarts.push({ setKey, page: Math.floor(i / P) + 1 })
+    // cel a strati: le carte "1b", "1c"… vanno nella tasca di "1a" (o di "1"), sopra
+    const baseSlot = new Map<string, Slot>()
     for (const card of cards) {
-      // le cel vanno nella stessa tasca della carta prima, sopra di lei
-      const prev = slots[slots.length - 1]
-      if (prev && prev.card.setKey === card.setKey && isOverlayNum(card.num, binder.overlay)) {
-        slots.push({ card, owned: ownedKeys.has(card.key), page: prev.page, pocket: prev.pocket, over: true })
+      const l = binder.stack ? layerOf(card.num) : undefined
+      const under = l && l.layer !== 'a' ? baseSlot.get(l.base) : undefined
+      if (under) {
+        slots.push({ card, owned: ownedKeys.has(card.key), page: under.page, pocket: under.pocket, over: true })
         continue
       }
-      slots.push({ card, owned: ownedKeys.has(card.key), page: Math.floor(i / P) + 1, pocket: (i % P) + 1 })
+      const slot: Slot = { card, owned: ownedKeys.has(card.key), page: Math.floor(i / P) + 1, pocket: (i % P) + 1 }
+      slots.push(slot)
+      if (binder.stack) baseSlot.set(l ? l.base : card.num.trim().toUpperCase(), slot)
       i++
     }
   }
@@ -130,7 +132,7 @@ export function spotsFor(layouts: Layout[] | undefined, cardKey: string): Spot[]
 }
 
 export const spotText = (s: Spot) =>
-  `${s.binderName} · pagina ${s.page}, tasca ${s.pocket} (riga ${s.row}, colonna ${s.col})${s.over ? ', sopra la carta di quella tasca' : ''}`
+  `${s.binderName} · pagina ${s.page}, tasca ${s.pocket} (riga ${s.row}, colonna ${s.col})${s.over ? ', sovrapposta alla carta di quella tasca' : ''}`
 
 export async function saveBinder(b: Omit<BinderRec, 'key' | 'updatedAt'> & { key?: string }) {
   const rec: BinderRec = { ...b, key: b.key ?? `binder:${uid()}`, updatedAt: Date.now() }

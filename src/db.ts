@@ -149,7 +149,7 @@ export interface BinderRec {
   newPage: boolean // ogni set comincia su una pagina nuova
   color?: string // colore della copertina
   wishes?: boolean // in fondo, una sezione con la lista dei desideri
-  overlay?: string // sigla delle cel (es. "C" per C1, C2…): vanno nella tasca della carta prima, sovrapposte
+  stack?: boolean // cel a strati: 1b sopra 1a (e 1c sopra 1b) nella stessa tasca
   updatedAt: number
 }
 

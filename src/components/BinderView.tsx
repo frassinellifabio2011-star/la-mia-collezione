@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Ghost, Pencil, Search, X } from 'lucide-reac
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { OwnedRec, SetRec } from '../db'
-import { COLS, coverColor, WISH_SECTION, type Layout, type Slot } from '../lib/binders'
+import { COLS, coverColor, layerOf, WISH_SECTION, type Layout, type Slot } from '../lib/binders'
 import { euro, ownedValue } from '../lib/value'
 import { CardImage } from './CardImage'
 import { CardSheet } from './CardSheet'
@@ -247,10 +247,30 @@ export function BinderView({
             }
             const layers = overs.get(`${p}:${i + 1}`)
             if (!layers) return pocket(s)
+            // cel a strati: tutte nello stesso punto, la più alta sopra; le linguette aprono ognuna
+            const all = [s, ...layers]
             return (
               <div key={c.key} className="bstack">
                 {pocket(s, 'under')}
-                {layers.map((l, j) => pocket(l, 'over', { '--o': j + 1, '--n': layers.length } as CSSProperties))}
+                {layers.map((l) =>
+                  l.owned || (ghost && (l.card.img || l.card.hasPhoto || l.card.photoKey)) ? (
+                    <span key={l.card.key} className={`blayer ${l.owned ? '' : 'ghost'} ${s.owned ? '' : 'solo'}`} aria-hidden="true">
+                      <CardImage card={l.card} />
+                    </span>
+                  ) : null,
+                )}
+                <span className="blayer-tabs">
+                  {all.map((l) => (
+                    <button
+                      key={l.card.key}
+                      className={`blayer-tab ${l.owned ? 'on' : ''} ${hl === l.card.key ? 'hl' : ''}`}
+                      onClick={() => setOpen(l.card.key)}
+                      aria-label={`${l.card.num} ${l.card.name}${l.owned ? '' : ' (manca)'}`}
+                    >
+                      {layerOf(l.card.num)?.layer ?? l.card.num}
+                    </button>
+                  ))}
+                </span>
               </div>
             )
           })}
