@@ -1,4 +1,4 @@
-import { Camera, ChevronLeft, ImagePlus, Loader2, Plus, Search } from 'lucide-react'
+import { Camera, ChevronLeft, ImagePlus, Loader2, Plus, ScanSearch, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Game } from '../db'
@@ -6,11 +6,12 @@ import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
 import { quickAdd } from '../lib/catalog'
-import { findCandidates, readCard, type Candidate } from '../lib/recognize'
+import { findCandidates, lookPool, readCard, recognizeCustomCard, type Candidate } from '../lib/recognize'
+import { rankByLook } from '../lib/visual'
 import { showToast } from '../lib/toast'
 import { euro, priceFor } from '../lib/value'
 
-type GameChoice = 'pokemon' | 'magic' | 'both'
+type GameChoice = 'pokemon' | 'magic' | 'both' | 'custom'
 
 /** Riconosci una carta dalla foto (o scrivendo numero e sigla) */
 export function RecognizePage() {
@@ -26,6 +27,8 @@ export function RecognizePage() {
   const [busy, setBusy] = useState<string>()
   const [cands, setCands] = useState<Candidate[]>()
   const [open, setOpen] = useState<string>()
+  const [file, setFile] = useState<File>()
+  const [byLook, setByLook] = useState<string>() // carta scelta confrontando le immagini
 
   useEffect(
     () => () => {
@@ -35,6 +38,32 @@ export function RecognizePage() {
   )
 
   const games = (): Game[] => (game === 'both' ? ['pokemon', 'magic'] : [game])
+
+  /** Confronto a vista: tra i candidati, o tra le carte dei set che collezioni */
+  const lookSearch = async (f: File, among?: Candidate[]) => {
+    setBusy('Confronto il disegno con le carte…')
+    try {
+      if (among && among.length > 1) {
+        const ranked = await rankByLook(f, among.map((c) => ({ ...c.card, _c: c })))
+        const order = ranked.map((r) => r.card._c)
+        setCands([...order, ...among.filter((c) => !order.includes(c))])
+        if (ranked[0]) setByLook(ranked[0].card.key)
+      } else if (!among?.length) {
+        const { cards, sets } = await lookPool(games())
+        if (!cards.length) {
+          setCands([])
+          return
+        }
+        const ranked = await rankByLook(f, cards, (d, t) => setBusy(`Confronto il disegno con le tue carte… ${d}/${t}`))
+        const top = ranked.slice(0, 6)
+        setCands(top.filter((r) => sets.get(r.card.setKey)).map((r) => ({ card: r.card, set: sets.get(r.card.setKey)!, score: 0 })))
+        if (top[0]) setByLook(top[0].card.key)
+      }
+    } catch {
+      showToast('Confronto non riuscito: controlla la connessione', { tone: 'error' })
+    }
+    setBusy(undefined)
+  }
 
   const search = async (n = num, t = total, c = code) => {
     if (!n.trim()) return showToast('Scrivi almeno il numero della carta', { tone: 'error' })
@@ -51,20 +80,38 @@ export function RecognizePage() {
   const onPhoto = async (f?: File) => {
     if (!f) return
     setPhoto(URL.createObjectURL(f))
+    setFile(f)
     setCands(undefined)
     setReading(undefined)
+    setByLook(undefined)
     setBusy('Leggo la carta… (la prima volta scarico il lettore)')
     try {
+      if (game === 'custom') {
+        // le tue serie: numero o nome letti sulla carta, poi il confronto a vista
+        const { cards, sets } = await lookPool(['custom'])
+        const hit = await recognizeCustomCard(f, cards)
+        const ranked = await rankByLook(f, cards, (d, t) => setBusy(`Confronto il disegno con le tue carte… ${d}/${t}`))
+        const keys = [...new Set([...(hit ? [hit.key] : []), ...ranked.slice(0, 6).map((r) => r.card.key)])].slice(0, 6)
+        const byKey = new Map(cards.map((c) => [c.key, c]))
+        setCands(keys.map((k) => byKey.get(k)!).filter((c) => sets.get(c.setKey)).map((c) => ({ card: c, set: sets.get(c.setKey)!, score: 0 })))
+        if (ranked[0]) setByLook(ranked[0].card.key)
+        setBusy(undefined)
+        return
+      }
       const r = await readCard(f, (p) => setBusy(`Leggo la carta… ${Math.round(p * 100)}%`))
       setReading(r.text.replace(/\s+/g, ' ').trim().slice(0, 120))
       setNum(r.num ?? '')
       setTotal(r.total ?? '')
       setCode(r.codes.slice(0, 3).join(' '))
-      if (r.num) await search(r.num, r.total ?? '', r.codes.join(' '))
-      else {
-        setBusy(undefined)
-        showToast('Non riesco a leggere il numero: scrivilo tu qui sotto', { tone: 'error' })
+      let found: Candidate[] = []
+      if (r.num) {
+        setBusy('Cerco la carta…')
+        found = await findCandidates({ num: r.num, total: r.total, codes: r.codes }, games())
+        setCands(found)
       }
+      // più carte possibili, o nessuna: decide il disegno
+      if (found.length !== 1) await lookSearch(f, found)
+      else setBusy(undefined)
     } catch {
       setBusy(undefined)
       showToast('Lettura non riuscita: sei offline? La prima volta serve internet', { tone: 'error' })
@@ -85,9 +132,23 @@ export function RecognizePage() {
 
       <section className="card-box recog-box">
         <p className="muted" style={{ marginTop: 0 }}>
-          Fotografa la carta dritta e con buona luce: leggo il <b>numero</b> stampato in basso (es. 025/198) e la{' '}
-          <b>sigla del set</b>. La foto resta sul telefono.
+          Fotografa la carta dritta, con buona luce e che riempia la foto: leggo il <b>numero</b> e la <b>sigla del set</b>, e
+          confronto il <b>disegno</b> con le carte. Per le Tomodachi scegli prima «Le mie serie». La foto resta sul telefono.
         </p>
+        <div className="row gap wrap" style={{ marginBottom: 12 }}>
+          {(
+            [
+              ['pokemon', 'Pokémon'],
+              ['magic', 'Magic'],
+              ['both', 'Entrambi'],
+              ['custom', 'Le mie serie'],
+            ] as [GameChoice, string][]
+          ).map(([g, l]) => (
+            <button key={g} className={`chip ${game === g ? 'active' : ''}`} onClick={() => setGame(g)}>
+              {l}
+            </button>
+          ))}
+        </div>
         <div className="row gap wrap">
           <button className="btn" onClick={() => camRef.current?.click()} disabled={!!busy}>
             <Camera />
@@ -115,19 +176,6 @@ export function RecognizePage() {
 
       <section className="card-box">
         <h2 className="box-title">{photo ? 'Controlla cosa ho letto' : 'Oppure scrivi tu'}</h2>
-        <div className="row gap wrap" style={{ marginBottom: 12 }}>
-          {(
-            [
-              ['pokemon', 'Pokémon'],
-              ['magic', 'Magic'],
-              ['both', 'Entrambi'],
-            ] as [GameChoice, string][]
-          ).map(([g, l]) => (
-            <button key={g} className={`chip ${game === g ? 'active' : ''}`} onClick={() => setGame(g)}>
-              {l}
-            </button>
-          ))}
-        </div>
         <form
           className="recog-form"
           onSubmit={(e) => {
@@ -163,6 +211,12 @@ export function RecognizePage() {
           {cands.length === 0 && (
             <p className="muted">Controlla numero, totale e sigla (la sigla aiuta molto quando più set hanno lo stesso totale).</p>
           )}
+          {file && !busy && game !== 'custom' && (
+            <button className="btn ghost small" style={{ marginBottom: 12 }} onClick={() => lookSearch(file)}>
+              <ScanSearch />
+              Cerca a vista tra i set che collezioni
+            </button>
+          )}
           <div className="recog-grid">
             {cands.map((c, i) => (
               <div key={c.card.key} className="recog-cand" style={idx(i)}>
@@ -170,6 +224,7 @@ export function RecognizePage() {
                   <CardImage card={c.card} />
                 </button>
                 <div className="recog-info">
+                  {byLook === c.card.key && <span className="look-tag mono">Più somigliante</span>}
                   <b>{c.card.name}</b>
                   <span className="muted small">
                     {c.set.name} · {c.card.num}

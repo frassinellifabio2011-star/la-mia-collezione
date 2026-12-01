@@ -6,7 +6,7 @@ import { db, type MovieFormat } from '../db'
 import { LOCATIONS_LIST_ID } from '../lib/locations'
 import { BarcodeScanner } from '../components/BarcodeScanner'
 import { Photo } from '../components/Photo'
-import { CONDITIONS, EDITIONS, FORMAT_LABEL, saveCoverFromUrl, saveMovie, searchFilms, type FilmHit } from '../lib/movies'
+import { CONDITIONS, EDITIONS, FORMAT_LABEL, lookupEan, readCoverTitle, saveCoverFromUrl, saveMovie, searchFilms, type EanInfo, type FilmHit } from '../lib/movies'
 import { showToast } from '../lib/toast'
 import { savePhoto } from '../lib/uniques'
 
@@ -44,6 +44,9 @@ export function MovieForm() {
   const [hits, setHits] = useState<FilmHit[]>()
   const [searching, setSearching] = useState(false)
   const [picking, setPicking] = useState<string>()
+  const [known, setKnown] = useState<EanInfo>()
+  const [reading, setReading] = useState<string>()
+  const coverRef = useRef<HTMLInputElement>(null)
 
   // foto caricate in questa sessione: se annulli le cancelliamo
   const added = useRef<string[]>([])
@@ -81,11 +84,11 @@ export function MovieForm() {
     })
   }, [editKey, navigate])
 
-  const search = async () => {
-    if (!q.trim()) return
+  const search = async (query = q) => {
+    if (!query.trim()) return
     setSearching(true)
     try {
-      setHits(await searchFilms(q.trim()))
+      setHits(await searchFilms(query.trim()))
     } catch {
       showToast('Ricerca non disponibile: sei offline?', { tone: 'error' })
     }
@@ -110,6 +113,48 @@ export function MovieForm() {
     setPicking(undefined)
     setHits(undefined)
     setQ('')
+  }
+
+  // codice a barre nuovo: lo cerchiamo nell'archivio dei codici
+  useEffect(() => {
+    if (editKey || title || ean.length < 8) return
+    let stop = false
+    lookupEan(ean).then((info) => {
+      if (stop || !info) return
+      setKnown(info)
+      if (info.format) setFormat(info.format)
+      if (info.source !== 'open-products-facts') {
+        // già visto: titolo, anno e regista sono quelli che avevi salvato
+        setYear(info.year ?? '')
+        setDirector(info.director ?? '')
+      }
+      setQ(info.title)
+      search(info.title)
+    })
+    return () => {
+      stop = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ean, editKey])
+
+  /** Foto della copertina: la teniamo come copertina e leggiamo il titolo */
+  const fromCover = async (f?: File) => {
+    if (!f) return
+    setReading('Leggo la copertina… (la prima volta scarico il lettore)')
+    try {
+      const key = await savePhoto(f)
+      added.current.push(key)
+      setPhotos((p) => [key, ...p])
+      const lines = await readCoverTitle(f, (p) => setReading(`Leggo la copertina… ${Math.round(p * 100)}%`))
+      setReading(undefined)
+      if (!lines.length) return showToast('Non riesco a leggere il titolo: scrivilo tu', { tone: 'error' })
+      const query = lines.slice(0, 2).join(' ')
+      setQ(query)
+      await search(query)
+    } catch {
+      setReading(undefined)
+      showToast('Lettura non riuscita: la prima volta serve internet', { tone: 'error' })
+    }
   }
 
   const addFiles = async (files: FileList | null) => {
@@ -202,6 +247,24 @@ export function MovieForm() {
               {searching ? <Loader2 className="spin" /> : 'Cerca'}
             </button>
           </form>
+          {known && (
+            <p className="known-ean small">
+              <ScanBarcode />
+              <span>
+                Codice riconosciuto: <b>{known.title}</b>
+                {known.format ? ` · ${FORMAT_LABEL[known.format]}` : ''}
+                <span className="muted">
+                  {' '}
+                  ({known.source === 'collezione' ? 'ce l’hai già' : known.source === 'archivio' ? 'visto da te in passato' : 'archivio Open Products Facts'})
+                </span>
+              </span>
+            </p>
+          )}
+          <button type="button" className="btn ghost small cover-read" onClick={() => coverRef.current?.click()} disabled={!!reading}>
+            {reading ? <Loader2 className="spin" /> : <Camera />}
+            {reading ?? 'Fotografa la copertina: leggo il titolo'}
+          </button>
+          <input ref={coverRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => fromCover(e.target.files?.[0])} />
           {hits && hits.length === 0 && <p className="muted small">Nessun film trovato: prova un altro titolo o compila a mano qui sotto.</p>}
           {hits && hits.length > 0 && (
             <div className="film-hits">

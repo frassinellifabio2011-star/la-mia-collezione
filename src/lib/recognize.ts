@@ -222,3 +222,20 @@ export async function recognizeCustomCard(
   const pick = [...best.list].sort((a, b) => Number(!!a.taken) - Number(!!b.taken) || Number(!!b.owned) - Number(!!a.owned))[0]
   return { key: pick.key, by: 'nome', sure: best.list.length === 1 }
 }
+
+/** Le carte su cui fare il confronto a vista: i set che stai collezionando (i più recenti prima) */
+export async function lookPool(games: Game[], max = 900): Promise<{ cards: CardRec[]; sets: Map<string, SetRec> }> {
+  const owned = (await db.owned.toArray()).filter((o) => o.total > 0 && games.includes(o.game))
+  const last = new Map<string, number>()
+  for (const o of owned) last.set(o.setKey, Math.max(last.get(o.setKey) ?? 0, o.updatedAt))
+  if (games.includes('custom')) for (const s of await db.sets.where('game').equals('custom').toArray()) if (!last.has(s.key)) last.set(s.key, 0)
+  const setKeys = [...last.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k)
+  const sets = new Map((await db.sets.bulkGet(setKeys)).filter(Boolean).map((s) => [s!.key, s!]))
+  const cards: CardRec[] = []
+  for (const k of setKeys) {
+    if (cards.length >= max) break
+    const list = await db.cards.where('setKey').equals(k).toArray()
+    cards.push(...list.filter((c) => c.img || c.imgAlt || c.hasPhoto || c.photoKey))
+  }
+  return { cards: cards.slice(0, max), sets }
+}

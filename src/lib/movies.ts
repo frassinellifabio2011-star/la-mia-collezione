@@ -1,5 +1,5 @@
 // Blu-ray, 4K, DVD: dati del film da Wikipedia (gratis, senza registrazione).
-import { addTombstones, db, type MovieFormat, type MovieRec } from '../db'
+import { addTombstones, db, getMeta, setMeta, type MovieFormat, type MovieRec } from '../db'
 import { savePhoto } from './uniques'
 
 export const FORMAT_LABEL: Record<MovieFormat, string> = {
@@ -23,12 +23,14 @@ export async function saveMovie(data: Omit<MovieRec, 'key' | 'addedAt' | 'update
     await db.movies.put(rec)
   })
   await addTombstones(removed)
+  await rememberEan(rec)
   navigator.storage?.persist?.().catch(() => {})
   return rec.key
 }
 
 export async function deleteMovie(key: string) {
   const m = await db.movies.get(key)
+  if (m) await rememberEan(m) // se lo rivedi (es. l'hai venduto), lo riconosciamo subito
   await db.transaction('rw', db.movies, db.images, async () => {
     if (m) await db.images.bulkDelete(m.photos)
     await db.movies.delete(key)
@@ -113,4 +115,105 @@ export function movieLinks(m: Pick<MovieRec, 'title' | 'format' | 'edition' | 'e
     { label: 'Amazon', url: `https://www.amazon.it/s?k=${m.ean ? m.ean : q}` },
     { label: 'Subito', url: `https://www.subito.it/annunci-italia/vendita/usato/?q=${q}` },
   ]
+}
+
+// ---------- archivio dei codici a barre ----------
+// Ogni codice che incontri (film salvati, tolti, cercati) resta qui con titolo e formato:
+// la volta dopo il film si riconosce da solo. In più chiediamo all'archivio libero
+// Open Products Facts, che conosce parte dei Blu-ray e DVD in commercio.
+export interface EanInfo {
+  title: string
+  year?: string
+  director?: string
+  format?: MovieFormat
+  source: 'collezione' | 'archivio' | 'open-products-facts'
+}
+type EanBook = Record<string, Omit<EanInfo, 'source'>>
+
+async function book(): Promise<EanBook> {
+  return (await getMeta<EanBook>('eanBook')) ?? {}
+}
+
+export async function rememberEan(m: Pick<MovieRec, 'ean' | 'title' | 'year' | 'director' | 'format'>) {
+  if (!m.ean || !m.title) return
+  const b = await book()
+  b[m.ean] = { title: m.title, year: m.year, director: m.director, format: m.format }
+  await setMeta('eanBook', b)
+}
+
+/** Formato e titolo pulito da un nome commerciale ("Il Gladiatore [Blu-ray] (Steelbook)") */
+export function cleanProductName(name: string): { title: string; format?: MovieFormat } {
+  const fmt: MovieFormat | undefined = /\b(4k|uhd|ultra hd)\b/i.test(name)
+    ? '4k'
+    : /\b3d\b/i.test(name)
+      ? '3d'
+      : /blu[\s-]?ray|\bbd\b/i.test(name)
+        ? 'bluray'
+        : /\bdvd\b/i.test(name)
+          ? 'dvd'
+          : undefined
+  const title = name
+    .replace(/[[(][^\])]*(blu[\s-]?ray|dvd|4k|uhd|steelbook|edizione|edition|import|ita|region)[^\])]*[\])]/gi, '')
+    .replace(/\b(blu[\s-]?ray|dvd|4k ultra hd|4k|uhd|steelbook|3d)\b/gi, '')
+    .replace(/\s*[-–|:]\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return { title: title || name.trim(), format: fmt }
+}
+
+/** Cosa sappiamo di questo codice a barre */
+export async function lookupEan(ean: string): Promise<EanInfo | undefined> {
+  const code = ean.trim()
+  if (code.length < 8) return undefined
+  const mine = await db.movies.where('ean').equals(code).first()
+  if (mine) return { title: mine.title, year: mine.year, director: mine.director, format: mine.format, source: 'collezione' }
+  const known = (await book())[code]
+  if (known) return { ...known, source: 'archivio' }
+  try {
+    const res = await fetch(`https://world.openproductsfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_it,generic_name`)
+    if (res.ok) {
+      const d: { status?: number; product?: { product_name?: string; product_name_it?: string; generic_name?: string } } = await res.json()
+      const name = d.product?.product_name_it || d.product?.product_name || d.product?.generic_name
+      if (d.status === 1 && name) {
+        const c = cleanProductName(name)
+        return { title: c.title, format: c.format, source: 'open-products-facts' }
+      }
+    }
+  } catch {
+    /* offline o archivio irraggiungibile */
+  }
+  return undefined
+}
+
+// ---------- titolo dalla foto della copertina ----------
+type OcrLine = { text: string; confidence: number; bbox: { y0: number; y1: number } }
+
+/** Legge la copertina e restituisce le scritte più grandi (di solito il titolo) */
+export async function readCoverTitle(file: Blob, onProgress?: (p: number) => void): Promise<string[]> {
+  const { createWorker, PSM } = await import('tesseract.js')
+  const worker = await createWorker('ita+eng', 1, {
+    logger: (m: { status: string; progress: number }) => m.status === 'recognizing text' && onProgress?.(m.progress),
+  })
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })
+    const bmp = await createImageBitmap(file)
+    const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas')
+    c.width = Math.round(bmp.width * scale)
+    c.height = Math.round(bmp.height * scale)
+    const ctx = c.getContext('2d')!
+    ctx.filter = 'grayscale(1) contrast(1.4)'
+    ctx.drawImage(bmp, 0, 0, c.width, c.height)
+    bmp.close()
+    const { data } = await worker.recognize(c, {}, { blocks: true })
+    const lines: OcrLine[] = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines))
+    return lines
+      .map((l) => ({ text: l.text.replace(/[^\p{L}\p{N}' :&-]/gu, ' ').replace(/\s+/g, ' ').trim(), h: l.bbox.y1 - l.bbox.y0, conf: l.confidence }))
+      .filter((l) => l.conf > 45 && (l.text.match(/\p{L}/gu)?.length ?? 0) >= 3)
+      .sort((a, b) => b.h - a.h)
+      .slice(0, 3)
+      .map((l) => l.text)
+  } finally {
+    await worker.terminate()
+  }
 }

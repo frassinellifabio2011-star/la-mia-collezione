@@ -7607,3 +7607,33 @@ body {
 .blayer-tab.hl {
   outline: 2px solid var(--signal);
 }
+
+/* ---- riconoscimento a vista ---- */
+.look-tag {
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.known-ean {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.known-ean svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.cover-read {
+  margin-top: 10px;
+}
