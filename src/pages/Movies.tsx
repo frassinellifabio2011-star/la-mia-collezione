@@ -121,7 +121,7 @@ export function Movies() {
 
       {all && all.length > 0 && (
         <>
-          <div className="row gap wrap filters" style={{ marginTop: 18 }}>
+          <div className="row gap wrap filters movie-filters" style={{ marginTop: 18 }}>
             <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
               Tutti
             </button>
@@ -147,7 +147,7 @@ export function Movies() {
             {list.map((m, i) => (
               <button key={m.key} className={`movie f-${m.format}`} style={idx(i)} onClick={() => setOpen(m.key)}>
                 <div className="movie-cover">
-                  <Photo imageKey={m.photos[0]} alt={m.title} />
+                  {m.photos[0] ? <Photo imageKey={m.photos[0]} alt={m.title} /> : <span className="movie-nocover">{m.title}</span>}
                   <span className="movie-band">{FORMAT_LABEL[m.format]}</span>
                   {m.edition === 'Steelbook' && <span className="kind-tag steel">Steelbook</span>}
                 </div>
