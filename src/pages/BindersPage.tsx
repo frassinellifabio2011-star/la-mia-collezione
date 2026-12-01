@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDown, ArrowUp, Check, ChevronRight, Heart, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { db, type BinderRec, type SetRec } from '../db'
 import { BinderView } from '../components/BinderView'
 import { SectionNav } from '../components/SectionNav'
@@ -13,7 +14,12 @@ import { showToast } from '../lib/toast'
 export function BindersPage() {
   const data = useBinderLayouts()
   const [form, setForm] = useState<BinderRec | 'new'>()
-  const [open, setOpen] = useState<string>()
+  const [params, setParams] = useSearchParams()
+  // dalla ricerca: si apre subito il raccoglitore scelto
+  const [open, setOpen] = useState<string | undefined>(params.get('apri') ?? undefined)
+  useEffect(() => {
+    if (params.get('apri')) setParams({}, { replace: true })
+  }, [params, setParams])
 
   // i set del catalogo vanno scaricati per intero, per sapere anche dove vanno le carte che mancano
   useEffect(() => {

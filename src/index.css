@@ -7844,3 +7844,135 @@ body {
   overflow-wrap: anywhere;
   hyphens: auto;
 }
+
+/* ---- pagine a riquadri (Collezione, Scambi) ---- */
+.hub-title {
+  font-size: 1.12rem;
+  letter-spacing: 0.18em;
+  margin: 4px 0 14px;
+}
+.page-title {
+  font-size: 1.05rem;
+  letter-spacing: 0.16em;
+  margin: 4px 0 14px;
+}
+.hub-search {
+  margin-bottom: 16px;
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 800px) {
+  .hub-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.hub-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 132px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: fade-up 0.7s var(--slow) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+  transition: transform 0.25s var(--ease);
+}
+.hub-tile:hover {
+  transform: translateY(-2px);
+}
+.hub-tile:active {
+  transform: scale(0.98);
+}
+.hub-tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: auto;
+  padding-bottom: 12px;
+}
+.hub-tile-top svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.5;
+}
+.hub-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--signal) 70%, transparent);
+}
+.hub-tile b {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.hub-count {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.hub-tile small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.hub-extra {
+  margin-top: 18px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.hub-extra-row,
+.place-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.hub-extra-row:first-child,
+.place-row:first-child {
+  border-top: 0;
+}
+.hub-extra-row svg,
+.place-row svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke-width: 1.5;
+}
+.hub-extra-row span,
+.place-row span {
+  flex: 1;
+  min-width: 0;
+}
+.hub-extra-row > svg:last-child,
+.place-row > svg:last-child {
+  color: var(--muted);
+}
+.places {
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.place-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.place-row b {
+  font-weight: 600;
+}
+.place-row small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}

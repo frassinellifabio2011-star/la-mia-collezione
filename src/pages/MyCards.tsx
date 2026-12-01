@@ -16,6 +16,7 @@ export function MyCards() {
   return (
     <div className="page-pad">
       <SectionNav section="collezione" />
+      <h1 className="page-title">Carte</h1>
 
       <div className="explore-top">
         <Link to="/cerca" className="global-search">

@@ -44,7 +44,7 @@ export function SafetySection() {
   }
 
   return (
-    <section className="card-box safety">
+    <section className="card-box safety" id="copie">
       <h2>
         <History />
         Copie di sicurezza

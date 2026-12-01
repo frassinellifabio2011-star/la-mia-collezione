@@ -47,6 +47,8 @@ const ExportPage = page(() => import('./pages/ExportPage').then((m) => ({ defaul
 const ReportPage = page(() => import('./pages/ReportPage').then((m) => ({ default: m.ReportPage })))
 const BulkPhotosPage = page(() => import('./pages/BulkPhotosPage').then((m) => ({ default: m.BulkPhotosPage })))
 const KyubImportPage = page(() => import('./pages/KyubImportPage').then((m) => ({ default: m.KyubImportPage })))
+const CollectionHub = page(() => import('./pages/Hubs').then((m) => ({ default: m.CollectionHub })))
+const TradeHub = page(() => import('./pages/Hubs').then((m) => ({ default: m.TradeHub })))
 const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 // Navigazione per attività: Home · Collezione · ＋ · Scambi · Profilo
@@ -57,10 +59,10 @@ const NAV: NavItem[] = [
     to: '/collezione',
     label: 'Collezione',
     Icon: Library,
-    match: (p) => /^\/(collezione|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici)/.test(p),
+    match: (p) => /^\/(collezione|carte|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici|raccoglitori|illustratori)/.test(p),
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
-  { to: '/liste', label: 'Scambi', Icon: ArrowLeftRight, match: (p) => /^\/(liste|spedizioni|conviene|bilancia)/.test(p) },
+  { to: '/scambi', label: 'Scambi', Icon: ArrowLeftRight, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia)/.test(p) },
   { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|altro|statistiche|esporta|report)/.test(p) },
 ]
 
@@ -178,7 +180,9 @@ function Shell() {
               <Route path="/unici/:key" element={<UniqueForm />} />
               <Route path="/liste" element={<Lists />} />
               <Route path="/nuovo-set" element={<NewSet />} />
-              <Route path="/collezione" element={<MyCards />} />
+              <Route path="/collezione" element={<CollectionHub />} />
+              <Route path="/carte" element={<MyCards />} />
+              <Route path="/scambi" element={<TradeHub />} />
               <Route path="/profilo" element={<Settings />} />
               <Route path="/altro" element={<Navigate to="/profilo" replace />} />
               <Route path="/fiera" element={<FairPage />} />
@@ -217,7 +221,7 @@ function QuickStart() {
     db.owned
       .toArray()
       .then((all) => all.filter((o) => o.total > 0).sort((a, b) => b.updatedAt - a.updatedAt)[0])
-      .then((o) => navigate(o ? `/set/${encodeURIComponent(o.setKey)}?rapido=1` : '/collezione', { replace: true }))
+      .then((o) => navigate(o ? `/set/${encodeURIComponent(o.setKey)}?rapido=1` : '/carte', { replace: true }))
   }, [navigate])
   return <div className="page-pad" />
 }

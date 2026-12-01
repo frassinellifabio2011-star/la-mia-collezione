@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Archive, BarChart3, ChevronRight, Download, FileDown, FileSpreadsheet, Info, MonitorSmartphone, RefreshCw, TrendingUp, Upload } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
 import { getMeta } from '../db'
 import { downloadBlob, exportBackup, importBackup } from '../lib/backup'
 import { refreshAllPrices } from '../lib/catalog'
@@ -26,6 +26,11 @@ export function Settings() {
   const canInstall = useCanInstall()
   const installed = isStandalone()
   const theme = useTheme()
+  const { hash } = useLocation()
+  // dalla ricerca "backup": dritti alle copie di sicurezza
+  useEffect(() => {
+    if (hash === '#copie') setTimeout(() => document.getElementById('copie')?.scrollIntoView({ behavior: 'smooth' }), 300)
+  }, [hash])
   const storage = useLiveQuery(async () => {
     const est = await navigator.storage?.estimate?.()
     const persisted = await navigator.storage?.persisted?.()

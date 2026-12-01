@@ -260,7 +260,7 @@ export function Home() {
         <section className="section dial-panel">
           <div className="section-head">
             <h2>Set in corso</h2>
-            <Link to="/collezione" className="link-more">
+            <Link to="/carte" className="link-more">
               Tutti <ChevronRight />
             </Link>
           </div>
@@ -314,7 +314,7 @@ export function Home() {
             <h2>La tua collezione</h2>
           </div>
           <div className="coll-tiles">
-            <Link to="/collezione" className="coll-tile t-cards">
+            <Link to="/carte" className="coll-tile t-cards">
               <Layers />
               <b>Carte</b>
               <span className="num">{sum.copies.toLocaleString('it-IT')}</span>

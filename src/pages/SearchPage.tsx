@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, Loader2, Brush } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Library, Loader2, Brush } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { db, type CardRec } from '../db'
@@ -13,6 +13,7 @@ import { FORMAT_LABEL } from '../lib/movies'
 import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { KIND_LABEL } from '../lib/uniques'
+import { findPlaces } from '../lib/places'
 import { euro, priceFor } from '../lib/value'
 
 type Scope = 'all' | 'pokemon' | 'magic'
@@ -49,6 +50,11 @@ export function SearchPage() {
   useEffect(() => setParams(q ? { q } : {}, { replace: true }), [q, setParams])
 
   const local = useLiveQuery(() => (q.length >= 2 ? searchLocal(q) : undefined), [q])
+  const places = findPlaces(q)
+  const binders = useLiveQuery(
+    async () => (q.length >= 2 ? (await db.binders.toArray()).filter((b) => b.name.toLowerCase().includes(q.toLowerCase())) : []),
+    [q],
+  )
   const ownedRecs = useLiveQuery(async () => new Map((await db.owned.toArray()).map((o) => [o.cardKey, o])))
   const owned = ownedRecs && new Map([...ownedRecs].map(([k, o]) => [k, o.total]))
 
@@ -119,7 +125,7 @@ export function SearchPage() {
         <button className="btn ghost icon" onClick={() => navigate(-1)} aria-label="Indietro">
           <ChevronLeft />
         </button>
-        <SearchInput value={text} onChange={setText} placeholder="Cerca una carta in tutti i set" autoFocus />
+        <SearchInput value={text} onChange={setText} placeholder="Cerca carte, film, raccoglitori, funzioni…" autoFocus />
       </div>
       <Link className="artist-link" to={text.trim().length > 1 ? `/illustratori?nome=${encodeURIComponent(text.trim())}` : '/illustratori'} style={{ margin: '0 0 10px' }}>
         <Brush /> Cerca per illustratore{text.trim().length > 1 ? `: "${text.trim()}"` : ''}
@@ -139,9 +145,34 @@ export function SearchPage() {
         ))}
       </div>
 
+      {(places.length > 0 || !!binders?.length) && (
+        <nav className="places" aria-label="Funzioni dell'app">
+          {binders?.map((b) => (
+            <Link key={b.key} to={`/raccoglitori?apri=${encodeURIComponent(b.key)}`} className="place-row">
+              <Library />
+              <span>
+                <b>{b.name}</b>
+                <small>Raccoglitore · apri e sfoglia</small>
+              </span>
+              <ChevronRight />
+            </Link>
+          ))}
+          {places.map((p) => (
+            <Link key={p.label} to={p.to} className="place-row">
+              <p.Icon />
+              <span>
+                <b>{p.label}</b>
+                <small>{p.hint}</small>
+              </span>
+              <ChevronRight />
+            </Link>
+          ))}
+        </nav>
+      )}
+
       {q.length < 2 && (
         <div className="empty-state">
-          <p>Scrivi il nome di una carta (es. “Pikachu”, “Lightning Bolt”) per trovarla in tutti i set, anche quelli che non hai ancora aperto.</p>
+          <p>Scrivi il nome di una carta (es. “Pikachu”), di un film o di un raccoglitore, oppure quello che vuoi fare (es. “spedizioni”, “backup”, “tema scuro”).</p>
         </div>
       )}
 

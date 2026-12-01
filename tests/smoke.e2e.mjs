@@ -265,8 +265,10 @@ await step('Copia di sicurezza e ripristino', async () => {
 
 // tutte le altre schermate si aprono senza errori
 for (const [hash, sel] of [
-  ['/collezione', '.section-tabs'],
-  ['/liste', '.tool-tiles'],
+  ['/collezione', '.hub-grid'],
+  ['/carte', '.browse-row'],
+  ['/scambi', '.hub-grid'],
+  ['/liste', '.page-title'],
   ['/spedizioni', '.back-crumb'],
   ['/bilancia', '.back-crumb'],
   ['/conviene', '.back-crumb'],
@@ -286,6 +288,14 @@ for (const [hash, sel] of [
     await noCrash()
   })
 }
+
+await step('La ricerca trova anche le funzioni', async () => {
+  await go('/cerca')
+  await page.fill('.search-head input', 'spediz')
+  await expectVisible('.place-row:has-text("Spedizioni")')
+  await page.click('.place-row:has-text("Spedizioni")')
+  await page.waitForURL(/#\/spedizioni/, { timeout: 5000 })
+})
 
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))

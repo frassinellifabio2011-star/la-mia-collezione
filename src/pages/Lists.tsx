@@ -27,6 +27,7 @@ export function Lists() {
   return (
     <div className="page-pad">
       <SectionNav section="scambi" />
+      <h1 className="page-title">{tab === 'desideri' ? 'Desideri' : tab === 'doppie' ? 'Doppie' : 'Mancolista'}</h1>
       {tab === 'desideri' ? <WishlistView /> : <SetLists tab={tab} key={tab} />}
     </div>
   )
