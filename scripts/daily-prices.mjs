@@ -1,0 +1,178 @@
+// Ogni mattina (GitHub Actions, vedi .github/workflows/prezzi.yml):
+// 1. legge dal tuo Firebase le carte da tenere d'occhio (quelle che hai e i desideri)
+// 2. scarica i prezzi di oggi (TCGdex per Pokémon, Scryfall per Magic) e li aggiunge allo storico
+// 3. se un desiderio è sotto il tuo prezzo o una tua carta è salita molto, manda una notifica
+//
+// Modalità (variabile MODE):
+//   (vuota)  controllo di ogni mattina
+//   prova    manda solo una notifica di prova a tutti i telefoni iscritti
+//   set      avvisa dei nuovi set Tomodachi Press (NAMES = elenco dei nomi)
+//
+// Segreti richiesti: FIREBASE_SERVICE_ACCOUNT (JSON), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+import admin from 'firebase-admin'
+import webpush from 'web-push'
+
+const MODE = process.env.MODE || ''
+const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')
+admin.initializeApp({ credential: admin.credential.cert(sa) })
+const fs = admin.firestore()
+webpush.setVapidDetails('https://frassinellifabio2011-star.github.io/la-mia-collezione/', process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY)
+
+const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' })
+const DAY = 86400000
+const docId = (k) => k.replace(/\//g, '__')
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const euro = (n) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n)
+const APP = 'https://frassinellifabio2011-star.github.io/la-mia-collezione/'
+
+const users = (await fs.collection('users').get()).docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }))
+console.log(`Dispositivi collegati: ${users.length}, con notifiche: ${users.filter((u) => u.push).length}`)
+
+/** Manda una notifica; se il telefono non c'è più, toglie l'iscrizione */
+async function send(u, msg) {
+  if (!u.push) return false
+  try {
+    await webpush.sendNotification(JSON.parse(u.push), JSON.stringify(msg), { TTL: 12 * 3600 })
+    return true
+  } catch (e) {
+    console.log(`  invio non riuscito (${e.statusCode ?? e.message})`)
+    if (e.statusCode === 404 || e.statusCode === 410) await u.ref.update({ push: null })
+    return false
+  }
+}
+
+if (MODE === 'prova') {
+  let n = 0
+  for (const u of users) if (await send(u, { title: 'Gli avvisi funzionano', body: 'Da domani mattina ti avviso se un prezzo cambia.', url: APP, tag: 'prova' })) n++
+  console.log(`Notifiche di prova inviate: ${n}`)
+  process.exit(0)
+}
+
+if (MODE === 'set') {
+  const names = (process.env.NAMES || '').split('\n').map((s) => s.trim()).filter(Boolean)
+  if (!names.length) process.exit(0)
+  let n = 0
+  for (const u of users) {
+    if (u.prefs?.sets === false) continue
+    const body = names.length === 1 ? names[0] : `${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`
+    if (await send(u, { title: names.length === 1 ? 'Nuovo set Tomodachi Press' : `${names.length} nuovi set Tomodachi Press`, body, url: `${APP}#/esplora/custom`, tag: 'set' })) n++
+  }
+  console.log(`Avvisi nuovi set inviati: ${n}`)
+  process.exit(0)
+}
+
+// ---------- 1. carte da controllare ----------
+const cards = new Map()
+for (const u of users) for (const c of u.watch ?? []) if (c?.k && c.g !== 'custom') cards.set(c.k, c)
+console.log(`Carte da controllare: ${cards.size}`)
+
+// ---------- 2. prezzi di oggi ----------
+async function priceOf(c) {
+  try {
+    if (c.g === 'pokemon') {
+      const r = await fetch(`https://api.tcgdex.net/v2/it/cards/${encodeURIComponent(c.a)}`)
+      if (!r.ok) return undefined
+      const cm = (await r.json()).pricing?.cardmarket ?? {}
+      const v = [cm.trend, cm.avg30, cm.avg].find((x) => typeof x === 'number' && x > 0)
+      return v ? { p: v, avg30: cm.avg30 > 0 ? cm.avg30 : undefined } : undefined
+    }
+    if (c.g === 'magic') {
+      await sleep(110) // Scryfall chiede al massimo 10 richieste al secondo
+      const r = await fetch(`https://api.scryfall.com/cards/${encodeURIComponent(c.a)}`, { headers: { 'User-Agent': 'LaMiaCollezione/1.0', Accept: 'application/json' } })
+      if (!r.ok) return undefined
+      const v = Number((await r.json()).prices?.eur)
+      return v > 0 ? { p: v } : undefined
+    }
+  } catch {
+    return undefined
+  }
+}
+
+const todayPrice = new Map()
+const list = [...cards.values()]
+for (let i = 0; i < list.length; i += 6) {
+  const batch = list.slice(i, i + 6)
+  const res = await Promise.all(batch.map(priceOf))
+  batch.forEach((c, j) => res[j] && todayPrice.set(c.k, res[j]))
+}
+console.log(`Prezzi trovati: ${todayPrice.size}`)
+
+// storico: aggiunge il punto di oggi
+const history = new Map()
+const keys = [...todayPrice.keys()]
+for (let i = 0; i < keys.length; i += 300) {
+  const refs = keys.slice(i, i + 300).map((k) => fs.collection('prices').doc(docId(k)))
+  const snaps = await fs.getAll(...refs)
+  const batch = fs.batch()
+  snaps.forEach((s, j) => {
+    const k = keys[i + j]
+    const pts = (s.exists ? s.data().points : []) ?? []
+    const { p, avg30 } = todayPrice.get(k)
+    const next = [...pts.filter((x) => x.d !== today), { d: today, p: Math.round(p * 100) / 100 }].sort((a, b) => a.d.localeCompare(b.d)).slice(-400)
+    history.set(k, { points: next, avg30 })
+    batch.set(refs[j], { points: next, updatedAt: Date.now() })
+  })
+  await batch.commit()
+}
+
+// ---------- 3. avvisi ----------
+const priceMonthAgo = (k) => {
+  const h = history.get(k)
+  if (!h) return undefined
+  const since = new Date(Date.now() - 30 * DAY).toLocaleDateString('sv-SE')
+  return h.points.find((x) => x.d >= since && x.d < today)?.p ?? h.avg30
+}
+
+let sentTotal = 0
+for (const u of users) {
+  const sent = { ...(u.sent ?? {}) }
+  const recently = (id, days) => sent[id] && Date.now() - sent[id] < days * DAY
+  const msgs = []
+
+  if (u.push && u.prefs?.wishes !== false) {
+    const deals = (u.watch ?? []).filter((c) => c.t != null && todayPrice.has(c.k) && todayPrice.get(c.k).p <= c.t && !recently(`w:${c.k}`, 7))
+    if (deals.length) {
+      const d = deals[0]
+      msgs.push({
+        title: deals.length === 1 ? `${d.name} è sotto il tuo prezzo` : `${deals.length} desideri sotto il tuo prezzo`,
+        body: deals.length === 1 ? `Oggi ${euro(todayPrice.get(d.k).p)} (il tuo prezzo: ${euro(d.t)}).` : deals.slice(0, 3).map((x) => `${x.name} ${euro(todayPrice.get(x.k).p)}`).join(' · '),
+        url: `${APP}#/liste?tab=desideri`,
+        tag: 'desideri',
+      })
+      deals.forEach((x) => (sent[`w:${x.k}`] = Date.now()))
+    }
+  }
+
+  if (u.push && u.prefs?.risers !== false) {
+    const risers = (u.watch ?? [])
+      .filter((c) => c.n > 0 && !c.manual && todayPrice.has(c.k) && !recently(`r:${c.k}`, 14))
+      .map((c) => {
+        const now = todayPrice.get(c.k).p
+        const old = priceMonthAgo(c.k)
+        return old ? { c, now, pct: ((now - old) / old) * 100, gain: now - old } : undefined
+      })
+      .filter((r) => r && r.pct >= 25 && r.gain >= 1)
+      .sort((a, b) => b.gain * b.c.n - a.gain * a.c.n)
+    if (risers.length) {
+      const r = risers[0]
+      const spare = risers.some((x) => x.c.n > 1)
+      msgs.push({
+        title: risers.length === 1 ? `${r.c.name} è salita del ${Math.round(r.pct)}%` : `${risers.length} tue carte sono salite di valore`,
+        body:
+          (risers.length === 1 ? `Ora vale ${euro(r.now)}.` : risers.slice(0, 3).map((x) => `${x.c.name} +${Math.round(x.pct)}%`).join(' · ')) +
+          (spare ? ' Hai delle doppie: buon momento per venderle.' : ''),
+        url: `${APP}#/statistiche#in-salita`,
+        tag: 'salita',
+      })
+      risers.forEach((x) => (sent[`r:${x.c.k}`] = Date.now()))
+    }
+  }
+
+  let ok = 0
+  for (const m of msgs) if (await send(u, m)) ok++
+  sentTotal += ok
+  // dimentica gli avvisi vecchi di più di 60 giorni
+  for (const [k, ts] of Object.entries(sent)) if (Date.now() - ts > 60 * DAY) delete sent[k]
+  await u.ref.update({ sent, lastRun: Date.now() })
+}
+console.log(`Notifiche inviate: ${sentTotal}`)

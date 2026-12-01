@@ -3,6 +3,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { useState } from 'react'
 import { db, type CardRec } from '../db'
 import { euro } from '../lib/value'
+import { ADVICE_LABEL, forecast } from '../lib/forecast'
 
 /**
  * Andamento del prezzo di una carta:
@@ -33,6 +34,7 @@ export function PriceTrend({ card }: { card: CardRec }) {
     path = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('')
   }
   const hp = hover != null ? pts[hover] : null
+  const fc = now != null ? forecast(pts, now) : undefined
 
   return (
     <div className="price-trend">
@@ -66,6 +68,29 @@ export function PriceTrend({ card }: { card: CardRec }) {
             <span>
               <small>media 30 gg</small> {euro(m.avg30)}
             </span>
+          )}
+        </div>
+      )}
+      {fc && fc.advice !== 'pochi-dati' && (
+        <div className={`forecast f-${fc.advice}`}>
+          <div className="forecast-head">
+            <span className="mono-label">Previsione</span>
+            <b>{ADVICE_LABEL[fc.advice]}</b>
+          </div>
+          <p>{fc.why}</p>
+          <div className="forecast-range" aria-label={`Minimo dell'anno ${euro(fc.min)}, massimo ${euro(fc.max)}`}>
+            <span className="forecast-bar">
+              <i style={{ left: `${Math.round(fc.position * 100)}%` }} />
+            </span>
+            <span className="forecast-ends mono">
+              <span>min {euro(fc.min)}</span>
+              <span>max {euro(fc.max)}</span>
+            </span>
+          </div>
+          {fc.in30 != null && (
+            <p className="muted small">
+              Tra un mese, se l'andamento continua: circa <b className="num">{euro(fc.in30)}</b>. È una stima, non una certezza.
+            </p>
           )}
         </div>
       )}

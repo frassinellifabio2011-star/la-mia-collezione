@@ -1,0 +1,30 @@
+# Ogni mattina: prezzi di oggi nello storico e avvisi sul telefono (desideri sotto prezzo, carte in salita).
+# Si può lanciare anche a mano da GitHub → Actions → "Prezzi e avvisi", anche solo per una notifica di prova.
+name: Prezzi e avvisi
+
+on:
+  schedule:
+    - cron: '15 5 * * *' # 6:15 / 7:15 ora italiana
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: 'Manda solo una notifica di prova'
+        type: boolean
+        default: false
+
+jobs:
+  prezzi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock firebase-admin@13 web-push@3
+      - name: Prezzi e avvisi
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          MODE: ${{ inputs.prova && 'prova' || '' }}
+        run: node scripts/daily-prices.mjs

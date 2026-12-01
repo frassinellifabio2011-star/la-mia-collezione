@@ -7,6 +7,7 @@ import { downloadBlob, exportBackup, importBackup } from '../lib/backup'
 import { refreshAllPrices } from '../lib/catalog'
 import { SyncSection } from '../components/SyncSection'
 import { SafetySection } from '../components/SafetySection'
+import { AlertsSection } from '../components/AlertsSection'
 import { PROJECT_ID } from '../lib/sharedEan'
 import { isStandalone, promptInstall, useCanInstall } from '../lib/install'
 import { timeAgo } from '../lib/value'
@@ -136,6 +137,7 @@ export function Settings() {
       <h2 className="settings-title">Sincronizzazione e dati</h2>
 
       <SyncSection />
+      <AlertsSection />
       <SafetySection />
       {PROJECT_ID && (
         <label className="check card-box share-eans">

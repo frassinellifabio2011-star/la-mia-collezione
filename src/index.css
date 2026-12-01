@@ -7976,3 +7976,67 @@ body {
   color: var(--muted);
   font-size: 0.8rem;
 }
+
+/* ---- previsione del prezzo ---- */
+.forecast {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border-left: 4px solid var(--muted);
+}
+.forecast.f-compra {
+  border-left-color: var(--ok);
+}
+.forecast.f-vendi {
+  border-left-color: var(--gold);
+}
+.forecast.f-aspetta {
+  border-left-color: var(--signal);
+}
+.forecast-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.forecast-head b {
+  font-weight: 600;
+}
+.forecast p {
+  margin: 6px 0;
+  font-size: 0.88rem;
+}
+.forecast-range {
+  margin: 10px 0 4px;
+}
+.forecast-bar {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--ok), var(--line) 50%, var(--gold));
+  opacity: 0.85;
+}
+.forecast-bar i {
+  position: absolute;
+  top: -5px;
+  width: 4px;
+  height: 16px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+.forecast-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.alert-prefs {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}

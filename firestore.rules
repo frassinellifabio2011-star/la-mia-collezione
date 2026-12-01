@@ -15,6 +15,15 @@ service cloud.firestore {
         && (!('format' in request.resource.data) || request.resource.data.format in ['bluray', '4k', 'dvd', '3d']);
       allow update, delete: if false;
     }
+    // il documento di ogni telefono: carte da tenere d'occhio e iscrizione alle notifiche
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // storico dei prezzi (solo prezzi pubblici di Cardmarket/Scryfall): lo scrive GitHub ogni mattina
+    match /prices/{card} {
+      allow read: if true;
+      allow write: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

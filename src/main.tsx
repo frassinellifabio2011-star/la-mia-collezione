@@ -21,6 +21,8 @@ applyTheme()
 startAutoSync()
 // copia di sicurezza del giorno, quando l'app ha finito di aprirsi
 setTimeout(() => import('./lib/safety').then((m) => m.dailyCopy()), 8000)
+// prezzi salvati ogni giorno da GitHub e carte da tenere d'occhio per gli avvisi
+setTimeout(() => import('./lib/alerts').then((m) => m.cloudSync()), 12000)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

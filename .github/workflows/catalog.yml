@@ -36,6 +36,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy.yml --ref main
+      - name: Notifica sul telefono
+        if: steps.check.outputs.added != '0'
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          MODE: set
+          NAMES: ${{ steps.check.outputs.names }}
+        run: |
+          npm install --no-save --no-package-lock firebase-admin@13 web-push@3
+          node scripts/daily-prices.mjs
       - name: Avvisami
         if: steps.check.outputs.added != '0'
         env:
