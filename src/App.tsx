@@ -9,6 +9,7 @@ import { SidebarBottom, SidebarTop } from './components/Sidebar'
 import { useOnline } from './lib/install'
 import { LOCATIONS_LIST_ID, useLocations } from './lib/locations'
 import { Home } from './pages/Home'
+import { db } from './db'
 
 // le schermate meno usate si scaricano solo quando servono: l'app si apre prima.
 // Se il file di una schermata non si trova (succede dopo un aggiornamento), ricarichiamo
@@ -166,6 +167,7 @@ function Shell() {
           >
             <Routes location={location}>
               <Route path="/" element={<Home />} />
+              <Route path="/rapido" element={<QuickStart />} />
               <Route path="/esplora/:game" element={<Explore />} />
               <Route path="/set/:key" element={<SetPage />} />
               <Route path="/set/:key/foto" element={<BulkPhotosPage />} />
@@ -206,6 +208,18 @@ function Shell() {
       <LocationsDatalist />
     </div>
   )
+}
+
+/** Scorciatoia "Inserimento rapido": apre l'ultimo set a cui hai aggiunto carte */
+function QuickStart() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    db.owned
+      .toArray()
+      .then((all) => all.filter((o) => o.total > 0).sort((a, b) => b.updatedAt - a.updatedAt)[0])
+      .then((o) => navigate(o ? `/set/${encodeURIComponent(o.setKey)}?rapido=1` : '/collezione', { replace: true }))
+  }, [navigate])
+  return <div className="page-pad" />
 }
 
 function LocationsDatalist() {

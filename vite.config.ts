@@ -26,6 +26,13 @@ export default defineConfig({
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // tieni premuta l'icona dell'app: si apre direttamente la funzione
+        shortcuts: [
+          { name: 'Inserimento rapido', short_name: 'Rapido', url: './#/rapido', icons: [{ src: 'shortcuts/rapido.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'Riconosci una carta', short_name: 'Foto carta', url: './#/riconosci', icons: [{ src: 'shortcuts/riconosci.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'Scansiona un Blu-ray', short_name: 'Blu-ray', url: './#/bluray?scan=1', icons: [{ src: 'shortcuts/bluray.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'Modalità fiera', short_name: 'Fiera', url: './#/fiera', icons: [{ src: 'shortcuts/fiera.png', sizes: '96x96', type: 'image/png' }] },
+        ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],

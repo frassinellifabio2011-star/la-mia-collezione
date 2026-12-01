@@ -83,12 +83,19 @@ await step('Filtro "Mostra: Mancano"', async () => {
   await page.selectOption('.show-select select', 'all')
 })
 
+await step('Scorciatoia "Inserimento rapido" apre l’ultimo set', async () => {
+  await go('/rapido')
+  await page.waitForURL(/#\/set\//, { timeout: 8000 })
+  await expectVisible('.quick-bar')
+  await page.click('.quick-close')
+})
+
 await step('Prezzi a mano per le tue serie', async () => {
   await page.click('summary[aria-label="Altre azioni"]')
   await page.click('button:has-text("Scrivi i prezzi a mano")')
   await page.locator('.price-input input').first().fill('2,50')
   await page.locator('.price-input input').nth(1).click()
-  await page.waitForTimeout(600)
+  await page.waitForTimeout(1500) // il valore sale con un'animazione
   const val = await page.locator('.set-status .gold-text').textContent()
   if (!val?.includes('5,00')) throw new Error(`valore del set: ${val}`) // 2 copie della prima carta
   await page.click('.price-mode-bar button')
