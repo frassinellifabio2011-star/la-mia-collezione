@@ -72,3 +72,12 @@ Note:
   "Ricollegati"). Inoltre l'accesso dura un'ora per volta: quando scade, la sincronizzazione automatica
   si ferma finché non tocchi "Ricollegati" o "Sincronizza ora".
 
+## Archivio condiviso dei codici Blu-ray (facoltativo)
+
+Per far crescere l'archivio dei codici a barre insieme ad altri collezionisti serve un database Firebase gratuito:
+
+1. Vai su https://console.firebase.google.com → **Aggiungi progetto** (es. `la-mia-collezione-codici`), senza Google Analytics.
+2. **Build → Firestore Database → Crea database**, modalità produzione, posizione `eur3 (europe-west)`.
+3. Nella scheda **Regole** incolla il contenuto del file `firestore.rules` di questo progetto e premi **Pubblica**.
+4. **Impostazioni progetto (ingranaggio) → Le tue app → icona Web `</>`**: registra l'app (nessun hosting) e copia `projectId` e `apiKey`.
+5. Scrivi i due valori in `src/lib/sharedEan.ts` (`PROJECT_ID` e `API_KEY`) e ripubblica. La `apiKey` web di Firebase non è segreta: le regole decidono cosa si può fare.

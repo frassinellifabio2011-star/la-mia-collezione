@@ -255,7 +255,7 @@ export function MovieForm() {
                 {known.format ? ` · ${FORMAT_LABEL[known.format]}` : ''}
                 <span className="muted">
                   {' '}
-                  ({known.source === 'collezione' ? 'ce l’hai già' : known.source === 'archivio' ? 'visto da te in passato' : 'archivio Open Products Facts'})
+                  ({known.source === 'collezione' ? 'ce l’hai già' : known.source === 'archivio' ? 'visto da te in passato' : known.source === 'condiviso' ? 'archivio condiviso dei collezionisti' : 'archivio Open Products Facts'})
                 </span>
               </span>
             </p>
