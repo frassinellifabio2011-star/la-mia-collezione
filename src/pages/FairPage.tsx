@@ -134,6 +134,15 @@ export function FairPage() {
         </button>
       </form>
 
+      {!found && !busy && !picked && (
+        <div className="fair-empty">
+          <p>
+            Al banco di una fiera: fotografa la carta o scansiona il codice del Blu-ray. Ti dico subito se ce l'hai già, quanto vale
+            e se il prezzo richiesto è buono.
+          </p>
+        </div>
+      )}
+
       {busy && (
         <p className="fair-busy">
           <Loader2 className="spin" /> {busy}

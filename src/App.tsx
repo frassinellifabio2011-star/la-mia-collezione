@@ -59,7 +59,7 @@ const NAV: NavItem[] = [
     match: (p) => /^\/(collezione|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici)/.test(p),
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
-  { to: '/liste', label: 'Scambi', Icon: ArrowLeftRight, match: (p) => /^\/(liste|spedizioni|conviene)/.test(p) },
+  { to: '/liste', label: 'Scambi', Icon: ArrowLeftRight, match: (p) => /^\/(liste|spedizioni|conviene|bilancia)/.test(p) },
   { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|altro|statistiche|esporta|report)/.test(p) },
 ]
 

@@ -7669,3 +7669,178 @@ body {
   font-style: normal;
   text-align: center;
 }
+
+/* ---- ritocchi designer ---- */
+
+/* raccoglitori, elenco: ".binder-card > span" colpiva anche il dorso e lo stirava in un rettangolo largo */
+.binder-card > .binder-spine {
+  flex: none;
+  width: 34px;
+  gap: 0;
+}
+
+/* selettore "Aggiungi carte": la regola globale dei pulsanti mette align-items: flex-start,
+   così la didascalia non si accorciava e si sovrapponeva alle carte vicine */
+.bpicker-card {
+  align-items: stretch;
+  min-width: 0;
+}
+.bpicker-card > span {
+  min-width: 0;
+  color: #9ba0a7;
+}
+.bpicker-card .card-img span {
+  white-space: normal;
+  overflow: visible;
+}
+
+/* copertina del raccoglitore: il titolo in Michroma usciva dall'etichetta */
+.cover-label .cover-title {
+  font-size: clamp(1rem, calc(var(--ph) / 20), 1.8rem);
+  overflow-wrap: anywhere;
+}
+
+/* raccoglitore aperto: via il blu notte del vecchio tema, toni neutri "Spazio" */
+.binder-view {
+  background: radial-gradient(1200px 700px at 50% 40%, #191b20 0%, #050608 75%);
+}
+.bpage {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.18), transparent 8%, transparent 92%, rgba(0, 0, 0, 0.18)),
+    #15171b;
+}
+.bpage.blank {
+  background: #0e1013;
+}
+.leaf-face.paper {
+  background: #1a1d22;
+}
+.binder-search ul {
+  background: #121418;
+}
+.bbtn.wide {
+  min-height: 44px;
+}
+
+/* il pulsante Indietro veniva schiacciato dal titolo lungo (21px nella pagina set) */
+.btn.icon {
+  flex: none;
+}
+/* miniature da 34px: il nome segnaposto (6px) usciva dalla miniatura, basta il numero */
+.check-main .thumb .ph-name {
+  display: none;
+}
+.check-row .stepper button {
+  width: 40px;
+  height: 40px;
+}
+
+/* statistiche: la riga "set più vicini" allargava il riquadro oltre lo schermo */
+.near-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.near-row {
+  min-width: 0;
+}
+
+/* report sul telefono: le tabelle larghe scorrono dentro il foglio invece di uscire dallo schermo */
+@media screen and (max-width: 600px) {
+  .report-table:not(.summary) {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* sezioni Collezione: le 4 schede stanno tutte nello schermo del telefono */
+.section-tab {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 430px) {
+  .section-tab {
+    padding: 0 12px;
+  }
+}
+
+/* bersagli da toccare almeno 40px */
+.chip,
+.tab,
+.segmented button,
+.trade-switch {
+  min-height: 40px;
+}
+.btn.small {
+  min-height: 40px;
+}
+.btn.small.icon {
+  width: 40px;
+}
+.sheet-close {
+  width: 44px;
+  height: 44px;
+}
+.link-more {
+  padding: 11px 0;
+  margin: -11px 0;
+}
+
+/* scritte sotto gli 11px */
+.mono-label,
+.porthole-read .mono-label,
+.set-status-nums .mono-label,
+.dial-code,
+.dial-count {
+  font-size: max(0.72rem, 11px);
+}
+.kind-tag {
+  font-size: max(0.66rem, 11px);
+}
+
+/* illustratori: testo scuro su fondo inchiostro (resto del verde acqua) */
+.have-badge {
+  color: var(--on-accent);
+}
+
+/* bilancia: il rosso è solo per gli avvisi, "Do" è una direzione */
+.trade-side.give .box-title svg {
+  color: var(--text);
+}
+
+/* importa: i passi futuri erano quasi invisibili */
+.steps li {
+  color: var(--muted);
+}
+
+/* Blu-ray senza copertina: i titoli lunghi andavano fuori dalla custodia */
+.movie-nocover {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  letter-spacing: 0.06em;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+/* ---- ultimi ritocchi ---- */
+.fair-empty {
+  margin-top: 22px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+.fair-empty p {
+  margin: 0;
+}
+/* Blu-ray senza copertina: carattere più stretto, così i titoli lunghi non si spezzano */
+.movie-nocover {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}

@@ -94,7 +94,7 @@ export function SidebarBottom() {
           <span className="side-value-num num">{euro(value)}</span>
           <span className="side-value-sub">
             {(sum?.copies ?? 0).toLocaleString('it-IT')} carte
-            {sum?.uniques.length ? ` · ${sum.uniques.length} pezzi unici` : ''}
+            {sum?.uniques.length ? ` · ${sum.uniques.length} ${sum.uniques.length === 1 ? 'pezzo unico' : 'pezzi unici'}` : ''}
           </span>
         </Link>
         {sync.state !== 'off' ? (
