@@ -19,6 +19,8 @@ document.fonts.add(new FontFace('Euro', `url(${euroFont})`, { unicodeRange: 'U+2
 applyTheme()
 
 startAutoSync()
+// copia di sicurezza del giorno, quando l'app ha finito di aprirsi
+setTimeout(() => import('./lib/safety').then((m) => m.dailyCopy()), 8000)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

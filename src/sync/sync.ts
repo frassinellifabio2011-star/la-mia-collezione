@@ -6,6 +6,7 @@ import { loadSetCards } from '../lib/catalog'
 import { AuthError, connect, DATA_FILE, download, getClientId, getToken, imageFileName, isImageFile, listFiles, remove, upload, wasConnected } from './drive'
 import { mergeSnapshots, type Snapshot } from './merge'
 import { applySnapshot, buildSnapshot } from './snapshot'
+import { driveCopyDue, driveCopyName, DRIVE_KEEP, isDriveCopy } from '../lib/safety'
 
 export type SyncState = 'off' | 'idle' | 'syncing' | 'needs-auth' | 'error'
 export interface SyncStatus {
@@ -116,14 +117,25 @@ async function doSync() {
         await db.images.put({ key, blob })
       }
     }
+    // una foto su Drive si cancella solo se l'hai tolta tu (c'è la lapide): mai per un errore
+    const goneImgs = new Set(Object.keys(merged.tombstones).map(imageFileName))
     for (const [name, id] of remoteImgs) {
-      if (!wanted.has(name)) await remove(id).catch(() => {})
+      if (!wanted.has(name) && goneImgs.has(name)) await remove(id).catch(() => {})
     }
 
     // 4. salva su Drive la copia unita
     set({ progress: 'Salvo su Google Drive…' })
     const body = new Blob([JSON.stringify({ ...merged, at: Date.now(), device: local.device })], { type: 'application/json' })
     await upload(DATA_FILE, body, dataFile?.id)
+
+    // copia di sicurezza settimanale (le ultime 8 restano su Drive)
+    if ((merged.owned.length || merged.uniques.length || merged.movies?.length) && (await driveCopyDue())) {
+      set({ progress: 'Salvo la copia della settimana…' })
+      await upload(driveCopyName(), body)
+      await setMeta('lastDriveCopy', Date.now())
+      const copies = files.filter((f) => isDriveCopy(f.name)).sort((a, b) => b.name.localeCompare(a.name))
+      for (const old of copies.slice(DRIVE_KEEP - 1)) await remove(old.id).catch(() => {})
+    }
 
     const now = Date.now()
     await setMeta('lastSync', now)
@@ -174,6 +186,15 @@ export async function startAutoSync() {
 
   // all'apertura
   setTimeout(() => syncNow(), 1500)
+}
+
+/** Le copie settimanali su Drive, dalla più recente */
+export async function listDriveCopies() {
+  if (!getToken()) return []
+  return (await listFiles()).filter((f) => isDriveCopy(f.name)).sort((a, b) => b.name.localeCompare(a.name))
+}
+export async function readDriveCopy(id: string): Promise<Snapshot> {
+  return (await (await download(id)).json()) as Snapshot
 }
 
 /** Scarica le carte dei set usati che su questo dispositivo non sono ancora stati aperti */

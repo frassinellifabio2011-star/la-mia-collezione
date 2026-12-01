@@ -1,7 +1,7 @@
 // Importazione dagli screenshot "Condividi" di Kyub: legge le tue liste (possedute,
 // scambiabili, mancanti), ritaglia le immagini delle carte e aggiorna un set personalizzato.
 // Tutto avviene sul dispositivo: immagini e testo non vengono inviati a nessun server.
-import { db, type CardRec } from '../db'
+import { addTombstones, db, type CardRec } from '../db'
 import { addCustomCard, changeQty, createCustomSet, updateCardByUser } from './catalog'
 import { analyzeKyub, compareNums, findBadge, numSortKey, parseLabel, type KyubList, type Pixels, type Rect } from './kyubLayout'
 
@@ -245,7 +245,10 @@ export async function applyKyub(
       await db.images.put({ key, blob: c.image })
       const old = card.photoKey
       await updateCardByUser(card.key, { photoKey: key, hasPhoto: false })
-      if (old) await db.images.delete(old)
+      if (old) {
+        await db.images.delete(old)
+        await addTombstones([old])
+      }
       photos++
     }
     if (opts.quantities) {

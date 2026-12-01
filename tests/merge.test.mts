@@ -77,4 +77,21 @@ let n = 0; const ok = (m: string) => console.log('OK', ++n, m)
 { const a = base('tel', 10); a.movies = [{ key: 'movie:a', title: 'X', format: 'bluray', photos: [], addedAt: 1, updatedAt: 1 } as any]
   const b = base('pc', 12); delete (b as any).movies; delete (b as any).shipments
   assert.equal(mergeSnapshots(a, b).movies!.length, 1); ok('compatibile con le copie della versione precedente') }
+// 15. ripristino da una copia: l'altro dispositivo (con dati più vecchi) non lo annulla
+{ const now = 1000
+  // copia ripristinata: carta A di nuovo con 2 copie, carta B aggiunta dopo la copia azzerata, Blu-ray tornato
+  const restored = base('tel', now)
+  restored.owned = [own('k:a', 2, now), { ...own('k:b', 0, now + 1), qty: {} }]
+  restored.movies = [{ key: 'movie:x', title: 'Tornato', format: 'bluray', photos: [], addedAt: 1, updatedAt: now } as any]
+  restored.tombstones = { 'movie:y': now + 1 } // Blu-ray aggiunto dopo la copia
+  // Drive: lo stato "rovinato" di prima del ripristino
+  const remote = base('pc', 900)
+  remote.owned = [own('k:a', 0, 800), own('k:b', 1, 850)]
+  remote.movies = [{ key: 'movie:y', title: 'Dopo', format: 'bluray', photos: [], addedAt: 1, updatedAt: 850 } as any]
+  remote.tombstones = { 'movie:x': 700 }
+  const m = mergeSnapshots(remote, restored)
+  assert.equal(m.owned.find((o) => o.cardKey === 'k:a')!.total, 2)
+  assert.equal(m.owned.find((o) => o.cardKey === 'k:b')!.total, 0)
+  assert.deepEqual(m.movies!.map((x) => x.title), ['Tornato'])
+  ok('il ripristino vince sullo stato vecchio dell’altro dispositivo') }
 console.log('TUTTI I TEST SUPERATI')

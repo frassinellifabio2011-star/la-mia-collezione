@@ -6,6 +6,7 @@ import { getMeta } from '../db'
 import { downloadBlob, exportBackup, importBackup } from '../lib/backup'
 import { refreshAllPrices } from '../lib/catalog'
 import { SyncSection } from '../components/SyncSection'
+import { SafetySection } from '../components/SafetySection'
 import { isStandalone, promptInstall, useCanInstall } from '../lib/install'
 import { timeAgo } from '../lib/value'
 import { setTheme, useTheme, type ThemeChoice } from '../lib/theme'
@@ -129,6 +130,7 @@ export function Settings() {
       <h2 className="settings-title">Sincronizzazione e dati</h2>
 
       <SyncSection />
+      <SafetySection />
 
       <section className="card-box">
         <h2>

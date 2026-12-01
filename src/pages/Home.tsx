@@ -87,7 +87,7 @@ export function Home() {
   const since = new Date(Date.now() - 30 * 86400000).toLocaleDateString('sv-SE')
   const ref = history?.find((p) => p.d >= since)
   const delta = ref && history && history.length > 1 ? sum.value - ref.v : undefined
-  const backupOld = sync.state === 'off' && !empty && (!lastBackup || Date.now() - lastBackup > 14 * 86400000)
+  const backupOld = sync.state === 'off' && !empty && (!lastBackup || Date.now() - lastBackup > 7 * 86400000)
   const last = recentSets[0]
 
   const today = new Date()

@@ -10,7 +10,7 @@ import { CardImage } from './CardImage'
 import { CardSheet } from './CardSheet'
 import { idx, SetIcon, setUrl, useCountUp } from './common'
 
-const BACKUP_WARN_DAYS = 14
+const BACKUP_WARN_DAYS = 7
 
 /** Parte alta della barra laterale (solo PC): nome e ricerca */
 export function SidebarTop() {

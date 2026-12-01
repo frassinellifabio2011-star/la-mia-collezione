@@ -1,5 +1,5 @@
 // Backup della collezione su file (da salvare su Drive, PC, ecc.)
-import { db, setMeta, type CardRec, type MovieRec, type OwnedRec, type SetRec, type ShipmentRec, type UniqueRec, type WishRec } from '../db'
+import { db, setMeta, type BinderRec, type CardRec, type MovieRec, type OwnedRec, type SetRec, type ShipmentRec, type UniqueRec, type WishRec } from '../db'
 import { blobToDataUrl, dataUrlToBlob } from './image'
 
 interface BackupFile {
@@ -13,6 +13,7 @@ interface BackupFile {
   wishlist?: WishRec[]
   movies?: MovieRec[]
   shipments?: ShipmentRec[]
+  binders?: BinderRec[]
   images: { key: string; data: string }[]
 }
 
@@ -26,6 +27,7 @@ export async function exportBackup(): Promise<{ blob: Blob; filename: string; co
   const wishlist = await db.wishlist.toArray()
   const movies = await db.movies.toArray()
   const shipments = await db.shipments.toArray()
+  const binders = await db.binders.toArray()
   const imgs = await db.images.toArray()
   const images = await Promise.all(imgs.map(async (i) => ({ key: i.key, data: await blobToDataUrl(i.blob) })))
   const data: BackupFile = {
@@ -39,6 +41,7 @@ export async function exportBackup(): Promise<{ blob: Blob; filename: string; co
     wishlist,
     movies,
     shipments,
+    binders,
     images,
   }
   const date = new Date().toISOString().slice(0, 10)
@@ -54,13 +57,14 @@ export async function importBackup(file: File, mode: 'replace' | 'merge') {
   const data = JSON.parse(await file.text()) as BackupFile
   if (data.app !== 'collefabione') throw new Error('Questo file non è un backup di La Mia Collezione')
   const images = await Promise.all(data.images.map(async (i) => ({ key: i.key, blob: await dataUrlToBlob(i.data) })))
-  await db.transaction('rw', [db.sets, db.cards, db.owned, db.images, db.uniques, db.wishlist, db.movies, db.shipments], async () => {
+  await db.transaction('rw', [db.sets, db.cards, db.owned, db.images, db.uniques, db.wishlist, db.movies, db.shipments, db.binders], async () => {
     if (mode === 'replace') {
       await db.owned.clear()
       await db.uniques.clear()
       await db.wishlist.clear()
       await db.movies.clear()
       await db.shipments.clear()
+      await db.binders.clear()
       await db.images.clear()
       await db.sets.where('game').equals('custom').delete()
     }
@@ -72,6 +76,7 @@ export async function importBackup(file: File, mode: 'replace' | 'merge') {
     await db.wishlist.bulkPut(data.wishlist ?? [])
     await db.movies.bulkPut(data.movies ?? [])
     await db.shipments.bulkPut(data.shipments ?? [])
+    await db.binders.bulkPut(data.binders ?? [])
   })
   return data.owned.reduce((a, o) => a + o.total, 0)
 }
