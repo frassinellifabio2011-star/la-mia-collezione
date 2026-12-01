@@ -5279,9 +5279,9 @@ body.binder-open {
   font-size: 0.82rem;
 }
 .bchip.on {
-  background: #2ec4b0;
-  border-color: #2ec4b0;
-  color: #04211d;
+  background: #f2f2f0;
+  border-color: #f2f2f0;
+  color: #050608;
 }
 
 /* il libro */
@@ -5579,7 +5579,7 @@ body.binder-open {
   border: 0;
   background: transparent;
   box-shadow: none;
-  accent-color: #2ec4b0;
+  accent-color: #f2f2f0;
 }
 .binder-count {
   font-variant-numeric: tabular-nums;
@@ -7536,4 +7536,30 @@ body {
 }
 .mini-wrap.kept .trade-switch-track {
   background: var(--faint);
+}
+
+/* ---- raccoglitore: cel sovrapposte nella stessa tasca ---- */
+.bstack {
+  position: relative;
+  min-height: 0;
+}
+.bstack > .bpocket {
+  position: absolute;
+  inset: 0;
+}
+.bstack > .bpocket.under,
+.bstack > .bpocket.over {
+  transform-origin: 0 0;
+  transform: scale(0.82);
+}
+.bstack > .bpocket.over {
+  /* la cel sta sopra, spostata quel tanto che basta per vedere la carta sotto: tutto resta dentro la tasca */
+  transform: translate(calc(var(--o) / var(--n) * 22%), calc(var(--o) / var(--n) * 22%)) scale(0.82);
+  box-shadow: -4px -4px 12px -6px rgba(0, 0, 0, 0.75);
+  border-color: rgba(255, 255, 255, 0.35);
+  z-index: calc(1 + var(--o));
+  transition: transform 0.35s var(--ease);
+}
+.bstack > .bpocket.over.empty {
+  background: rgba(20, 22, 26, 0.85);
 }

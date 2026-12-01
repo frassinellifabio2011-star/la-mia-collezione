@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Ghost, Pencil, Search, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { OwnedRec, SetRec } from '../db'
 import { COLS, coverColor, WISH_SECTION, type Layout, type Slot } from '../lib/binders'
@@ -64,9 +64,16 @@ export function BinderView({
   const byPage = useMemo(() => {
     const m = new Map<number, Map<number, Slot>>()
     for (const s of layout.slots) {
+      if (s.over) continue
       if (!m.has(s.page)) m.set(s.page, new Map())
       m.get(s.page)!.set(s.pocket, s)
     }
+    return m
+  }, [layout])
+  // cel sovrapposte, per tasca ("pagina:tasca")
+  const overs = useMemo(() => {
+    const m = new Map<string, Slot[]>()
+    for (const s of layout.slots) if (s.over) m.set(`${s.page}:${s.pocket}`, [...(m.get(`${s.page}:${s.pocket}`) ?? []), s])
     return m
   }, [layout])
   // il set di ogni pagina, per l'intestazione in fondo
@@ -186,7 +193,8 @@ export function BinderView({
         </div>
       )
     const slots = byPage.get(p)
-    const have = slots ? [...slots.values()].filter((s) => s.owned).length : 0
+    const onPage = layout.slots.filter((s) => s.page === p && !s.wish)
+    const have = onPage.filter((s) => s.owned).length
     const out = p > b.pages
     return (
       <div className={`bpage sheet-page ${side} ${p % 2 ? 'front' : 'back'}`}>
@@ -200,7 +208,6 @@ export function BinderView({
             const s = slots?.get(i + 1)
             if (!s) return <div key={i} className="bpocket unused" />
             const c = s.card
-            const o = ownedMap.get(c.key)
             if (s.wish)
               return (
                 <button key={c.key} className={`bpocket wish ${hl === c.key ? 'hl' : ''}`} onClick={() => setOpen(c.key)} aria-label={`${c.num} ${c.name} (desiderio)`}>
@@ -215,23 +222,36 @@ export function BinderView({
                   <span className="wish-tag">Cerco</span>
                 </button>
               )
-            const faded = !s.owned && ghost && (c.img || c.hasPhoto || c.photoKey)
+            const pocket = (s: Slot, extra = '', style?: CSSProperties) => {
+              const c = s.card
+              const o = ownedMap.get(c.key)
+              const faded = !s.owned && ghost && (c.img || c.hasPhoto || c.photoKey)
+              return (
+                <button
+                  key={c.key}
+                  className={`bpocket ${s.owned ? 'filled' : faded ? 'ghost' : 'empty'} ${hl === c.key ? 'hl' : ''} ${extra}`}
+                  style={style}
+                  onClick={() => setOpen(c.key)}
+                  aria-label={`${c.num} ${c.name}${s.owned ? '' : ' (manca)'}${s.over ? ' (cel sovrapposta)' : ''}`}
+                >
+                  {s.owned || faded ? <CardImage card={c} /> : null}
+                  {!s.owned && (
+                    <span className="bslot">
+                      <b>{c.num}</b>
+                      {!faded && <small>{c.name}</small>}
+                    </span>
+                  )}
+                  {s.owned && o && o.total > 1 && <span className="badge">×{o.total}</span>}
+                </button>
+              )
+            }
+            const layers = overs.get(`${p}:${i + 1}`)
+            if (!layers) return pocket(s)
             return (
-              <button
-                key={c.key}
-                className={`bpocket ${s.owned ? 'filled' : faded ? 'ghost' : 'empty'} ${hl === c.key ? 'hl' : ''}`}
-                onClick={() => setOpen(c.key)}
-                aria-label={`${c.num} ${c.name}${s.owned ? '' : ' (manca)'}`}
-              >
-                {s.owned || faded ? <CardImage card={c} /> : null}
-                {!s.owned && (
-                  <span className="bslot">
-                    <b>{c.num}</b>
-                    {!faded && <small>{c.name}</small>}
-                  </span>
-                )}
-                {s.owned && o && o.total > 1 && <span className="badge">×{o.total}</span>}
-              </button>
+              <div key={c.key} className="bstack">
+                {pocket(s, 'under')}
+                {layers.map((l, j) => pocket(l, 'over', { '--o': j + 1, '--n': layers.length } as CSSProperties))}
+              </div>
             )
           })}
         </div>
@@ -244,7 +264,7 @@ export function BinderView({
               ? 'non ci sta: aggiungi fogli'
               : slots && [...slots.values()].every((x) => x.wish)
                 ? `${setOfPage(p)} · ${slots.size} da cercare`
-                : `${setOfPage(p)} · ${have}/${slots?.size ?? 0}`}
+                : `${setOfPage(p)} · ${have}/${onPage.length}`}
           </span>
         </div>
       </div>

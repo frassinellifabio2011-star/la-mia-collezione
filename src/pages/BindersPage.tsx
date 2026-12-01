@@ -100,6 +100,7 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
   const [newPage, setNewPage] = useState(binder?.newPage ?? true)
   const [color, setColor] = useState(binder?.color ?? 'nero')
   const [wishes, setWishes] = useState(binder?.wishes ?? false)
+  const [overlay, setOverlay] = useState(binder?.overlay ?? '')
   const [q, setQ] = useState('')
   // i tuoi set: quelli personalizzati e quelli in cui hai almeno una carta
   const mySets = useLiveQuery(async () => {
@@ -123,7 +124,7 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
   const ok = name.trim() && (chosen.length || wishes) && Number(pages) > 0
   const save = async () => {
     if (!ok) return
-    await saveBinder({ key: binder?.key, name: name.trim(), pockets, pages: Number(pages), sets: chosen, reserve, newPage, color, wishes })
+    await saveBinder({ key: binder?.key, name: name.trim(), pockets, pages: Number(pages), sets: chosen, reserve, newPage, color, wishes, overlay: overlay.trim().toUpperCase() || undefined })
     showToast(binder ? 'Raccoglitore aggiornato' : 'Raccoglitore creato')
     onClose()
   }
@@ -208,6 +209,13 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
             <span>
               <Heart className="inline-icon" /> In fondo, la sezione <b>Lista dei desideri</b>: le carte che cerchi, pronte da mostrare in fiera
             </span>
+          </label>
+          <label className="field overlay-field">
+            <span>Cel sovrapposte</span>
+            <input value={overlay} onChange={(e) => setOverlay(e.target.value.replace(/[^A-Za-z]/g, '').slice(0, 4))} placeholder="Sigla delle cel, es. C" autoCapitalize="characters" />
+            <small className="muted">
+              Le carte con questa sigla nel numero (es. C per C1, C2…) vanno nella tasca della carta prima, sovrapposte. Lascia vuoto se non ne hai.
+            </small>
           </label>
           <div className="row gap wrap">
             <button className="btn" onClick={save} disabled={!ok}>
