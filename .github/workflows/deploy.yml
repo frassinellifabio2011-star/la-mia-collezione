@@ -27,6 +27,20 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # prova l'app su un telefono simulato: se qualcosa si rompe, non va online
+      - name: Prova automatica dell'app
+        run: |
+          npx playwright-core install --with-deps chromium
+          npx vite preview --port 4181 --strictPort &
+          npx --yes wait-on@8 -t 60000 http://localhost:4181/
+          mkdir -p prove
+          SHOTS=prove npm run test:e2e
+      - name: Screenshot delle prove fallite
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prove-fallite
+          path: prove
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
