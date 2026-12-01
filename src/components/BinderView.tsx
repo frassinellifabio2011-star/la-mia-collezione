@@ -253,8 +253,8 @@ export function BinderView({
               <div key={c.key} className="bstack">
                 {pocket(s, 'under')}
                 {layers.map((l) =>
-                  l.owned || (ghost && (l.card.img || l.card.hasPhoto || l.card.photoKey)) ? (
-                    <span key={l.card.key} className={`blayer ${l.owned ? '' : 'ghost'} ${s.owned ? '' : 'solo'}`} aria-hidden="true">
+                  l.card.img || l.card.imgAlt || l.card.hasPhoto || l.card.photoKey ? (
+                    <span key={l.card.key} className="blayer" aria-hidden="true">
                       <CardImage card={l.card} />
                     </span>
                   ) : null,
