@@ -118,6 +118,67 @@ await step('Raccoglitore con cel a strati', async () => {
   await expectVisible('.bstack')
 })
 
+const binderSlots = (name) =>
+  page.evaluate(
+    (name) =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const q = r.result.transaction('binders').objectStore('binders').getAll()
+          q.onsuccess = () => res(q.result.find((b) => b.name === name)?.slots ?? null)
+        }
+      }),
+    name,
+  )
+
+await step('Raccoglitore a mano: aggiungo carte singole', async () => {
+  await page.keyboard.press('Escape')
+  await go('/raccoglitori')
+  await page.click('button:has-text("Nuovo raccoglitore")')
+  await page.fill('input[placeholder="es. Raccoglitore rosso"]', 'A mano')
+  await page.click('button:has-text("A mano, carta per carta")')
+  await page.click('button:has-text("Salva")')
+  await page.waitForTimeout(600)
+  await page.click('.binder-card:has-text("A mano")')
+  await page.waitForTimeout(900)
+  await page.click('button[aria-label="Sistema le carte a mano"]')
+  await page.click('.binder-edit button:has-text("Aggiungi carte")')
+  await expectVisible('.bpicker-card')
+  for (const n of ['Tre', 'Uno', 'Quattro']) {
+    await page.fill('.bpicker-head input', n)
+    await page.locator('.bpicker-card:not(.inside)').first().click()
+    await page.waitForTimeout(300)
+  }
+  await page.click('.bpicker-head button[aria-label="Chiudi"]')
+  const slots = await binderSlots('A mano')
+  if (slots?.length !== 3) throw new Error(`tasche: ${JSON.stringify(slots)}`)
+})
+
+await step('Raccoglitore a mano: sposto, scambio e sovrappongo', async () => {
+  await page.waitForTimeout(800)
+  const picks = page.locator('.bpage:not(.void) .bpick')
+  await picks.nth(0).click() // carta in tasca 1
+  await picks.nth(4).click() // tasca 5 vuota: spostata
+  await page.waitForTimeout(400)
+  let s = await binderSlots('A mano')
+  if (s[0]?.length || s[4]?.length !== 1) throw new Error(`spostamento: ${JSON.stringify(s)}`)
+  await page.locator('.bpage:not(.void) .bpick').nth(1).click() // tasca 2
+  await page.locator('.bpage:not(.void) .bpick').nth(4).click() // scambio con tasca 5
+  await page.waitForTimeout(400)
+  const s2 = await binderSlots('A mano')
+  if (s2[1][0] !== s[4][0] || s2[4][0] !== s[1][0]) throw new Error(`scambio: ${JSON.stringify(s2)}`)
+  await page.locator('.bpage:not(.void) .bpick').nth(2).click() // tasca 3
+  await page.click('.binder-edit button:has-text("Sovrapponi")')
+  await page.locator('.bpage:not(.void) .bpick').nth(4).click()
+  await page.waitForTimeout(500)
+  const s3 = await binderSlots('A mano')
+  if (s3[4]?.length !== 2) throw new Error(`sovrapposizione: ${JSON.stringify(s3)}`)
+  await expectVisible('.bstack')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/raccoglitore-a-mano.png` })
+  await page.click('.binder-edit button:has-text("Fatto")')
+  await page.keyboard.press('Escape')
+})
+
 await step('Blu-ray: aggiungo un film a mano', async () => {
   await go('/bluray/nuovo')
   await page.fill('input[placeholder="Titolo del film"]', 'Film di prova')

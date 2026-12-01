@@ -7497,3 +7497,175 @@ body {
   text-align: right;
   font-family: var(--font-mono);
 }
+
+/* ---- raccoglitore sistemato a mano ---- */
+.segmented-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bcell {
+  position: relative;
+  min-height: 0;
+  display: grid;
+}
+.bcell > * {
+  grid-area: 1 / 1;
+}
+.bpick {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  transition: box-shadow 0.2s, background 0.2s;
+}
+.bpick svg {
+  width: 22%;
+  height: auto;
+  min-width: 16px;
+}
+.bpick.free {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.18);
+  border: 0;
+}
+.bpick.sel {
+  box-shadow: 0 0 0 3px #f2f2f0, 0 0 22px rgba(255, 255, 255, 0.35);
+  animation: pick-pulse 1.4s ease-in-out infinite;
+}
+.bpick.target:hover,
+.bpick.target:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+}
+.bpick.target.free {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+}
+@keyframes pick-pulse {
+  50% {
+    box-shadow: 0 0 0 3px #f2f2f0, 0 0 4px rgba(255, 255, 255, 0.1);
+  }
+}
+.binder-edit {
+  width: min(560px, calc(100% - 24px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 6px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  animation: fade-up 0.4s var(--slow) both;
+}
+.binder-edit-hint {
+  flex: 1 1 100%;
+  font-size: 0.84rem;
+  color: #c9ccd1;
+}
+.binder-edit-hint b {
+  color: #f2f2f0;
+  font-weight: 600;
+}
+.bbtn.wide {
+  width: auto;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 6px;
+  font: 500 0.84rem var(--font-body);
+}
+.bbtn.wide svg {
+  width: 16px;
+  height: 16px;
+}
+.bpicker {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 20;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: #121418;
+  border-top: 1px solid #2a2d32;
+  box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.6);
+  animation: sheet-up 0.35s var(--slow) both;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+.bpicker-head {
+  display: flex;
+  gap: 8px;
+}
+.bpicker-head input {
+  flex: 1;
+  background: #0b0c0f;
+  border-color: #2a2d32;
+  color: #f2f2f0;
+}
+.bpicker-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #9ba0a7;
+}
+.bpicker-grid {
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 10px;
+  padding-bottom: 6px;
+}
+.bpicker-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #c9ccd1;
+  font: 400 0.68rem var(--font-mono);
+  text-align: left;
+}
+.bpicker-card .card-img {
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  object-fit: cover;
+  border-radius: 5px;
+  font-size: 0.5rem;
+}
+.bpicker-card span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bpicker-card:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.bpicker-card.inside {
+  opacity: 0.35;
+}
+.bpicker-card i {
+  position: absolute;
+  top: 6px;
+  left: 4px;
+  right: 4px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(5, 6, 8, 0.85);
+  color: #f2f2f0;
+  font-style: normal;
+  text-align: center;
+}

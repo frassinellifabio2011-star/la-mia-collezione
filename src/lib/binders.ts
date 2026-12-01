@@ -48,8 +48,45 @@ export function layerOf(num: string): { base: string; layer: string } | undefine
   return m ? { base: m[1].toUpperCase(), layer: m[2].toLowerCase() } : undefined
 }
 
+/** Raccoglitore sistemato a mano: ogni carta sta nella tasca dove l'hai messa */
+function manualLayout(binder: BinderRec, byKey: Map<string, CardRec>, ownedKeys: Set<string>): Layout {
+  const P = binder.pockets
+  const slots: Slot[] = []
+  const list = binder.slots ?? []
+  list.forEach((keys, i) => {
+    keys.forEach((k, j) => {
+      const card = byKey.get(k)
+      if (card) slots.push({ card, owned: ownedKeys.has(k), page: Math.floor(i / P) + 1, pocket: (i % P) + 1, over: j > 0 || undefined })
+    })
+  })
+  let last = list.length - 1
+  while (last >= 0 && !list[last]?.length) last--
+  const used = last + 1
+  return { binder, slots, usedPages: Math.ceil(used / P), overflow: Math.max(0, used - binder.pages * P), setStarts: [] }
+}
+
+/** Le tasche come le vedi ora (anche per un raccoglitore per set): punto di partenza per sistemarlo a mano */
+export function slotsFromLayout(l: Layout): string[][] {
+  const P = l.binder.pockets
+  const out: string[][] = []
+  for (const s of l.slots) {
+    if (s.wish) continue
+    const i = (s.page - 1) * P + (s.pocket - 1)
+    while (out.length <= i) out.push([])
+    out[i].push(s.card.key)
+  }
+  return out
+}
+
 /** Dispone le carte nel raccoglitore, set dopo set */
-export function layout(binder: BinderRec, cardsBySet: Map<string, CardRec[]>, ownedKeys: Set<string>, wishCards: CardRec[] = []): Layout {
+export function layout(
+  binder: BinderRec,
+  cardsBySet: Map<string, CardRec[]>,
+  ownedKeys: Set<string>,
+  wishCards: CardRec[] = [],
+  byKey: Map<string, CardRec> = new Map(),
+): Layout {
+  if (binder.manual) return manualLayout(binder, byKey, ownedKeys)
   const P = binder.pockets
   const slots: Slot[] = []
   const setStarts: Layout['setStarts'] = []
@@ -96,14 +133,22 @@ export function layout(binder: BinderRec, cardsBySet: Map<string, CardRec[]>, ow
 export function useBinderLayouts() {
   return useLiveQuery(async () => {
     const binders = (await db.binders.toArray()).sort((a, b) => a.name.localeCompare(b.name))
-    const setKeys = [...new Set(binders.flatMap((b) => b.sets))]
+    const setKeys = [...new Set(binders.filter((b) => !b.manual).flatMap((b) => b.sets))]
     const cards = setKeys.length ? await db.cards.where('setKey').anyOf(setKeys).toArray() : []
     const bySet = new Map<string, CardRec[]>()
     for (const c of cards.sort((a, b) => a.idx - b.idx)) bySet.set(c.setKey, [...(bySet.get(c.setKey) ?? []), c])
-    const ownedRecs = (await db.owned.where('setKey').anyOf(setKeys).toArray()).filter((o) => o.total > 0)
+    // raccoglitori a mano: le carte una per una, da qualsiasi set
+    const manualKeys = [...new Set(binders.filter((b) => b.manual).flatMap((b) => (b.slots ?? []).flat()))]
+    const manualCards = (await db.cards.bulkGet(manualKeys)).filter(Boolean) as CardRec[]
+    const byKey = new Map(manualCards.map((c) => [c.key, c]))
+    const ownedRecs = [
+      ...(await db.owned.where('setKey').anyOf(setKeys).toArray()),
+      ...((await db.owned.bulkGet(manualKeys)).filter(Boolean) as OwnedRec[]),
+    ].filter((o) => o.total > 0)
     const owned = new Set(ownedRecs.map((o) => o.cardKey))
     const ownedMap = new Map<string, OwnedRec>(ownedRecs.map((o) => [o.cardKey, o]))
-    const sets = new Map((await db.sets.bulkGet(setKeys)).filter(Boolean).map((s) => [s!.key, s!]))
+    const allSetKeys = [...new Set([...setKeys, ...manualCards.map((c) => c.setKey)])]
+    const sets = new Map((await db.sets.bulkGet(allSetKeys)).filter(Boolean).map((s) => [s!.key, s!]))
     // desideri: la carta del catalogo se c'è, altrimenti i dati salvati nel desiderio
     let wishCards: CardRec[] = []
     if (binders.some((b) => b.wishes)) {
@@ -115,7 +160,7 @@ export function useBinderLayouts() {
         (w, i) => cards[i] ?? ({ key: w.cardKey, setKey: w.setKey, game: 'custom', name: w.name, num: w.num, img: w.img, imgAlt: w.imgAlt, idx: i } as unknown as CardRec),
       )
     }
-    return { layouts: binders.map((b) => layout(b, bySet, owned, wishCards)), sets, ownedMap, missingSets: setKeys.filter((k) => !bySet.has(k)) }
+    return { layouts: binders.map((b) => layout(b, bySet, owned, wishCards, byKey)), sets, ownedMap, missingSets: setKeys.filter((k) => !bySet.has(k)) }
   })
 }
 
@@ -142,4 +187,55 @@ export async function saveBinder(b: Omit<BinderRec, 'key' | 'updatedAt'> & { key
 export async function deleteBinder(key: string) {
   await db.binders.delete(key)
   await addTombstones([key])
+}
+
+// ---------- sistemare a mano ----------
+/** Posizione assoluta di una tasca (0 = prima tasca della prima pagina) */
+export const posOf = (b: BinderRec, page: number, pocket: number) => (page - 1) * b.pockets + (pocket - 1)
+
+function cleaned(slots: string[][]) {
+  const out = slots.map((x) => [...(x ?? [])])
+  while (out.length && !out[out.length - 1].length) out.pop()
+  return out
+}
+
+/** Sposta (o scambia) il contenuto di due tasche */
+export async function moveSlot(b: BinderRec, from: number, to: number, mode: 'move' | 'stack' = 'move') {
+  if (from === to) return
+  const slots = [...(b.slots ?? [])].map((x) => [...(x ?? [])])
+  while (slots.length <= Math.max(from, to)) slots.push([])
+  if (mode === 'stack') {
+    // la carta più in alto della tasca di partenza va sopra quelle di arrivo
+    const top = slots[from].pop()
+    if (top) slots[to].push(top)
+  } else {
+    ;[slots[from], slots[to]] = [slots[to], slots[from]]
+  }
+  await saveBinder({ ...b, slots: cleaned(slots) })
+}
+
+/** Aggiunge carte: nella tasca scelta (se vuota) o nelle prime tasche libere */
+export async function addToBinder(b: BinderRec, keys: string[], at?: number) {
+  const slots = [...(b.slots ?? [])].map((x) => [...(x ?? [])])
+  for (const k of keys) {
+    let i = at != null && !slots[at]?.length ? at : slots.findIndex((x) => !x.length)
+    if (i < 0) i = slots.length
+    while (slots.length <= i) slots.push([])
+    slots[i] = [k]
+    at = undefined
+  }
+  await saveBinder({ ...b, slots: cleaned(slots) })
+}
+
+/** Toglie una carta dal raccoglitore (non dalla collezione) */
+export async function removeFromBinder(b: BinderRec, key: string) {
+  const slots = (b.slots ?? []).map((x) => (x ?? []).filter((k) => k !== key))
+  await saveBinder({ ...b, slots: cleaned(slots) })
+}
+
+/** Inserisce una tasca vuota (le carte dopo scalano di uno) */
+export async function insertGap(b: BinderRec, at: number) {
+  const slots = [...(b.slots ?? [])]
+  slots.splice(at, 0, [])
+  await saveBinder({ ...b, slots: cleaned(slots) })
 }

@@ -1,7 +1,6 @@
 // Blu-ray, 4K, DVD: dati del film da Wikipedia (gratis, senza registrazione).
 import { addTombstones, db, getMeta, setMeta, type MovieFormat, type MovieRec } from '../db'
 import { savePhoto } from './uniques'
-import { getShared, shareEan } from './sharedEan'
 
 export const FORMAT_LABEL: Record<MovieFormat, string> = {
   bluray: 'Blu-ray',
@@ -127,7 +126,7 @@ export interface EanInfo {
   year?: string
   director?: string
   format?: MovieFormat
-  source: 'collezione' | 'archivio' | 'condiviso' | 'open-products-facts'
+  source: 'collezione' | 'archivio' | 'open-products-facts'
 }
 type EanBook = Record<string, Omit<EanInfo, 'source'>>
 
@@ -140,7 +139,6 @@ export async function rememberEan(m: Pick<MovieRec, 'ean' | 'title' | 'year' | '
   const b = await book()
   b[m.ean] = { title: m.title, year: m.year, director: m.director, format: m.format }
   await setMeta('eanBook', b)
-  void shareEan(m.ean, { title: m.title, year: m.year, director: m.director, format: m.format })
 }
 
 /** Formato e titolo pulito da un nome commerciale ("Il Gladiatore [Blu-ray] (Steelbook)") */
@@ -171,8 +169,6 @@ export async function lookupEan(ean: string): Promise<EanInfo | undefined> {
   if (mine) return { title: mine.title, year: mine.year, director: mine.director, format: mine.format, source: 'collezione' }
   const known = (await book())[code]
   if (known) return { ...known, source: 'archivio' }
-  const shared = await getShared(code)
-  if (shared) return { ...shared, source: 'condiviso' }
   try {
     const res = await fetch(`https://world.openproductsfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_it,generic_name`)
     if (res.ok) {
