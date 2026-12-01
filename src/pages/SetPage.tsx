@@ -1,4 +1,4 @@
-import { Camera, ChevronLeft, ClipboardCopy, Download, Eraser, FileSpreadsheet, ImageDown, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
+import { Camera, ChevronLeft, ClipboardCopy, Download, Eraser, Euro, FileSpreadsheet, ImageDown, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec } from '../db'
@@ -6,7 +6,7 @@ import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { SearchInput, SetIcon, useCountUp } from '../components/common'
 import { QuickBar } from '../components/QuickBar'
-import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, refreshSetPrices, setSetLocation } from '../lib/catalog'
+import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, refreshSetPrices, setSetLocation, updateCardByUser } from '../lib/catalog'
 import { applyChecklist, readChecklistFiles } from '../lib/checklistFile'
 import { haptic, showToast } from '../lib/toast'
 import { shareAsImages } from '../lib/shareImage'
@@ -33,6 +33,7 @@ export function SetPage() {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string>()
   const [progress, setProgress] = useState<string>()
+  const [priceMode, setPriceMode] = useState(false) // prezzi a mano, tutti in elenco
   const [params, setParams] = useSearchParams()
   const [quick, setQuick] = useState(params.get('rapido') === '1')
   useEffect(() => {
@@ -226,6 +227,17 @@ export function SetPage() {
                 <button
                   onClick={(e) => {
                     closeMenu(e)
+                    setPriceMode((v) => !v)
+                  }}
+                >
+                  <Euro />
+                  {priceMode ? 'Fine prezzi a mano' : 'Scrivi i prezzi a mano'}
+                </button>
+              )}
+              {set.game === 'custom' && (
+                <button
+                  onClick={(e) => {
+                    closeMenu(e)
                     checklistRef.current?.click()
                   }}
                 >
@@ -316,9 +328,17 @@ export function SetPage() {
             </label>
             <SearchInput small value={q} onChange={setQ} placeholder="Nome o numero…" />
           </div>
+          {priceMode && (
+            <div className="price-mode-bar">
+              <span>Scrivi il valore di ogni carta: si salva da solo. Vale per tutte le copie.</span>
+              <button className="btn small" onClick={() => setPriceMode(false)}>
+                Fatto
+              </button>
+            </div>
+          )}
           <div className="checklist">
             {filtered.map((c) => (
-              <CheckRow key={c.key} card={c} owned={owned.get(c.key)} onOpen={() => setOpen(c.key)} />
+              <CheckRow key={c.key} card={c} owned={owned.get(c.key)} onOpen={() => setOpen(c.key)} priceMode={priceMode} />
             ))}
             {filtered.length === 0 && cards.length > 0 && <p className="muted center">Nessuna carta.</p>}
           </div>
@@ -353,7 +373,7 @@ function SetRing({ pct }: { pct: number }) {
   )
 }
 
-function CheckRow({ card, owned, onOpen }: { card: CardRec; owned?: OwnedRec; onOpen: () => void }) {
+function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: OwnedRec; onOpen: () => void; priceMode?: boolean }) {
   const t = owned?.total ?? 0
   const p = priceFor(card)
   const extraVariants = owned ? Object.keys(owned.qty).filter((v) => v !== 'normal') : []
@@ -366,8 +386,24 @@ function CheckRow({ card, owned, onOpen }: { card: CardRec; owned?: OwnedRec; on
           {card.name}
           {extraVariants.length > 0 && <span className="muted small"> · {extraVariants.join(', ')}</span>}
         </span>
-        <span className="check-price muted small num">{p != null ? euro(p) : ''}</span>
+        {!priceMode && <span className="check-price muted small num">{p != null ? euro(p) : ''}</span>}
       </button>
+      {priceMode && (
+        <label className="price-input">
+          <span className="sr">Prezzo di {card.name}</span>
+          <input
+            inputMode="decimal"
+            placeholder="€"
+            defaultValue={card.manualPrice != null ? String(card.manualPrice).replace('.', ',') : ''}
+            onBlur={(e) => {
+              const v = e.target.value.trim().replace(',', '.')
+              const n = v === '' ? undefined : Number(v)
+              if (n !== undefined && (Number.isNaN(n) || n < 0)) return showToast('Prezzo non valido', { tone: 'error' })
+              if (n !== card.manualPrice) updateCardByUser(card.key, { manualPrice: n })
+            }}
+          />
+        </label>
+      )}
       <div className="stepper compact">
         <button onClick={() => changeQty(card, 'normal', -1)} disabled={!(owned?.qty.normal ?? 0)} aria-label="Togli">
           <Minus />

@@ -83,6 +83,17 @@ await step('Filtro "Mostra: Mancano"', async () => {
   await page.selectOption('.show-select select', 'all')
 })
 
+await step('Prezzi a mano per le tue serie', async () => {
+  await page.click('summary[aria-label="Altre azioni"]')
+  await page.click('button:has-text("Scrivi i prezzi a mano")')
+  await page.locator('.price-input input').first().fill('2,50')
+  await page.locator('.price-input input').nth(1).click()
+  await page.waitForTimeout(600)
+  const val = await page.locator('.set-status .gold-text').textContent()
+  if (!val?.includes('5,00')) throw new Error(`valore del set: ${val}`) // 2 copie della prima carta
+  await page.click('.price-mode-bar button')
+})
+
 await step('Doppie: interruttore scambiabile', async () => {
   await go('/liste?tab=doppie')
   await expectVisible('.trade-switch')
@@ -132,6 +143,28 @@ await step('Archivio codici: il codice salvato si riconosce', async () => {
   })
 })
 
+await step('Carte in salita: avviso in Home e sezione in Statistiche', async () => {
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const d = new Date(Date.now() - 20 * 864e5).toLocaleDateString('sv-SE')
+          const tx = r.result.transaction(['cards', 'owned', 'prices'], 'readwrite')
+          tx.objectStore('cards').put({ key: 'pokemon:test-1', game: 'pokemon', setKey: 'pokemon:test', apiId: 'test-1', num: '1', idx: 0, name: 'Carta in salita', prices: { normal: 12 } })
+          tx.objectStore('owned').put({ cardKey: 'pokemon:test-1', setKey: 'pokemon:test', game: 'pokemon', qty: { normal: 2 }, total: 2, updatedAt: Date.now() })
+          tx.objectStore('prices').put({ key: 'pokemon:test-1', points: [{ d, p: 5 }] })
+          tx.oncomplete = res
+        }
+      }),
+  )
+  await go('/')
+  await expectVisible('text=Carta in salita è salita del 140%')
+  await go('/statistiche')
+  await expectVisible('#in-salita')
+  await expectVisible('text=buon momento per venderla')
+})
+
 await step('Profilo: tema Spazio e copie di sicurezza', async () => {
   await go('/profilo')
   await page.click('.theme-option.t-dark')
@@ -152,11 +185,14 @@ await step('Copia di sicurezza e ripristino', async () => {
   await page.click('summary[aria-label="Altre azioni"]')
   await page.click('button:has-text("Svuota la collezione")')
   await page.waitForTimeout(600)
-  if ((await owned()) !== 0) throw new Error('lo svuota non ha funzionato')
+  if ((await owned()) >= before) throw new Error('lo svuota non ha funzionato')
   await go('/profilo')
-  await page.locator('.safety-list li button:has-text("Ripristina")').last().click()
+  // la copia del giorno è stata fatta all'apertura: torna il numero di carte scritto accanto
+  const row = page.locator('.safety-list li').last()
+  const expected = Number((await row.locator('small').textContent()).match(/[\d.]+/)[0].replace(/\./g, ''))
+  await row.locator('button:has-text("Ripristina")').click()
   await page.waitForTimeout(2000)
-  if ((await owned()) !== before) throw new Error(`dopo il ripristino ${await owned()} copie invece di ${before}`)
+  if ((await owned()) !== expected) throw new Error(`dopo il ripristino ${await owned()} copie invece di ${expected}`)
 })
 
 // tutte le altre schermate si aprono senza errori

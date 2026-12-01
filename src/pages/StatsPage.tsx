@@ -1,12 +1,13 @@
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, Table2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx, Progress, SetIcon, setUrl, useCountUp } from '../components/common'
 import { ValueChart } from '../components/ValueChart'
 import { recordSnapshot, useHistory, useStats } from '../lib/stats'
 import { euro } from '../lib/value'
+import { useRisers } from '../lib/risers'
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: ReactNode; tone?: 'up' | 'down' }) {
   return (
@@ -24,6 +25,12 @@ export function StatsPage() {
   const history = useHistory()
   const [table, setTable] = useState(false)
   const [open, setOpen] = useState<string>()
+  const risers = useRisers()
+  const { hash } = useLocation()
+  // arrivando dall'avviso in Home: dritti alla sezione "In salita"
+  useEffect(() => {
+    if (hash === '#in-salita' && risers?.length) setTimeout(() => document.getElementById('in-salita')?.scrollIntoView({ behavior: 'smooth' }), 400)
+  }, [hash, risers?.length])
   const animValue = useCountUp(stats?.value ?? 0)
 
   // il valore di oggi entra nello storico
@@ -174,6 +181,35 @@ export function StatsPage() {
           </section>
         )}
       </div>
+
+      {risers && risers.length > 0 && (
+        <section className="section" id="in-salita">
+          <div className="section-head">
+            <h2>In salita</h2>
+            <span className="muted small">ultimi 30 giorni</span>
+          </div>
+          <div className="top-list">
+            {risers.slice(0, 20).map((r, i) => (
+              <button key={r.card.key} className="top-row" style={idx(i)} onClick={() => setOpen(r.card.key)}>
+                <CardImage card={r.card} className="thumb" />
+                <span className="top-info">
+                  <span className="top-name">{r.card.name}</span>
+                  <span className="muted small">
+                    {r.set?.name} · {r.card.num} · da {euro(r.before)}
+                  </span>
+                  {r.spare > 0 && <span className="sell-tag mono">{r.spare === 1 ? 'Hai una doppia: buon momento per venderla' : `Hai ${r.spare} doppie: buon momento per venderle`}</span>}
+                </span>
+                <span className="riser-num">
+                  <span className="num top-value">{euro(r.now)}</span>
+                  <span className="up small mono">
+                    <ArrowUpRight /> +{Math.round(r.pct)}%
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {stats.top.length > 0 && (
         <section className="section">

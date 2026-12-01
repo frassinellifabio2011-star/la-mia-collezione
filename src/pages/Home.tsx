@@ -16,6 +16,7 @@ import {
   Sparkles,
   Store,
   TrendingDown,
+  TrendingUp,
   Zap,
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
@@ -28,6 +29,7 @@ import { isDone } from '../lib/shipments'
 import { recordSnapshot, useHistory } from '../lib/stats'
 import { useCollectionSummary } from '../lib/summary'
 import { useWishlist } from '../lib/wishlist'
+import { useRisers } from '../lib/risers'
 import { refreshCatalog, useCatalog } from '../lib/catalogs'
 import { euro, timeAgo } from '../lib/value'
 import { useSyncStatus } from '../sync/sync'
@@ -54,6 +56,7 @@ export function Home() {
   const sum = useCollectionSummary()
   const history = useHistory()
   const wishes = useWishlist()
+  const risers = useRisers()
   const sync = useSyncStatus()
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackup'))
   const catalog = useCatalog()
@@ -175,6 +178,16 @@ export function Home() {
             <span>
               <b>{deals.length === 1 ? `${deals[0].wish.name} è sotto il tuo prezzo` : `${deals.length} desideri sotto il tuo prezzo`}</b>
               <small>È il momento buono per comprare</small>
+            </span>
+            <ChevronRight />
+          </Link>
+        )}
+        {risers && risers.length > 0 && (
+          <Link to="/statistiche#in-salita" className="alert a-ok">
+            <TrendingUp />
+            <span>
+              <b>{risers.length === 1 ? `${risers[0].card.name} è salita del ${Math.round(risers[0].pct)}%` : `${risers.length} tue carte sono salite di valore`}</b>
+              <small>{risers.some((r) => r.spare > 0) ? 'Tra queste hai delle doppie: buon momento per venderle' : 'Guarda quali nelle statistiche'}</small>
             </span>
             <ChevronRight />
           </Link>
