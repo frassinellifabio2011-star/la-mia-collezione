@@ -7,6 +7,7 @@ import { downloadBlob, exportBackup, importBackup } from '../lib/backup'
 import { refreshAllPrices } from '../lib/catalog'
 import { SyncSection } from '../components/SyncSection'
 import { SafetySection } from '../components/SafetySection'
+import { PROJECT_ID } from '../lib/sharedEan'
 import { isStandalone, promptInstall, useCanInstall } from '../lib/install'
 import { timeAgo } from '../lib/value'
 import { setTheme, useTheme, type ThemeChoice } from '../lib/theme'
@@ -131,6 +132,19 @@ export function Settings() {
 
       <SyncSection />
       <SafetySection />
+      {PROJECT_ID && (
+        <label className="check card-box share-eans">
+          <input
+            type="checkbox"
+            defaultChecked={localStorage.getItem('shareEans') !== '0'}
+            onChange={(e) => localStorage.setItem('shareEans', e.target.checked ? '1' : '0')}
+          />
+          <span>
+            <b>Archivio condiviso dei codici Blu-ray</b>: quando salvi un film, codice e titolo vanno nell'archivio comune, e i
+            codici aggiunti dagli altri si compilano da soli. Niente nomi, prezzi o dati personali.
+          </span>
+        </label>
+      )}
 
       <section className="card-box">
         <h2>
