@@ -7549,13 +7549,23 @@ body {
   width: 100%;
   height: 100%;
 }
+/* la a resta sotto, la b sopra spostata in basso a destra: si vedono tutte e due, piene */
+.bstack {
+  --s: calc(0.84 - var(--n) * 0.08);
+}
+.bstack > .bpocket.under {
+  transform-origin: 0 0;
+  transform: scale(var(--s));
+}
 .blayer {
   position: absolute;
   inset: 0;
   border-radius: 6px;
   overflow: hidden;
   pointer-events: none;
-  /* la cel sta proprio sopra: copre quella sotto */
+  transform-origin: 0 0;
+  transform: translate(calc(var(--o) / var(--n) * (1 - var(--s)) * 100%), calc(var(--o) / var(--n) * (1 - var(--s)) * 100%)) scale(var(--s));
+  box-shadow: -6px -6px 14px -6px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.22);
   animation: layer-in 0.6s var(--slow) both;
 }
 .blayer .card-img {
@@ -7568,7 +7578,6 @@ body {
 @keyframes layer-in {
   from {
     opacity: 0;
-    transform: translate(6%, -4%);
   }
 }
 .blayer-tabs {

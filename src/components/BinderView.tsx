@@ -250,11 +250,11 @@ export function BinderView({
             // cel a strati: tutte nello stesso punto, la più alta sopra; le linguette aprono ognuna
             const all = [s, ...layers]
             return (
-              <div key={c.key} className="bstack">
+              <div key={c.key} className="bstack" style={{ '--n': layers.length } as CSSProperties}>
                 {pocket(s, 'under')}
-                {layers.map((l) =>
+                {layers.map((l, j) =>
                   l.card.img || l.card.imgAlt || l.card.hasPhoto || l.card.photoKey ? (
-                    <span key={l.card.key} className="blayer" aria-hidden="true">
+                    <span key={l.card.key} className="blayer" style={{ '--o': j + 1, '--n': layers.length } as CSSProperties} aria-hidden="true">
                       <CardImage card={l.card} />
                     </span>
                   ) : null,
