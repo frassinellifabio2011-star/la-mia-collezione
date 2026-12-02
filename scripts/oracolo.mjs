@@ -78,6 +78,11 @@ await pool(todo, 8, async (id) => {
   if (cm) prices.set(id, { t: pos(cm.trend), a7: pos(cm.avg7), a30: pos(cm.avg30) })
 })
 console.log(`Carte controllate oggi: ${todo.length}, con prezzo: ${prices.size}`)
+// TCGdex non raggiungibile: meglio non scrivere niente che rovinare lo storico con un giorno vuoto
+if (prices.size < 100) {
+  console.log('Troppi pochi prezzi: TCGdex non risponde bene oggi. Non salvo niente, riprovo domani.')
+  process.exit(1)
+}
 
 // ---------- 3. storico e campioni per il modello ----------
 const samples = []
