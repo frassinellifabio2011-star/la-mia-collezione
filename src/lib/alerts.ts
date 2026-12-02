@@ -74,6 +74,13 @@ export async function pullPrices() {
     for (const p of pts) if (!byDay.has(p.d)) byDay.set(p.d, p.p)
     const points = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-365).map(([d, p]) => ({ d, p }))
     await db.prices.put({ key, points })
+    // il prezzo di oggi preso da GitHub vale come aggiornamento della carta (se è più recente)
+    const last = points[points.length - 1]
+    const card = await db.cards.get(key)
+    const at = new Date(last.d + 'T08:00:00').getTime()
+    if (card && card.manualPrice == null && (!card.priceAt || card.priceAt < at)) {
+      await db.cards.update(key, { prices: { ...(card.prices ?? {}), normal: last.p }, priceAt: at })
+    }
   }
 }
 

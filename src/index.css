@@ -8040,3 +8040,39 @@ body {
   gap: 4px;
   margin-top: 12px;
 }
+
+/* ---- prezzi che si aggiornano da soli ---- */
+.price-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
+  color: var(--muted);
+  animation: fade-up 0.4s var(--slow) both;
+}
+.price-status svg {
+  width: 14px;
+  height: 14px;
+}
+.check-name {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.check-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check-name .check-price {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--gold);
+}

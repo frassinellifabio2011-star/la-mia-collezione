@@ -1,0 +1,114 @@
+// Prezzi aggiornati da soli, in sottofondo, senza dover aprire le carte.
+// - All'apertura dell'app: tutte le carte che hai e quelle nei desideri, prima le più vecchie.
+// - Quando apri un set: tutte le carte di quel set passano davanti (così vedi i prezzi nell'elenco).
+// Un prezzo vale un giorno; si lavora solo con l'app aperta e la connessione attiva.
+import { useSyncExternalStore } from 'react'
+import { db, type CardRec } from '../db'
+import { loadSetCards, refreshCard } from './catalog'
+
+const DAY = 24 * 3600 * 1000
+const fresh = (c: CardRec) => c.manualPrice != null || (c.priceAt != null && Date.now() - c.priceAt < DAY)
+
+// ---------- stato, per la barra "Aggiorno i prezzi…" ----------
+interface Status {
+  running: boolean
+  done: number
+  total: number
+}
+let status: Status = { running: false, done: 0, total: 0 }
+const subs = new Set<() => void>()
+const set = (s: Partial<Status>) => {
+  status = { ...status, ...s }
+  subs.forEach((f) => f())
+}
+export function usePriceStatus() {
+  return useSyncExternalStore(
+    (f) => {
+      subs.add(f)
+      return () => subs.delete(f)
+    },
+    () => status,
+  )
+}
+
+// ---------- la coda ----------
+const queue: string[] = [] // carte Pokémon da aggiornare una a una
+const queued = new Set<string>()
+const magicSets: string[] = [] // i set Magic si aggiornano in blocco (Scryfall dà i prezzi con le carte)
+let working = false
+
+function push(keys: string[], front = false) {
+  const fresh = keys.filter((k) => !queued.has(k))
+  fresh.forEach((k) => queued.add(k))
+  if (front) queue.unshift(...fresh)
+  else queue.push(...fresh)
+  set({ total: status.total + fresh.length })
+}
+
+async function run() {
+  if (working) return
+  working = true
+  set({ running: true })
+  const worker = async () => {
+    while (queue.length || magicSets.length) {
+      // in pausa con l'app in sottofondo o senza rete
+      while (document.visibilityState === 'hidden' || !navigator.onLine) await new Promise((r) => setTimeout(r, 3000))
+      const ms = magicSets.shift()
+      if (ms) {
+        await loadSetCards(ms, true).catch(() => {})
+        continue
+      }
+      const key = queue.shift()
+      if (!key) break
+      queued.delete(key)
+      await refreshCard(key).catch(() => {}) // salta da sola le carte già aggiornate oggi
+      set({ done: status.done + 1 })
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, worker))
+  working = false
+  set({ running: false, done: 0, total: 0 })
+}
+
+/** Tutte le carte che hai e quelle nei desideri, dalla più vecchia */
+export async function refreshCollectionInBackground() {
+  const owned = (await db.owned.toArray()).filter((o) => o.total > 0 && o.game !== 'custom')
+  const wishes = (await db.wishlist.toArray()).filter((w) => !w.cardKey.startsWith('custom:'))
+  const keys = [...new Set([...owned.map((o) => o.cardKey), ...wishes.map((w) => w.cardKey)])]
+  const cards = (await db.cards.bulkGet(keys)).filter((c): c is CardRec => !!c && !fresh(c))
+  // Magic: un set intero alla volta
+  for (const s of new Set(cards.filter((c) => c.game === 'magic').map((c) => c.setKey))) if (!magicSets.includes(s)) magicSets.push(s)
+  const poke = cards.filter((c) => c.game === 'pokemon').sort((a, b) => (a.priceAt ?? 0) - (b.priceAt ?? 0))
+  push(poke.map((c) => c.key))
+  if (queue.length || magicSets.length) void run()
+}
+
+/** Apri un set: le sue carte (anche quelle che non hai) passano davanti */
+export async function refreshSetInBackground(setKey: string) {
+  const cards = await db.cards.where('setKey').equals(setKey).toArray()
+  const stale = cards.filter((c) => c.game === 'pokemon' && !fresh(c))
+  if (!stale.length) return
+  // prima quelle che hai, poi le altre, in ordine di numero
+  const owned = new Set(((await db.owned.where('setKey').equals(setKey).toArray()).filter((o) => o.total > 0)).map((o) => o.cardKey))
+  stale.sort((a, b) => Number(owned.has(b.key)) - Number(owned.has(a.key)) || a.idx - b.idx)
+  // toglie dalla coda e rimette davanti
+  for (const c of stale) {
+    const i = queue.indexOf(c.key)
+    if (i >= 0) {
+      queue.splice(i, 1)
+      queued.delete(c.key)
+      set({ total: status.total - 1 })
+    }
+  }
+  push(
+    stale.map((c) => c.key),
+    true,
+  )
+  void run()
+}
+
+/** All'avvio e poi ogni 6 ore, finché l'app resta aperta */
+export function startAutoPrices() {
+  setTimeout(() => void refreshCollectionInBackground(), 6000)
+  setInterval(() => void refreshCollectionInBackground(), 6 * 3600 * 1000)
+}

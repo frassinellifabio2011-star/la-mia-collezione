@@ -11,6 +11,8 @@ import { applyChecklist, readChecklistFiles } from '../lib/checklistFile'
 import { haptic, showToast } from '../lib/toast'
 import { shareAsImages } from '../lib/shareImage'
 import { useSetData } from '../lib/summary'
+import { refreshSetInBackground } from '../lib/autoPrices'
+import { PriceStatus } from '../components/PriceStatus'
 import { CompleteCost } from '../components/CompleteCost'
 import { euro, ownedValue, priceFor, VARIANTS } from '../lib/value'
 
@@ -42,7 +44,11 @@ export function SetPage() {
 
   useEffect(() => {
     loadSetCards(setKey).then(
-      () => setStatus('idle'),
+      () => {
+        setStatus('idle')
+        // i prezzi di tutte le carte del set arrivano da soli, uno dopo l'altro
+        void refreshSetInBackground(setKey)
+      },
       () => setStatus('error'),
     )
   }, [setKey])
@@ -307,7 +313,7 @@ export function SetPage() {
         </div>
       </div>
 
-      {progress && <p className="muted small">{progress}</p>}
+      {progress ? <p className="muted small">{progress}</p> : <PriceStatus />}
       {status === 'loading' && cards.length === 0 && <p className="muted">Scarico le carte del set…</p>}
       {status === 'error' && cards.length === 0 && (
         <p className="error">Non riesco a scaricare le carte. Controlla la connessione e riapri il set.</p>
@@ -383,10 +389,12 @@ function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: O
         <CardImage card={card} className="thumb" />
         <span className="check-num num">{card.num}</span>
         <span className="check-name">
-          {card.name}
-          {extraVariants.length > 0 && <span className="muted small"> · {extraVariants.join(', ')}</span>}
+          <span className="check-name-text">
+            {card.name}
+            {extraVariants.length > 0 && <span className="muted small"> · {extraVariants.join(', ')}</span>}
+          </span>
+          {!priceMode && p != null && <span className="check-price num">{euro(p)}</span>}
         </span>
-        {!priceMode && <span className="check-price muted small num">{p != null ? euro(p) : ''}</span>}
       </button>
       {priceMode && (
         <label className="price-input">

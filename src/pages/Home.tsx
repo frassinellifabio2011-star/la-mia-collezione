@@ -30,6 +30,7 @@ import { recordSnapshot, useHistory } from '../lib/stats'
 import { useCollectionSummary } from '../lib/summary'
 import { useWishlist } from '../lib/wishlist'
 import { useRisers } from '../lib/risers'
+import { PriceStatus } from '../components/PriceStatus'
 import { refreshCatalog, useCatalog } from '../lib/catalogs'
 import { euro, timeAgo } from '../lib/value'
 import { useSyncStatus } from '../sync/sync'
@@ -142,6 +143,8 @@ export function Home() {
           </Link>
         </div>
       </section>
+
+      <PriceStatus />
 
       {/* azioni rapide */}
       <nav className="quick-actions" aria-label="Azioni rapide">
