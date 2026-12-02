@@ -297,6 +297,35 @@ await step('La ricerca trova anche le funzioni', async () => {
   await page.waitForURL(/#\/spedizioni/, { timeout: 5000 })
 })
 
+await step('Pezzi unici: sistemo una foto (ritaglio a forma di carta)', async () => {
+  await page.goto(BASE + '#/unici/nuovo')
+  await page.waitForSelector('.kind-picker')
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 1200
+    c.height = 800
+    const x = c.getContext('2d')
+    x.fillStyle = '#d9774a'
+    x.fillRect(0, 0, 1200, 800)
+    x.fillStyle = '#2f6f9a'
+    x.fillRect(500, 300, 200, 200)
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  await page.locator('input[type=file]').last().setInputFiles({ name: 'prova.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await page.click('.photo-thumb .thumb-open')
+  await page.waitForSelector('.pe-img')
+  await page.click('.pe-aspects button:has-text("Carta")')
+  await page.locator('.pe-slider input').first().fill('5')
+  await page.click('.pe-done')
+  await page.waitForSelector('.photo-editor', { state: 'detached' })
+  const [w, h] = await page.evaluate(async () => {
+    const img = document.querySelector('.photo-thumb img')
+    await img.decode()
+    return [img.naturalWidth, img.naturalHeight]
+  })
+  if (Math.abs(w / h - 63 / 88) > 0.01) throw new Error(`foto ${w}×${h}, non a forma di carta`)
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

@@ -1,8 +1,9 @@
-import { Camera, ChevronLeft, ImagePlus, Star, X } from 'lucide-react'
+import { Camera, ChevronLeft, Crop, ImagePlus, Star, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db, type UniqueKind } from '../db'
 import { Photo } from '../components/Photo'
+import { PhotoEditor, type EditState } from '../components/PhotoEditor'
 import { showToast } from '../lib/toast'
 import { KIND_LABEL, saveUnique, savePhoto } from '../lib/uniques'
 import { LOCATIONS_LIST_ID } from '../lib/locations'
@@ -47,6 +48,9 @@ export function UniqueForm() {
   const [busy, setBusy] = useState(false)
   // foto caricate in questa sessione: se annulli le cancelliamo
   const added = useRef<string[]>([])
+  // foto sistemate in questa modifica: si riparte sempre dall'originale, con le regolazioni di prima
+  const edits = useRef(new Map<string, { orig: string; state: EditState }>())
+  const [editing, setEditing] = useState<string>()
   const saved = useRef(false)
   useEffect(
     () => () => {
@@ -95,6 +99,9 @@ export function UniqueForm() {
     if (!title.trim()) return
     setBusy(true)
     saved.current = true
+    // copie intermedie delle foto sistemate e poi non usate
+    const unused = added.current.filter((k) => !photos.includes(k))
+    if (unused.length) await db.images.bulkDelete(unused)
     const key = await saveUnique({
       key: editKey,
       kind,
@@ -150,7 +157,12 @@ export function UniqueForm() {
         <div className="photo-strip">
           {photos.map((p, i) => (
             <div key={p} className={`photo-thumb ${i === 0 ? 'cover' : ''}`}>
-              <Photo imageKey={p} />
+              <button className="thumb-open" onClick={() => setEditing(p)} aria-label="Sistema la foto">
+                <Photo imageKey={p} />
+                <span className="thumb-btn edit" aria-hidden="true">
+                  <Crop />
+                </span>
+              </button>
               <button
                 className="thumb-btn remove"
                 onClick={() => setPhotos((ps) => ps.filter((x) => x !== p))}
@@ -258,6 +270,21 @@ export function UniqueForm() {
           Annulla
         </button>
       </div>
+      {editing && (
+        <PhotoEditor
+          key={editing}
+          imageKey={edits.current.get(editing)?.orig ?? editing}
+          initial={edits.current.get(editing)?.state}
+          onClose={() => setEditing(undefined)}
+          onDone={async (blob, state) => {
+            const key = await savePhoto(blob)
+            added.current.push(key)
+            edits.current.set(key, { orig: edits.current.get(editing)?.orig ?? editing, state })
+            setPhotos((ps) => ps.map((x) => (x === editing ? key : x)))
+            setEditing(undefined)
+          }}
+        />
+      )}
     </div>
   )
 }
