@@ -22,6 +22,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
+import { parseQuery, scoreText } from './fuzzy'
 
 export interface Place {
   label: string
@@ -62,7 +63,12 @@ const norm = (s: string) =>
     .replace(/[̀-ͯ]/g, '')
 
 export function findPlaces(q: string, max = 6): Place[] {
-  const n = norm(q.trim())
-  if (n.length < 2) return []
-  return PLACES.filter((p) => norm(`${p.label} ${p.words} ${p.hint}`).split(/\s+/).some((w) => w.startsWith(n)) || norm(p.label).includes(n)).slice(0, max)
+  if (norm(q.trim()).length < 2) return []
+  // anche con un errore di battitura ("spedizini", "statistice")
+  const pq = parseQuery(q)
+  return PLACES.map((p) => ({ p, s: Math.max(scoreText(pq, p.label) * 1.2, scoreText(pq, `${p.label} ${p.words} ${p.hint}`)) }))
+    .filter((r) => r.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .map((r) => r.p)
+    .slice(0, max)
 }

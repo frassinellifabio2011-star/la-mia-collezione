@@ -1,6 +1,7 @@
 // Ricerca di una carta in tutti i set: prima nella collezione, poi online.
 import { db, type CardRec, type Game, type OwnedRec, type UniqueRec } from '../db'
 import { ensureSetList, loadSetCards } from './catalog'
+import { fuzzyMatches, parseQuery, scoreText } from './fuzzy'
 
 export interface SearchHit {
   key: string // stessa chiave che avrà la carta nel database
@@ -13,39 +14,51 @@ export interface SearchHit {
   setName?: string
 }
 
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-
+// ricerca tollerante: errori di battitura, numeri delle carte, punteggio per l'ordine (lib/fuzzy)
 export function matches(text: string | undefined, q: string) {
-  return !!text && norm(text).includes(norm(q))
+  return fuzzyMatches(text, q)
 }
 
 /** Cerca tra le carte che possiedi, nei tuoi set personalizzati e nei pezzi unici */
 export async function searchLocal(q: string) {
+  const pq = parseQuery(q)
   const owned = (await db.owned.toArray()).filter((o) => o.total > 0)
   const ownedCards = (await db.cards.bulkGet(owned.map((o) => o.cardKey))).filter(Boolean) as CardRec[]
-  const mine = ownedCards.filter((c) => matches(c.name, q))
+  const setsAll = new Map((await db.sets.toArray()).map((s) => [s.key, s]))
+  const cardScore = (c: CardRec) => {
+    const set = setsAll.get(c.setKey)
+    // anche il nome o la sigla del set aiutano ("charizard 151", "pikachu svp")
+    return Math.max(scoreText(pq, c.name, c.num, set?.official), scoreText(pq, `${c.name} ${set?.name ?? ''} ${set?.code ?? ''}`, c.num, set?.official) * 0.9)
+  }
+  const byScore = <T,>(xs: { x: T; s: number }[]) => xs.filter((r) => r.s > 0).sort((a, b) => b.s - a.s).map((r) => r.x)
+  const mine = byScore(ownedCards.map((c) => ({ x: c, s: cardScore(c) })))
   const mineKeys = new Set(mine.map((c) => c.key))
-  const custom = (await db.cards.filter((c) => c.game === 'custom' && !mineKeys.has(c.key) && matches(c.name, q)).toArray()).slice(0, 60)
-  const uniques = await db.uniques
-    .filter((u: UniqueRec) => [u.title, u.artist, u.baseCard, u.franchise, u.notes].some((t) => matches(t, q)))
-    .toArray()
-  const movies = await db.movies.filter((m) => [m.title, m.director, m.ean, m.notes].some((t) => matches(t, q))).toArray()
-  const setKeys = [...new Set([...mine, ...custom].map((c) => c.setKey))]
-  const sets = await db.sets.bulkGet(setKeys)
-  const setNames = new Map(sets.filter(Boolean).map((s) => [s!.key, s!.name]))
+  const customAll = await db.cards.filter((c) => c.game === 'custom' && !mineKeys.has(c.key)).toArray()
+  const custom = byScore(customAll.map((c) => ({ x: c, s: cardScore(c) }))).slice(0, 60)
+  const uniques = byScore((await db.uniques.toArray()).map((u: UniqueRec) => ({ x: u, s: Math.max(...[u.title, u.artist, u.baseCard, u.franchise, u.notes].map((t) => scoreText(pq, t))) })))
+  const movies = byScore((await db.movies.toArray()).map((m) => ({ x: m, s: Math.max(...[m.title, m.director, m.ean, m.notes].map((t) => scoreText(pq, t))) })))
+  const setNames = new Map([...mine, ...custom].map((c) => [c.setKey, setsAll.get(c.setKey)?.name ?? '']))
   return { mine, custom, uniques, movies, setNames }
 }
 
 export async function searchPokemon(q: string): Promise<SearchHit[]> {
   await ensureSetList('pokemon')
-  const res = await fetch(`https://api.tcgdex.net/v2/it/cards?name=${encodeURIComponent(q)}`)
-  if (!res.ok) throw new Error('TCGdex non risponde')
-  const list: { id: string; localId: string; name: string; image?: string }[] = await res.json()
+  const pq = parseQuery(q)
   const sets = new Map((await db.sets.where('game').equals('pokemon').toArray()).map((s) => [s.id, s]))
+  type TCard = { id: string; localId: string; name: string; image?: string }
+  const ask = async (name: string): Promise<TCard[]> => {
+    const res = await fetch(`https://api.tcgdex.net/v2/it/cards?name=${encodeURIComponent(name)}`)
+    if (!res.ok) throw new Error('TCGdex non risponde')
+    return res.json()
+  }
+  const name = pq.words.join(' ')
+  if (!name) return []
+  let list = await ask(name)
+  // niente risultati? forse c'è un errore di battitura: chiediamo l'inizio della parola più lunga e scegliamo noi
+  if (!list.length) {
+    const longest = [...pq.words].sort((a, b) => b.length - a.length)[0]
+    if (longest.length >= 5) list = await ask(longest.slice(0, 4))
+  }
   return list
     .map((c) => {
       const setId = c.id.slice(0, c.id.length - c.localId.length - 1)
@@ -60,15 +73,22 @@ export async function searchPokemon(q: string): Promise<SearchHit[]> {
         imgAlt: set?.serieId ? `https://assets.tcgdex.net/en/${set.serieId}/${setId}/${c.localId}/low.webp` : undefined,
         setName: set?.name ?? setId,
         order: set?.order ?? -1,
+        score: scoreText(pq, c.name, c.localId, set?.official),
       }
     })
-    .sort((a, b) => b.order - a.order)
+    .filter((h) => h.score > 0)
+    // prima i più somiglianti, poi i set più recenti
+    .sort((a, b) => b.score - a.score || b.order - a.order)
     .slice(0, 150)
 }
 
 export async function searchMagic(q: string): Promise<SearchHit[]> {
   await ensureSetList('magic')
-  const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(q)}&unique=prints&order=released`
+  // "nome 123" → numero di collezione (sintassi di Scryfall)
+  const pq = parseQuery(q)
+  const sq = [pq.words.join(' '), ...pq.nums.filter((n) => /^\d+$/.test(n)).map((n) => `cn:${n.replace(/^0+(?=\d)/, '')}`)].filter(Boolean).join(' ')
+  if (!sq) return []
+  const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(sq)}&unique=prints&order=released`
   const res = await fetch(url, { headers: { Accept: 'application/json' } })
   if (res.status === 404) return [] // nessun risultato
   if (!res.ok) throw new Error('Scryfall non risponde')

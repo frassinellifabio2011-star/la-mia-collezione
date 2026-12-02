@@ -2,8 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { useState } from 'react'
 import { db, type CardRec } from '../db'
-import { euro } from '../lib/value'
+import { euro, fitVariant, priceFor } from '../lib/value'
 import { ADVICE_LABEL, forecast } from '../lib/forecast'
+import { cardOracle, useOracle } from '../lib/oracleData'
 
 /**
  * Andamento del prezzo di una carta:
@@ -13,7 +14,11 @@ import { ADVICE_LABEL, forecast } from '../lib/forecast'
 export function PriceTrend({ card }: { card: CardRec }) {
   const hist = useLiveQuery(() => db.prices.get(card.key), [card.key])
   const [hover, setHover] = useState<number | null>(null)
-  const now = card.prices?.normal ?? card.prices?.foil
+  // con l'Oracolo il consiglio è uno solo: il suo (che tiene già conto di questo storico)
+  const oracleModel = useOracle()
+  const set = useLiveQuery(() => db.sets.get(card.setKey), [card.setKey])
+  // prezzo della versione base della carta (Holo per le carte solo holo), senza il prezzo manuale
+  const now = card.prices?.[fitVariant(card, 'normal')] ?? card.prices?.normal ?? card.prices?.foil ?? (card.manualPrice == null ? priceFor(card) : undefined)
   const m = card.market
   const ref = m?.avg30 ?? (hist && hist.points.length > 1 ? hist.points[0].p : undefined)
   const pct = now != null && ref ? ((now - ref) / ref) * 100 : undefined
@@ -35,6 +40,7 @@ export function PriceTrend({ card }: { card: CardRec }) {
   }
   const hp = hover != null ? pts[hover] : null
   const fc = now != null ? forecast(pts, now) : undefined
+  const hasOracle = !!cardOracle(oracleModel, card, set)
 
   return (
     <div className="price-trend">
@@ -71,7 +77,7 @@ export function PriceTrend({ card }: { card: CardRec }) {
           )}
         </div>
       )}
-      {fc && fc.advice !== 'pochi-dati' && (
+      {fc && fc.advice !== 'pochi-dati' && !hasOracle && (
         <div className={`forecast f-${fc.advice}`}>
           <div className="forecast-head">
             <span className="mono-label">Previsione</span>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { db, getMeta, setMeta, type CardRec, type SetRec } from '../db'
 import { forecastCard, rarityClass, type Forecast, type OracleModel, type RarityClass } from './oracle'
 import { fitVariant, priceFor } from './value'
+import { ownMomentum, type Point } from './forecast'
 
 const URL = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati/oracolo/modello.json'
 const KEY = 'oracle'
@@ -58,14 +59,16 @@ export interface CardOracle {
 const DAY = 86400000
 
 /** Previsione per una carta Pokémon (serve la rarità, la data del set e un prezzo) */
-export function cardOracle(m: OracleModel | undefined, card: CardRec | undefined, set: SetRec | undefined): CardOracle | undefined {
+export function cardOracle(m: OracleModel | undefined, card: CardRec | undefined, set: SetRec | undefined, history?: Point[]): CardOracle | undefined {
   if (!m || !card || card.game !== 'pokemon' || !set?.releaseDate) return undefined
   const cls = rarityClass(card.rarity)
   const price = priceFor(card, fitVariant(card, 'normal'))
   if (!cls || !price || price < 0.5) return undefined
   const age = Math.round((Date.now() - new Date(set.releaseDate).getTime()) / DAY)
   if (age < 0) return undefined
-  return { f: forecastCard(m, { price, age, cls }), price, age, cls }
+  // con lo storico della carta, l'oracolo tiene conto anche della sua tendenza propria
+  const own = history?.length ? ownMomentum(history) : undefined
+  return { f: forecastCard(m, { price, age, cls, own }), price, age, cls }
 }
 
 /** Data tra N giorni, a parole ("metà gennaio", "fine marzo") */

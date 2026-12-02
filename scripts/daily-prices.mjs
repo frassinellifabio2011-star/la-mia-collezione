@@ -156,11 +156,16 @@ for (let i = 0; i < keys.length; i += 300) {
 }
 
 // ---------- 3. avvisi ----------
+// prezzo di un mese fa: mediana dei giorni tra 25 e 40 giorni fa (un giorno strano non conta),
+// altrimenti la media Cardmarket a 30 giorni
 const priceMonthAgo = (k) => {
   const h = history.get(k)
   if (!h) return undefined
-  const since = new Date(Date.now() - 30 * DAY).toLocaleDateString('sv-SE')
-  return h.points.find((x) => x.d >= since && x.d < today)?.p ?? h.avg30
+  const from = new Date(Date.now() - 40 * DAY).toLocaleDateString('sv-SE')
+  const to = new Date(Date.now() - 25 * DAY).toLocaleDateString('sv-SE')
+  const xs = h.points.filter((x) => x.d >= from && x.d <= to).map((x) => x.p).sort((a, b) => a - b)
+  if (xs.length >= 2) return xs.length % 2 ? xs[xs.length >> 1] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2
+  return h.avg30
 }
 
 let sentTotal = 0

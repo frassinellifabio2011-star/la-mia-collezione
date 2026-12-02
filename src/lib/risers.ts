@@ -3,7 +3,8 @@
 // e, per i Pokémon, la media Cardmarket a 30 giorni.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type CardRec, type SetRec } from '../db'
-import { priceFor } from './value'
+import { fitVariant, priceFor } from './value'
+import { riseOf } from './forecast'
 
 export interface Riser {
   card: CardRec
@@ -24,19 +25,14 @@ export function useRisers() {
     if (!owned.length) return [] as Riser[]
     const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
     const hist = await db.prices.bulkGet(owned.map((o) => o.cardKey))
-    const since = new Date(Date.now() - 30 * 86400000).toLocaleDateString('sv-SE')
     const out: Riser[] = []
     owned.forEach((o, i) => {
       const card = cards[i]
       if (!card || card.manualPrice != null) return
-      const now = priceFor(card)
-      if (now == null) return
-      const pts = hist[i]?.points ?? []
-      // il prezzo di circa un mese fa: il primo punto dello storico negli ultimi 30 giorni, o la media a 30 giorni
-      const old = pts.find((p) => p.d >= since && p.d < new Date().toLocaleDateString('sv-SE'))?.p ?? card.market?.avg30
-      if (!old || old <= 0) return
-      const pct = ((now - old) / old) * 100
-      if (pct >= MIN_PCT && now - old >= MIN_GAIN) out.push({ card, now, before: old, pct, copies: o.total, spare: o.total - 1 })
+      const today = card.prices?.[fitVariant(card, 'normal')] ?? priceFor(card)
+      if (today == null) return
+      const r = riseOf(hist[i]?.points ?? [], today, card.market)
+      if (r && r.pct >= MIN_PCT && r.now - r.before >= MIN_GAIN) out.push({ card, now: r.now, before: r.before, pct: r.pct, copies: o.total, spare: o.total - 1 })
     })
     const sets = new Map((await db.sets.bulkGet([...new Set(out.map((r) => r.card.setKey))])).filter(Boolean).map((s) => [s!.key, s!]))
     for (const r of out) r.set = sets.get(r.card.setKey)

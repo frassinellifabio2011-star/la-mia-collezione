@@ -8,8 +8,21 @@ import { loadSetCards, refreshCard } from './catalog'
 import { PRICE_V } from '../sources/pokemon'
 
 const DAY = 24 * 3600 * 1000
+/**
+ * Ogni quanto aggiornare il prezzo di una carta: le care e quelle che cerchi più spesso,
+ * quelle da pochi centesimi meno (il loro prezzo cambia poco e conta poco).
+ */
+export function priceTTL(c: CardRec, wished = false) {
+  const p = c.prices ? Math.max(0, ...Object.values(c.prices).filter((x): x is number => x != null)) : 0
+  if (wished || p >= 20) return 12 * 3600 * 1000
+  if (p >= 2) return DAY
+  if (p >= 0.3) return 3 * DAY
+  return 7 * DAY
+}
 // senza l'elenco delle versioni la carta va riscaricata comunque (una volta sola)
-const fresh = (c: CardRec) => !!c.variants && (c.game !== 'pokemon' || (c.priceV ?? 0) >= PRICE_V) && (c.manualPrice != null || (c.priceAt != null && Date.now() - c.priceAt < DAY))
+const fresh = (c: CardRec, wished = false) =>
+  !!c.variants && (c.game !== 'pokemon' || (c.priceV ?? 0) >= PRICE_V) && (c.manualPrice != null || (c.priceAt != null && Date.now() - c.priceAt < priceTTL(c, wished)))
+const ttlOf = new Map<string, number>()
 
 // ---------- stato, per la barra "Aggiorno i prezzi…" ----------
 interface Status {
@@ -63,7 +76,7 @@ async function run() {
       const key = queue.shift()
       if (!key) break
       queued.delete(key)
-      await refreshCard(key).catch(() => {}) // salta da sola le carte già aggiornate oggi
+      await refreshCard(key, false, ttlOf.get(key) ?? DAY).catch(() => {}) // salta da sola le carte ancora fresche
       set({ done: status.done + 1 })
     }
   }
@@ -77,10 +90,14 @@ export async function refreshCollectionInBackground() {
   const owned = (await db.owned.toArray()).filter((o) => o.total > 0 && o.game !== 'custom')
   const wishes = (await db.wishlist.toArray()).filter((w) => !w.cardKey.startsWith('custom:'))
   const keys = [...new Set([...owned.map((o) => o.cardKey), ...wishes.map((w) => w.cardKey)])]
-  const cards = (await db.cards.bulkGet(keys)).filter((c): c is CardRec => !!c && !fresh(c))
+  const wishedKeys = new Set(wishes.map((w) => w.cardKey))
+  const cards = (await db.cards.bulkGet(keys)).filter((c): c is CardRec => !!c && !fresh(c, wishedKeys.has(c.key)))
+  cards.forEach((c) => ttlOf.set(c.key, priceTTL(c, wishedKeys.has(c.key))))
   // Magic: un set intero alla volta
   for (const s of new Set(cards.filter((c) => c.game === 'magic').map((c) => c.setKey))) if (!magicSets.includes(s)) magicSets.push(s)
-  const poke = cards.filter((c) => c.game === 'pokemon').sort((a, b) => (a.priceAt ?? 0) - (b.priceAt ?? 0))
+  // prima le più "in ritardo" rispetto alla loro frequenza, a parità le più care
+  const late = (c: CardRec) => (Date.now() - (c.priceAt ?? 0)) / priceTTL(c, wishedKeys.has(c.key))
+  const poke = cards.filter((c) => c.game === 'pokemon').sort((a, b) => late(b) - late(a))
   push(poke.map((c) => c.key))
   if (queue.length || magicSets.length) void run()
 }
@@ -89,6 +106,7 @@ export async function refreshCollectionInBackground() {
 export async function refreshSetInBackground(setKey: string) {
   const cards = await db.cards.where('setKey').equals(setKey).toArray()
   const stale = cards.filter((c) => c.game === 'pokemon' && !fresh(c))
+  stale.forEach((c) => ttlOf.set(c.key, priceTTL(c)))
   if (!stale.length) return
   // prima quelle che hai, poi le altre, in ordine di numero
   const owned = new Set(((await db.owned.where('setKey').equals(setKey).toArray()).filter((o) => o.total > 0)).map((o) => o.cardKey))

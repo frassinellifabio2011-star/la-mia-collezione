@@ -177,10 +177,11 @@ export function Confidence({ o, days }: { o: CardOracle; days: number }) {
 export function OraclePanel({ card }: { card: CardRec }) {
   const m = useOracle()
   const set = useLiveQuery(() => db.sets.get(card.setKey), [card.setKey])
+  const hist = useLiveQuery(() => db.prices.get(card.key), [card.key, card.priceAt])
   const past = useLiveQuery(() => recentPrices(card.key), [card.key, card.priceAt]) ?? []
   const wish = useWish(card.key)
   const [busy, setBusy] = useState(false)
-  const o = cardOracle(m, card, set)
+  const o = cardOracle(m, card, set, hist?.points)
   if (!m || !o) return null
   const w = verdictWords(o)
   const min = Math.round(o.price * (1 + o.f.minPct) * 100) / 100

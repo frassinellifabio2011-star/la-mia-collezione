@@ -174,7 +174,7 @@ const HORIZON = 182
 const MARKET_FADE = 30 // il movimento di tutto il mercato si esaurisce in circa un mese
 
 /** Previsione per una carta: prezzo di oggi, età del set, famiglia di rarità */
-export function forecastCard(m: OracleModel, card: { price: number; age: number; cls?: RarityClass }): Forecast {
+export function forecastCard(m: OracleModel, card: { price: number; age: number; cls?: RarityClass; own?: { d: number; w: number } }): Forecast {
   let cum = 0
   let varSum = 0
   const curve: Forecast['curve'] = [{ t: 0, e: card.price, lo: card.price, hi: card.price }]
@@ -186,7 +186,9 @@ export function forecastCard(m: OracleModel, card: { price: number; age: number;
   const n = relAt(m, card.cls, card.age).n
   for (let t = 1; t <= HORIZON; t++) {
     const k = relAt(m, card.cls, card.age + t)
-    cum += k.d + m.market * Math.exp(-t / MARKET_FADE)
+    // la tendenza propria della carta (se ne ha una vera) pesa all'inizio e si esaurisce in ~6 settimane
+    const own = card.own ? card.own.w * card.own.d * Math.exp(-t / 45) : 0
+    cum += k.d + m.market * Math.exp(-t / MARKET_FADE) * (1 - (card.own?.w ?? 0)) + own
     varSum += k.sd * k.sd
     const e = card.price * Math.exp(cum)
     if (e < minE) [minE, minT] = [e, t]

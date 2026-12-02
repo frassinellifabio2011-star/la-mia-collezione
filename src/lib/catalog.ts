@@ -113,10 +113,10 @@ async function cardDetails(card: CardRec): Promise<Partial<CardRec>> {
 }
 
 /** Aggiorna prezzo e dettagli di una carta (se più vecchi di un giorno, o se forzato) */
-export async function refreshCard(cardKey: string, force = false) {
+export async function refreshCard(cardKey: string, force = false, maxAge = DAY) {
   const card = await db.cards.get(cardKey)
   if (!card || card.game === 'custom') return
-  if (!force && card.priceAt && card.variants && (card.game !== 'pokemon' || (card.priceV ?? 0) >= PRICE_V) && Date.now() - card.priceAt < DAY) return
+  if (!force && card.priceAt && card.variants && (card.game !== 'pokemon' || (card.priceV ?? 0) >= PRICE_V) && Date.now() - card.priceAt < maxAge) return
   const upd = await cardDetails(card)
   // cambia la fonte del prezzo: lo storico vecchio era di un'altra carta, si ricomincia
   if (card.game === 'pokemon' && card.priceAt && (card.priceSrc ?? '') !== (upd.priceSrc ?? '')) await db.prices.delete(cardKey)

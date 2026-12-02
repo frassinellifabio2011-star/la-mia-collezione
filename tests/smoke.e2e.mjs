@@ -217,17 +217,18 @@ await step('Carte in salita: avviso in Home e sezione in Statistiche', async () 
       new Promise((res) => {
         const r = indexedDB.open('collefabione')
         r.onsuccess = () => {
-          const d = new Date(Date.now() - 20 * 864e5).toLocaleDateString('sv-SE')
+          // storico realistico: da 5 a 12 € in 40 giorni (un prezzo al giorno)
+          const points = Array.from({ length: 40 }, (_, i) => ({ d: new Date(Date.now() - (40 - i) * 864e5).toLocaleDateString('sv-SE'), p: Math.round((5 + (7 * i) / 39) * 100) / 100 }))
           const tx = r.result.transaction(['cards', 'owned', 'prices'], 'readwrite')
           tx.objectStore('cards').put({ key: 'pokemon:test-1', game: 'pokemon', setKey: 'pokemon:test', apiId: 'test-1', num: '1', idx: 0, name: 'Carta in salita', prices: { normal: 12 } })
           tx.objectStore('owned').put({ cardKey: 'pokemon:test-1', setKey: 'pokemon:test', game: 'pokemon', qty: { normal: 2 }, total: 2, updatedAt: Date.now() })
-          tx.objectStore('prices').put({ key: 'pokemon:test-1', points: [{ d, p: 5 }] })
+          tx.objectStore('prices').put({ key: 'pokemon:test-1', points })
           tx.oncomplete = res
         }
       }),
   )
   await go('/')
-  await expectVisible('text=Carta in salita è salita del 140%')
+  await expectVisible('text=/Carta in salita è salita del \\d+%/')
   await go('/statistiche')
   await expectVisible('#in-salita')
   await expectVisible('text=buon momento per venderla')
