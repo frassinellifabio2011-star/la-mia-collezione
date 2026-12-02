@@ -7,7 +7,8 @@ import { db, type CardRec } from '../db'
 import { loadSetCards, refreshCard } from './catalog'
 
 const DAY = 24 * 3600 * 1000
-const fresh = (c: CardRec) => c.manualPrice != null || (c.priceAt != null && Date.now() - c.priceAt < DAY)
+// senza l'elenco delle versioni la carta va riscaricata comunque (una volta sola)
+const fresh = (c: CardRec) => !!c.variants && (c.manualPrice != null || (c.priceAt != null && Date.now() - c.priceAt < DAY))
 
 // ---------- stato, per la barra "Aggiorno i prezzi…" ----------
 interface Status {

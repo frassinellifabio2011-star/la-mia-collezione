@@ -19,11 +19,33 @@ export const GAME_LABEL: Record<Game, string> = {
   custom: 'Le mie serie',
 }
 
+/** Le versioni che esistono davvero (es. il Charizard del set base è solo Holo) */
+function realVariants(card: CardRec): Variant[] {
+  const all = VARIANTS[card.game]
+  const real = card.variants?.length ? all.filter((v) => card.variants!.includes(v)) : []
+  return real.length ? real : all
+}
+
+/** Versioni da mostrare: quelle vere, più quelle di cui hai già copie (per non perderle) */
+export function variantsOf(card: CardRec, owned?: OwnedRec): Variant[] {
+  const real = realVariants(card)
+  return VARIANTS[card.game].filter((v) => real.includes(v) || (owned?.qty[v] ?? 0) > 0)
+}
+
+/** La versione giusta al posto di una che non esiste (Normale → Holo, Reverse ↔ Holo) */
+export function fitVariant(card: CardRec, v: Variant): Variant {
+  const real = realVariants(card)
+  if (real.includes(v)) return v
+  if (v === 'holo' && real.includes('reverse')) return 'reverse'
+  if (v === 'reverse' && real.includes('holo')) return 'holo'
+  return real[0]
+}
+
 /** Prezzo di una copia di quella variante (il prezzo manuale vince sempre) */
 export function priceFor(card: CardRec | undefined, variant: Variant = 'normal'): number | undefined {
   if (!card) return undefined
   if (card.manualPrice != null) return card.manualPrice
-  return card.prices?.[variant] ?? card.prices?.normal
+  return card.prices?.[variant] ?? card.prices?.[fitVariant(card, variant)] ?? card.prices?.normal
 }
 
 /** Valore di tutte le copie possedute di una carta (le copie con un valore proprio, es. gradate, contano a parte) */

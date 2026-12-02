@@ -72,6 +72,7 @@ interface SCard {
   image_uris?: { small: string; normal: string; large: string }
   card_faces?: { image_uris?: { small: string; normal: string; large: string } }[]
   prices: { eur?: string | null; eur_foil?: string | null }
+  finishes?: string[] // nonfoil, foil, etched
   purchase_uris?: { cardmarket?: string }
   artist?: string
 }
@@ -101,6 +102,10 @@ function mapCard(c: SCard, setKey: string, idx: number): CardRec {
     img: imgs?.small,
     imgLarge: imgs?.large ?? imgs?.normal,
     prices: { normal: eur(c.prices.eur), foil: eur(c.prices.eur_foil) },
+    variants: [
+      ...(c.finishes?.includes('nonfoil') ? (['normal'] as const) : []),
+      ...(c.finishes?.some((f) => f !== 'nonfoil') ? (['foil'] as const) : []),
+    ],
     priceAt: Date.now(),
     marketUrl: c.purchase_uris?.cardmarket,
     artist: c.artist,
@@ -125,5 +130,5 @@ export async function fetchMagicSetCards(set: SetRec): Promise<{ set: Partial<Se
 export async function fetchMagicCardDetails(card: CardRec): Promise<Partial<CardRec>> {
   const c = await get<SCard>(`${API}/cards/${card.apiId}`)
   const m = mapCard(c, card.setKey, card.idx)
-  return { prices: m.prices, priceAt: m.priceAt, marketUrl: m.marketUrl, rarity: m.rarity }
+  return { prices: m.prices, variants: m.variants, priceAt: m.priceAt, marketUrl: m.marketUrl, rarity: m.rarity }
 }

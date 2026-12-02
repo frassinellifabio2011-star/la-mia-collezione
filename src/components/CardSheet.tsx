@@ -9,7 +9,7 @@ import { savePhoto } from '../lib/uniques'
 import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
 import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
-import { euro, ownedValue, priceFor, timeAgo, VARIANT_LABEL, VARIANTS } from '../lib/value'
+import { euro, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { CardImage } from './CardImage'
 import { CopiesBox } from './CopiesBox'
 import { PriceTrend } from './PriceTrend'
@@ -46,7 +46,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
   }, [onNav])
 
   if (!card) return null
-  const variants = VARIANTS[card.game]
+  const variants = variantsOf(card, owned)
   const value = ownedValue(card, owned)
 
   const forceRefresh = async () => {
@@ -131,7 +131,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
                 return (
                   <div key={v} className={`variant-row ${q > 0 ? 'has' : ''}`}>
                     <div>
-                      <div className="variant-name">{variants.length > 1 ? VARIANT_LABEL[v] : 'Copie'}</div>
+                      <div className="variant-name">{variants.length > 1 || v !== 'normal' ? VARIANT_LABEL[v] : 'Copie'}</div>
                       <div className="muted small num">{p != null ? euro(p) : 'prezzo n/d'}</div>
                     </div>
                     <div className="stepper">

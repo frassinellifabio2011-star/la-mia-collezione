@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { CardRec, CopyLot, OwnedRec, Variant } from '../db'
 import { deleteLot, newLotId, saveLot, setCardLocation } from '../lib/catalog'
 import { LOCATIONS_LIST_ID } from '../lib/locations'
-import { CONDS, euro, GRADERS, LANGS, VARIANT_LABEL, VARIANTS } from '../lib/value'
+import { CONDS, euro, GRADERS, LANGS, VARIANT_LABEL, variantsOf } from '../lib/value'
 
 /** Descrizione breve di un gruppo di copie: "2× IT · NM · 1ª ed." */
 export function lotLabel(l: CopyLot, showVariant: boolean) {
@@ -22,7 +22,7 @@ export function lotLabel(l: CopyLot, showVariant: boolean) {
 /** "Le tue copie": lingua, condizioni, gradazione e posizione */
 export function CopiesBox({ card, owned }: { card: CardRec; owned?: OwnedRec }) {
   const [editing, setEditing] = useState<CopyLot | null>(null)
-  const variants = VARIANTS[card.game]
+  const variants = variantsOf(card, owned)
   const lots = owned?.lots ?? []
   const total = owned?.total ?? 0
 

@@ -2,6 +2,7 @@
 // UnaCollezione o un tuo foglio di calcolo).
 import { db, type CardRec, type CopyLot, type Game, type OwnedRec, type SetRec, type Variant } from '../db'
 import { ensureSetList, loadSetCards, newLotId, normNum } from './catalog'
+import { fitVariant } from './value'
 
 export type Field = 'ignore' | 'name' | 'number' | 'set' | 'qty' | 'lang' | 'cond' | 'foil' | 'reverse' | 'firstEd' | 'paid' | 'game'
 
@@ -266,9 +267,8 @@ export async function matchRows(rows: ImportRow[], onProgress?: (msg: string) =>
 // ---------- scrittura ----------
 
 function variantOf(m: Matched): Variant {
-  if (m.row.reverse && m.card.game === 'pokemon') return 'reverse'
-  if (m.row.foil) return m.card.game === 'magic' ? 'foil' : 'holo'
-  return 'normal'
+  const v: Variant = m.row.reverse && m.card.game === 'pokemon' ? 'reverse' : m.row.foil ? (m.card.game === 'magic' ? 'foil' : 'holo') : 'normal'
+  return fitVariant(m.card, v) // niente versioni che non esistono
 }
 
 /** Aggiunge le carte alla collezione. Restituisce lo stato precedente, per poter annullare. */

@@ -91,6 +91,7 @@ export async function fetchPokemonSetCards(set: SetRec): Promise<{ set: Partial<
 
 interface TCardFull {
   rarity?: string
+  variants?: { normal?: boolean; reverse?: boolean; holo?: boolean }
   illustrator?: string
   pricing?: {
     cardmarket?: Record<string, number | string | null | undefined>
@@ -103,16 +104,19 @@ const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined)
 export async function fetchPokemonCardDetails(card: CardRec): Promise<Partial<CardRec>> {
   const c = await get<TCardFull>(`/cards/${encodeURIComponent(card.apiId)}`)
   const cm = c.pricing?.cardmarket
+  // versioni stampate davvero (vuoto = TCGdex non lo sa)
+  const variants = (['normal', 'reverse', 'holo'] as const).filter((v) => c.variants?.[v])
+  const known = variants.length > 0
   const prices: Partial<Record<Variant, number>> = {}
   if (cm) {
-    const normal = num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)
-    const holo = num(cm['trend-holo']) ?? num(cm['avg30-holo']) ?? num(cm['avg-holo'])
-    if (normal) prices.normal = normal
-    if (holo ?? normal) {
-      prices.reverse = holo ?? normal
-      prices.holo = holo ?? normal
-    }
+    // su Cardmarket il prezzo "base" è quello della carta così com'è stampata (holo se è una holo);
+    // i campi "-holo" sono quelli della versione reverse
+    const base = num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)
+    const rev = num(cm['trend-holo']) ?? num(cm['avg30-holo']) ?? num(cm['avg-holo'])
+    if (base && (!known || variants.includes('normal'))) prices.normal = base
+    if (base && (!known || variants.includes('holo'))) prices.holo = known ? base : (rev ?? base)
+    if ((rev ?? base) && (!known || variants.includes('reverse'))) prices.reverse = rev ?? base
   }
   const market = cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined
-  return { rarity: c.rarity, prices, market, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  return { rarity: c.rarity, variants, prices, market, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
 }

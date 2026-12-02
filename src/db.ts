@@ -41,6 +41,7 @@ export interface CardRec {
   imgLarge?: string
   imgAlt?: string // immagine di riserva
   prices?: Partial<Record<Variant, number>> // prezzi di mercato in €
+  variants?: Variant[] // versioni che esistono davvero (vuoto = non si sa: le mostriamo tutte)
   priceAt?: number // quando abbiamo aggiornato i prezzi
   marketUrl?: string // link diretto a Cardmarket se disponibile
   market?: { low?: number; avg1?: number; avg7?: number; avg30?: number } // dati Cardmarket (Pokémon)

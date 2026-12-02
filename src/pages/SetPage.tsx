@@ -1,7 +1,7 @@
 import { Camera, ChevronLeft, ClipboardCopy, Download, Eraser, Euro, FileSpreadsheet, ImageDown, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import type { CardRec, OwnedRec } from '../db'
+import type { CardRec, OwnedRec, Variant } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { SearchInput, SetIcon, useCountUp } from '../components/common'
@@ -14,7 +14,7 @@ import { useSetData } from '../lib/summary'
 import { refreshSetInBackground } from '../lib/autoPrices'
 import { PriceStatus } from '../components/PriceStatus'
 import { CompleteCost } from '../components/CompleteCost'
-import { euro, ownedValue, priceFor, VARIANTS } from '../lib/value'
+import { euro, fitVariant, ownedValue, priceFor, VARIANT_LABEL, VARIANTS } from '../lib/value'
 
 type Filter = 'all' | 'have' | 'missing' | 'dupes'
 
@@ -381,8 +381,9 @@ function SetRing({ pct }: { pct: number }) {
 
 function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: OwnedRec; onOpen: () => void; priceMode?: boolean }) {
   const t = owned?.total ?? 0
-  const p = priceFor(card)
-  const extraVariants = owned ? Object.keys(owned.qty).filter((v) => v !== 'normal') : []
+  const main = fitVariant(card, 'normal') // la versione "base" della carta (Holo per le carte solo holo)
+  const p = priceFor(card, main)
+  const extraVariants = owned ? (Object.keys(owned.qty) as Variant[]).filter((v) => v !== main && owned.qty[v]).map((v) => VARIANT_LABEL[v].toLowerCase()) : []
   return (
     <div className={`check-row ${t > 0 ? 'has' : ''}`}>
       <button className="check-main" onClick={onOpen}>
@@ -413,7 +414,7 @@ function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: O
         </label>
       )}
       <div className="stepper compact">
-        <button onClick={() => changeQty(card, 'normal', -1)} disabled={!(owned?.qty.normal ?? 0)} aria-label="Togli">
+        <button onClick={() => changeQty(card, main, -1)} disabled={!(owned?.qty[main] ?? 0)} aria-label="Togli">
           <Minus />
         </button>
         <span className="qty num">
@@ -424,7 +425,7 @@ function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: O
         <button
           className="add"
           onClick={() => {
-            changeQty(card, 'normal', 1)
+            changeQty(card, main, 1)
             haptic()
           }}
           aria-label="Aggiungi"

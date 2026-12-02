@@ -1,7 +1,7 @@
 // Operazioni sul catalogo e sulla collezione.
 import { addTombstones, db, getMeta, setMeta, type CardRec, type CopyLot, type Game, type OwnedRec, type SetRec, type Variant } from '../db'
 import { showToast, haptic } from './toast'
-import { VARIANT_LABEL } from './value'
+import { fitVariant, VARIANT_LABEL, VARIANTS } from './value'
 import { fetchMagicCardDetails, fetchMagicSetCards, fetchMagicSets } from '../sources/magic'
 import { fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets } from '../sources/pokemon'
 
@@ -49,12 +49,18 @@ export async function loadSetCards(setKey: string, force = false) {
       manualPrice: o.manualPrice,
       userAt: o.userAt,
       market: c.market ?? o.market,
+      variants: c.variants ?? o.variants,
     }
   })
   await db.transaction('rw', db.cards, db.sets, async () => {
     await db.cards.bulkPut(cards)
     await db.sets.update(setKey, { ...res.set, loadedAt: Date.now() })
   })
+  const byKey = new Map(cards.map((c) => [c.key, c]))
+  for (const o of await db.owned.where('setKey').equals(setKey).toArray()) {
+    const c = byKey.get(o.cardKey)
+    if (c) await fixOwnedVariants(c)
+  }
   if (set.game === 'magic') {
     const mine = new Set([
       ...(await db.owned.where('setKey').equals(setKey).primaryKeys()),
@@ -77,9 +83,10 @@ async function cardDetails(card: CardRec) {
 export async function refreshCard(cardKey: string, force = false) {
   const card = await db.cards.get(cardKey)
   if (!card || card.game === 'custom') return
-  if (!force && card.priceAt && Date.now() - card.priceAt < DAY) return
+  if (!force && card.priceAt && card.variants && Date.now() - card.priceAt < DAY) return
   const upd = await cardDetails(card)
   await db.cards.update(cardKey, upd)
+  if (upd.variants) await fixOwnedVariants({ ...card, ...upd })
   const p = upd.prices?.normal ?? Object.values(upd.prices ?? {}).find((x) => x != null)
   if (p != null) await recordPrice(cardKey, p)
 }
@@ -141,10 +148,37 @@ async function runPool<T>(items: T[], size: number, fn: (x: T) => Promise<unknow
   await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker))
 }
 
-/** Aggiunge/toglie copie di una carta */
-export async function changeQty(card: CardRec, variant: Variant, delta: number) {
+/**
+ * Copie segnate in una versione che non esiste (es. Charizard set base "Normale")
+ * spostate in quella giusta (Holo), con i loro dettagli
+ */
+export async function fixOwnedVariants(card: CardRec) {
+  if (!card.variants?.length) return
   await db.transaction('rw', db.owned, async () => {
     const o = await db.owned.get(card.key)
+    if (!o) return
+    const qty: OwnedRec['qty'] = {}
+    let moved = false
+    for (const v of VARIANTS[card.game]) {
+      const n = o.qty[v] ?? 0
+      if (!n) continue
+      const to = fitVariant(card, v)
+      if (to !== v) moved = true
+      qty[to] = (qty[to] ?? 0) + n
+    }
+    if (!moved) return
+    const lots = o.lots?.map((l) => ({ ...l, variant: fitVariant(card, l.variant) }))
+    await db.owned.put({ ...o, qty, lots, updatedAt: Date.now() })
+  })
+}
+
+/** Aggiunge/toglie copie di una carta; restituisce la versione usata davvero */
+export async function changeQty(card: CardRec, variant: Variant, delta: number): Promise<Variant> {
+  const fresh = (await db.cards.get(card.key)) ?? card
+  await db.transaction('rw', db.owned, async () => {
+    const o = await db.owned.get(card.key)
+    // una versione che non esiste (es. "Normale" per una carta solo Holo) diventa quella giusta
+    if (delta > 0 || !(o?.qty[variant] ?? 0)) variant = fitVariant(fresh, variant)
     const qty = { ...(o?.qty ?? {}) }
     qty[variant] = Math.max(0, (qty[variant] ?? 0) + delta)
     if (!qty[variant]) delete qty[variant]
@@ -170,6 +204,7 @@ export async function changeQty(card: CardRec, variant: Variant, delta: number) 
   }
   // appena aggiungi una carta senza prezzo, lo scarichiamo in sottofondo
   if (delta > 0 && card.game !== 'custom' && !card.priceAt) queuePriceFetch(card.key)
+  return variant
 }
 
 const priceQueue: string[] = []
@@ -327,10 +362,10 @@ export function normNum(n: string) {
 
 /** Aggiunge una copia con vibrazione e notifica "Annulla" */
 export async function quickAdd(card: CardRec, variant: Variant = 'normal') {
-  await changeQty(card, variant, 1)
+  const used = await changeQty(card, variant, 1)
   haptic()
-  const v = variant === 'normal' ? '' : ` · ${VARIANT_LABEL[variant]}`
-  showToast(`${card.num} ${card.name} +1${v}`, { undo: () => changeQty(card, variant, -1) })
+  const v = used === 'normal' ? '' : ` · ${VARIANT_LABEL[used]}`
+  showToast(`${card.num} ${card.name} +1${v}`, { undo: () => changeQty(card, used, -1) })
 }
 
 // ---------- dettagli delle copie e posizione ----------
