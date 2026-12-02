@@ -1,0 +1,52 @@
+# Oracolo dei set: ogni mattina salva i prezzi delle carte dei set da Spada e Scudo in poi
+# e ricostruisce il modello delle curve di prezzo. I dati stanno nel ramo "dati" (un solo commit,
+# riscritto ogni giorno, così il repository non cresce); l'app legge oracolo/modello.json da lì.
+name: Oracolo dei set
+
+on:
+  schedule:
+    - cron: '50 4 * * *' # 5:50 / 6:50 ora italiana
+  workflow_dispatch:
+    inputs:
+      tutte:
+        description: 'Controlla anche le carte comuni (di solito solo la domenica)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oracolo
+  cancel-in-progress: false
+
+jobs:
+  oracolo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dati dei giorni prima
+        run: |
+          mkdir -p dati
+          if git ls-remote --exit-code --heads origin dati; then
+            git fetch --depth 1 origin dati
+            git --work-tree=dati checkout origin/dati -- .
+            git reset -q
+          fi
+      - name: Prezzi di oggi e modello
+        env:
+          OUT: dati
+          TUTTE: ${{ inputs.tutte && '1' || '' }}
+        run: node --experimental-strip-types --no-warnings scripts/oracolo.mjs
+      - name: Salva nel ramo dati
+        run: |
+          cd dati
+          git init -q -b dati
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Oracolo $(date +%F)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dati
