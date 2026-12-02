@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Camera, Check, ChevronLeft, ExternalLink, Heart, Loader2, MapPin, ScanBarcode, Search, ShoppingBag, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { loadFairList, saveFairList } from './FairListPage'
 import { db, type MovieRec } from '../db'
 import { BarcodeScanner } from '../components/BarcodeScanner'
 import { CardImage, type CardLike } from '../components/CardImage'
@@ -106,6 +107,8 @@ export function FairPage() {
           <h1>Modalità fiera</h1>
         </div>
       </header>
+
+      <FairListPanel />
 
       <div className="fair-actions">
         <button className="fair-btn" onClick={() => camRef.current?.click()} disabled={!!busy}>
@@ -351,6 +354,59 @@ function MovieVerdict({ ean, movie }: { ean: string; movie?: MovieRec }) {
         <button className="btn" onClick={() => navigate(`/bluray/nuovo?ean=${ean}`)}>
           Comprato: aggiungilo
         </button>
+      )}
+    </section>
+  )
+}
+
+/** La lista della spesa preparata a casa, con le spunte di cosa hai già trovato */
+function FairListPanel() {
+  const [list, setList] = useState(loadFairList)
+  const [open, setOpen] = useState(true)
+  if (!list?.items.length)
+    return (
+      <Link to="/fiera/lista" className="fl-cta">
+        <ShoppingBag /> Prepara la lista per la fiera, con il tuo budget
+      </Link>
+    )
+  const toggle = (key: string) => {
+    const next = { ...list, items: list.items.map((i) => (i.key === key ? { ...i, done: !i.done || undefined } : i)) }
+    saveFairList(next)
+    setList(next)
+  }
+  const left = list.items.filter((i) => !i.done)
+  const spent = list.items.filter((i) => i.done).reduce((a, i) => a + i.max, 0)
+  return (
+    <section className="fl-panel" aria-label="La tua lista">
+      <button className="fl-panel-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span>
+          <b>La tua lista</b>
+          <span className="muted small">
+            {left.length ? `${left.length} da trovare` : 'tutto trovato'} · budget {euro(list.budget)}
+            {spent ? ` · presi ${euro(spent)}` : ''}
+          </span>
+        </span>
+        <Link to="/fiera/lista" className="small" onClick={(e) => e.stopPropagation()}>
+          Modifica
+        </Link>
+      </button>
+      {open && (
+        <ul>
+          {list.items.map((i) => (
+            <li key={i.key} className={i.done ? 'done' : ''}>
+              <label>
+                <input type="checkbox" checked={!!i.done} onChange={() => toggle(i.key)} />
+                <span className="fl-item">
+                  <b>{i.name}</b>
+                  <span className="muted small">
+                    {i.setName} · {i.num} · {i.why}
+                  </span>
+                </span>
+                <span className="num fl-item-max">max {euro(i.max)}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Brush, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { db, type UniqueKind } from '../db'
 import { idx, SearchInput, useCountUp } from '../components/common'
 import { Photo } from '../components/Photo'
@@ -19,8 +19,13 @@ export function Uniques() {
   const [q, setQ] = useState('')
   // dopo il salvataggio apriamo l'elemento appena creato. Il segnale si cancella solo
   // dopo che la pagina è davvero comparsa (React può scartare il primo disegno)
-  const [open, setOpen] = useState<string | undefined>(() => sessionStorage.getItem('openUnique') ?? undefined)
-  useEffect(() => sessionStorage.removeItem('openUnique'), [])
+  // …oppure quello chiesto nell'indirizzo (es. da un'etichetta NFC: #/unici?apri=unique:abc)
+  const [params, setParams] = useSearchParams()
+  const [open, setOpen] = useState<string | undefined>(() => params.get('apri') ?? sessionStorage.getItem('openUnique') ?? undefined)
+  useEffect(() => {
+    sessionStorage.removeItem('openUnique')
+    if (params.get('apri')) setParams({}, { replace: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo(
     () =>

@@ -31,6 +31,7 @@ export function CollectionHub() {
       ]}
       extra={[
         { to: '/statistiche', label: 'Statistiche e carte in salita', Icon: BarChart3 },
+        { to: '/temi', label: 'Collezioni a tema: tutti i Charizard…', Icon: Layers },
         { to: '/oracolo', label: 'Oracolo: compra adesso o aspetta?', Icon: Radar },
         { to: '/riconosci', label: 'Riconosci una carta dalla foto', Icon: Camera },
         { to: '/importa', label: 'Importa da file (CSV, Excel, Kyub)', Icon: FileSpreadsheet },
@@ -70,6 +71,7 @@ export function TradeHub() {
         { to: '/bilancia', label: 'Bilancia', Icon: Scale, sub: 'lo scambio è equo?' },
         { to: '/conviene', label: 'Mi conviene?', Icon: Tags, sub: 'valuta un prezzo' },
       ]}
+      extra={[{ to: '/vendi', label: 'Vendi le doppie: prezzo consigliato', Icon: Tags }]}
     />
   )
 }

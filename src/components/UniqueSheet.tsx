@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Trash2, Nfc } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../db'
@@ -141,6 +141,10 @@ export function UniqueSheet({ uniqueKey, onClose, onNav }: { uniqueKey: string; 
               <button className="btn ghost small" onClick={() => navigate(`/unici/${encodeURIComponent(u.key)}`, { replace: true })}>
                 <Pencil />
                 Modifica
+              </button>
+              <button className="btn ghost small" onClick={() => navigate(`/nfc?scrivi=${encodeURIComponent(u.key)}`)}>
+                <Nfc />
+                Etichetta NFC
               </button>
               <button className="btn danger small" onClick={() => remove(close)}>
                 <Trash2 />

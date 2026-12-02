@@ -41,6 +41,10 @@ const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m
 const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
 const StatsPage = page(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
+const NfcPage = page(() => import('./pages/NfcPage').then((m) => ({ default: m.NfcPage })))
+const ThemesPage = page(() => import('./pages/ThemesPage').then((m) => ({ default: m.ThemesPage })))
+const FairListPage = page(() => import('./pages/FairListPage').then((m) => ({ default: m.FairListPage })))
+const SellPage = page(() => import('./pages/SellPage').then((m) => ({ default: m.SellPage })))
 const OraclePage = page(() => import('./pages/OraclePage').then((m) => ({ default: m.OraclePage })))
 const MyCards = page(() => import('./pages/MyCards').then((m) => ({ default: m.MyCards })))
 const FairPage = page(() => import('./pages/FairPage').then((m) => ({ default: m.FairPage })))
@@ -191,6 +195,11 @@ function Shell() {
               <Route path="/report" element={<ReportPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
               <Route path="/oracolo" element={<OraclePage />} />
+              <Route path="/vendi" element={<SellPage />} />
+              <Route path="/fiera/lista" element={<FairListPage />} />
+              <Route path="/temi" element={<ThemesPage />} />
+              <Route path="/nfc" element={<NfcPage />} />
+              <Route path="/temi/:id" element={<ThemesPage />} />
               <Route path="/bluray" element={<Movies />} />
               <Route path="/bluray/nuovo" element={<MovieForm />} />
               <Route path="/bluray/:key" element={<MovieForm />} />

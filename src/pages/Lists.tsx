@@ -126,6 +126,11 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
             {sharing ? <Loader2 className="spin" /> : <ImageDown />}
             Immagine
           </button>
+          {tab === 'doppie' && (
+            <Link to="/vendi" className="btn ghost small">
+              Vendi
+            </Link>
+          )}
           <button className="btn small" onClick={copy} disabled={!groups?.length}>
             {copied ? <Check /> : <ClipboardCopy />}
             {copied ? 'Copiata' : 'Copia lista'}

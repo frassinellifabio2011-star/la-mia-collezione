@@ -307,6 +307,10 @@ for (const [hash, sel] of [
   ['/conviene', '.back-crumb'],
   ['/statistiche', 'h1'],
   ['/oracolo', '.oracle-page'],
+  ['/vendi', '.sell-page'],
+  ['/fiera/lista', '.fair-list-page'],
+  ['/temi', '.themes-page'],
+  ['/nfc', '.nfc-page'],
   ['/cerca', 'input'],
   ['/fiera', 'h1, h2'],
   ['/esporta', 'h1'],
@@ -358,6 +362,25 @@ await step('Pezzi unici: sistemo una foto (ritaglio a forma di carta)', async ()
     return [img.naturalWidth, img.naturalHeight]
   })
   if (Math.abs(w / h - 63 / 88) > 0.01) throw new Error(`foto ${w}×${h}, non a forma di carta`)
+})
+
+await step('Etichette NFC: senza NFC propone di copiare l’indirizzo', async () => {
+  await go('/nfc')
+  await page.click('.nfc-row:has-text("Inserimento rapido") button:has-text("Scrivi")')
+  await expectVisible('.nfc-writer:has-text("Scrittura diretta non disponibile")')
+  await expectVisible('.nfc-writer button:has-text("Copia l’indirizzo")')
+  await page.click('.nfc-writer button:has-text("Annulla")')
+})
+
+await step('Fiera: la lista preparata compare con le spunte', async () => {
+  await page.evaluate(() =>
+    localStorage.setItem('fair-list', JSON.stringify({ at: Date.now(), budget: 50, items: [{ key: 'pokemon:x-1', name: 'Carta da cercare', num: '1', setName: 'Prova', max: 4.5, why: 'chiude Prova', kind: 'chiude' }] })),
+  )
+  await go('/fiera')
+  await expectVisible('.fl-panel:has-text("Carta da cercare")')
+  await page.click('.fl-panel input[type=checkbox]')
+  const done = await page.evaluate(() => JSON.parse(localStorage.getItem('fair-list')).items[0].done)
+  if (!done) throw new Error('la spunta non è stata salvata')
 })
 
 await step('Nessun errore JavaScript', async () => {

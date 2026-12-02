@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDown, ArrowUp, Check, ChevronRight, Heart, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { db, type BinderRec, type SetRec } from '../db'
 import { BinderView } from '../components/BinderView'
 import { SectionNav } from '../components/SectionNav'
@@ -85,6 +85,11 @@ export function BindersPage() {
       <button className="btn" onClick={() => setForm('new')} style={{ marginTop: 14 }}>
         <Plus /> Nuovo raccoglitore
       </button>
+      {!!data?.layouts.length && (
+        <Link to="/nfc" className="fl-cta" style={{ marginTop: 14 }}>
+          Etichette NFC: appoggi il telefono sul raccoglitore e si apre
+        </Link>
+      )}
 
       {current && (
         <BinderView
