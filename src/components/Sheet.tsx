@@ -13,10 +13,13 @@ export function Sheet({
   label,
   onClose,
   children,
+  docked = false,
 }: {
   label: string
   onClose: () => void
   children: (close: () => void) => ReactNode
+  /** PC: pannello fisso accanto all'elenco, senza sfondo scuro né cronologia */
+  docked?: boolean
 }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -37,15 +40,17 @@ export function Sheet({
 
   // chiusura richiesta dall'utente (X, sfondo, Esc, trascinamento)
   const close = useCallback(() => {
+    if (docked) return onClose()
     if (pushed.current && seen.current) {
       pushed.current = false
       navigate(-1) // togliamo la voce: l'effetto qui sotto non richiude
     }
     finish()
-  }, [navigate, finish])
+  }, [navigate, finish, docked, onClose])
 
   // apertura: aggiungiamo una voce alla cronologia (per il tasto Indietro)
   useEffect(() => {
+    if (docked) return
     const st = (window.history.state?.usr ?? {}) as Record<string, unknown>
     if (st.overlay) return
     pushed.current = true
@@ -55,6 +60,7 @@ export function Sheet({
 
   // tasto Indietro: la voce sparisce → chiudiamo
   useEffect(() => {
+    if (docked) return
     const overlay = !!(location.state as { overlay?: boolean } | null)?.overlay
     if (overlay) seen.current = true
     else if (seen.current && pushed.current) {
@@ -64,6 +70,7 @@ export function Sheet({
   }, [location, finish])
 
   useEffect(() => {
+    if (docked) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     window.addEventListener('keydown', onKey)
     document.body.classList.add('sheet-open')
@@ -101,6 +108,16 @@ export function Sheet({
       close()
     } else el.style.transform = ''
   }
+
+  if (docked)
+    return (
+      <aside className="sheet docked" aria-label={label}>
+        <button className="sheet-close" onClick={close} aria-label="Chiudi">
+          <X />
+        </button>
+        {children(close)}
+      </aside>
+    )
 
   return createPortal(
     <div className={`sheet-backdrop ${closing ? 'closing' : ''}`} onClick={close}>

@@ -1,7 +1,9 @@
 import { Camera, ChevronRight, FileSpreadsheet, Plus, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { CardsTable } from '../components/CardsTable'
 import type { Game } from '../db'
-import { SetRow } from '../components/common'
+import { SetRow, useWide } from '../components/common'
 import { SectionNav } from '../components/SectionNav'
 import { useCollectionSummary } from '../lib/summary'
 import { euro, GAME_LABEL } from '../lib/value'
@@ -11,12 +13,35 @@ const ORDER: Game[] = ['pokemon', 'magic', 'custom']
 /** Collezione → Carte: i set che stai collezionando */
 export function MyCards() {
   const sum = useCollectionSummary()
+  const wide = useWide()
+  const [view, setViewState] = useState<'set' | 'tabella'>(() => (localStorage.getItem('cards-view') === 'tabella' ? 'tabella' : 'set'))
+  const setView = (v: 'set' | 'tabella') => {
+    setViewState(v)
+    localStorage.setItem('cards-view', v)
+  }
   let i = 0
 
   return (
     <div className="page-pad">
       <SectionNav section="collezione" />
-      <h1 className="page-title">Carte</h1>
+      <div className="cards-title">
+        <h1 className="page-title">Carte</h1>
+        {wide && (
+          <div className="segmented" role="radiogroup" aria-label="Vista" style={{ width: 220 }}>
+            <span className="seg-pill" style={{ transform: `translateX(${view === 'tabella' ? 100 : 0}%)` }} />
+            <button role="radio" aria-checked={view === 'set'} className={view === 'set' ? 'active' : ''} onClick={() => setView('set')}>
+              Per set
+            </button>
+            <button role="radio" aria-checked={view === 'tabella'} className={view === 'tabella' ? 'active' : ''} onClick={() => setView('tabella')}>
+              Tabella
+            </button>
+          </div>
+        )}
+      </div>
+      {wide && view === 'tabella' ? (
+        <CardsTable />
+      ) : (
+        <>
 
       <div className="explore-top">
         <Link to="/cerca" className="global-search">
@@ -72,6 +97,9 @@ export function MyCards() {
             </section>
           )
         })}
+
+        </>
+      )}
 
       {sum && sum.sets.every((s) => s.unique === 0 && s.set.game !== 'custom') && (
         <div className="empty-state big-empty">

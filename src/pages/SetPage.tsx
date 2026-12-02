@@ -4,7 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec, Variant } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
-import { SearchInput, SetIcon, useCountUp } from '../components/common'
+import { SearchInput, SetIcon, useCountUp, useWide } from '../components/common'
 import { QuickBar } from '../components/QuickBar'
 import { addCustomCard, changeQty, clearSetCollection, deleteCustomSet, loadSetCards, refreshSetPrices, setSetLocation, updateCardByUser } from '../lib/catalog'
 import { applyChecklist, readChecklistFiles } from '../lib/checklistFile'
@@ -38,6 +38,7 @@ export function SetPage() {
   const [priceMode, setPriceMode] = useState(false) // prezzi a mano, tutti in elenco
   const [params, setParams] = useSearchParams()
   const [quick, setQuick] = useState(params.get('rapido') === '1')
+  const wide = useWide() // PC: griglia delle carte e scheda agganciata a destra
   useEffect(() => {
     if (params.get('rapido')) setParams({}, { replace: true })
   }, [params, setParams])
@@ -342,16 +343,52 @@ export function SetPage() {
               </button>
             </div>
           )}
-          <div className="checklist">
-            {filtered.map((c) => (
-              <CheckRow key={c.key} card={c} owned={owned.get(c.key)} onOpen={() => setOpen(c.key)} priceMode={priceMode} />
-            ))}
-            {filtered.length === 0 && cards.length > 0 && <p className="muted center">Nessuna carta.</p>}
-          </div>
+          {wide && !priceMode ? (
+            <div className="set-split">
+              <div className="set-grid-pc" role="list">
+                {filtered.map((c, i) => {
+                  const t = owned.get(c.key)?.total ?? 0
+                  return (
+                    <button
+                      key={c.key}
+                      role="listitem"
+                      className={`sg-card ${t ? 'have' : 'miss'} ${open === c.key ? 'sel' : ''}`}
+                      style={{ '--i': Math.min(i, 40) } as CSSProperties}
+                      onClick={() => setOpen(c.key)}
+                      aria-label={`${c.num} ${c.name}${t ? `, ne hai ${t}` : ', manca'}`}
+                      aria-pressed={open === c.key}
+                    >
+                      <CardImage card={c} />
+                      <span className="sg-num mono">{c.num}</span>
+                      {t > 1 && <span className="sg-dup mono">×{t}</span>}
+                    </button>
+                  )
+                })}
+                {filtered.length === 0 && cards.length > 0 && <p className="muted center">Nessuna carta.</p>}
+              </div>
+              <div className="set-dock">
+                {open ? (
+                  <CardSheet key={open} cardKey={open} docked onClose={() => setOpen(undefined)} onNav={nav} />
+                ) : (
+                  <div className="dock-empty">
+                    <span className="mono-label">Scheda</span>
+                    <p>Scegli una carta per vedere prezzo, copie, oracolo e dove si trova. Con le frecce ← → passi alla successiva.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="checklist">
+              {filtered.map((c) => (
+                <CheckRow key={c.key} card={c} owned={owned.get(c.key)} onOpen={() => setOpen(c.key)} priceMode={priceMode} />
+              ))}
+              {filtered.length === 0 && cards.length > 0 && <p className="muted center">Nessuna carta.</p>}
+            </div>
+          )}
         </>
       }
 
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} onNav={nav} />}
+      {open && !(wide && !priceMode) && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} onNav={nav} />}
       {quick && cards.length > 0 && (
         <QuickBar
           cards={cards}

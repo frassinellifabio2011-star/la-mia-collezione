@@ -144,3 +144,15 @@ export function ToastHost() {
     document.body,
   )
 }
+
+/** true su schermi larghi (PC): barra laterale, cruscotto, schede agganciate */
+export function useWide(query = '(min-width: 1000px)') {
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const fn = () => setWide(mq.matches)
+    mq.addEventListener('change', fn)
+    return () => mq.removeEventListener('change', fn)
+  }, [query])
+  return wide
+}

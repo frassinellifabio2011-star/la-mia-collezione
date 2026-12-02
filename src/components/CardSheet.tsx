@@ -18,7 +18,7 @@ import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
 
 /** Scheda di dettaglio di una carta (si apre dal basso) */
-export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void }) {
+export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void; docked?: boolean }) {
   const card = useLiveQuery(() => db.cards.get(cardKey), [cardKey])
   const owned = useLiveQuery(() => db.owned.get(cardKey), [cardKey])
   const set = useLiveQuery(() => (card ? db.sets.get(card.setKey) : undefined), [card?.setKey])
@@ -73,7 +73,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
   }
 
   return (
-    <Sheet label={card.name} onClose={onClose}>
+    <Sheet label={card.name} onClose={onClose} docked={docked}>
       {(close) => (
         <div className="sheet-body" key={card.key}>
           <div className="sheet-image">

@@ -1,14 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, Archive, Cloud, CloudOff, Loader2, Search } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { db, getMeta, type CardRec } from '../db'
+import { AlertTriangle, Archive, BookOpen, Cloud, CloudOff, Layers, Loader2, Plus, Radar, Search, ShoppingBag, Tags } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { getMeta } from '../db'
 import { useCollectionSummary } from '../lib/summary'
 import { useSyncStatus } from '../sync/sync'
-import { euro, timeAgo } from '../lib/value'
-import { CardImage } from './CardImage'
-import { CardSheet } from './CardSheet'
-import { idx, SetIcon, setUrl, useCountUp } from './common'
+import { timeAgo } from '../lib/value'
 
 const BACKUP_WARN_DAYS = 7
 
@@ -28,75 +24,41 @@ export function SidebarTop() {
   )
 }
 
-/** Parte bassa della barra laterale (solo PC): set in corso, valore, backup */
-export function SidebarBottom() {
+/** Strumenti della barra laterale (solo PC) */
+const TOOLS: { to: string; label: string; Icon: typeof Search }[] = [
+  { to: '/oracolo', label: 'Oracolo', Icon: Radar },
+  { to: '/temi', label: 'Collezioni a tema', Icon: Layers },
+  { to: '/raccoglitori', label: 'Raccoglitori', Icon: BookOpen },
+  { to: '/vendi', label: 'Vendi le doppie', Icon: Tags },
+  { to: '/fiera/lista', label: 'Lista per la fiera', Icon: ShoppingBag },
+]
+
+/** Parte bassa della barra laterale (solo PC): strumenti, Aggiungi, sincronizzazione o backup */
+export function SidebarBottom({ onAdd }: { onAdd: () => void }) {
   const sum = useCollectionSummary()
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackup'))
   const sync = useSyncStatus()
-  const value = useCountUp(sum?.value ?? 0, 900)
-  const [open, setOpen] = useState<string>()
-  // le ultime carte che hai aggiunto (le più recenti per prime)
-  const lastCards = useLiveQuery(async () => {
-    const owned = (await db.owned.toArray()).filter((o) => o.total > 0).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8)
-    return (await db.cards.bulkGet(owned.map((o) => o.cardKey))).filter(Boolean) as CardRec[]
-  })
-
-  const recent = (sum?.sets ?? [])
-    .filter((s) => s.unique > 0)
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 5)
-
+  const { pathname } = useLocation()
   const hasData = (sum?.copies ?? 0) > 0 || (sum?.uniques.length ?? 0) > 0
   const days = lastBackup ? (Date.now() - lastBackup) / 86400000 : Infinity
   const backupWarn = hasData && days > BACKUP_WARN_DAYS
 
   return (
     <>
-      {recent.length > 0 && (
-        <div className="side-section">
-          <div className="side-title">In corso</div>
-          {recent.map((s) => {
-            const pct = s.set.total ? Math.min(100, Math.round((s.unique / s.set.total) * 100)) : 0
-            return (
-              <Link key={s.set.key} to={setUrl(s.set.key)} className="side-set">
-                <SetIcon set={s.set} />
-                <span className="side-set-main">
-                  <span className="side-set-name">{s.set.name}</span>
-                  <span className="side-set-bar">
-                    <span style={{ width: `${pct}%` }} className={pct >= 100 ? 'done' : ''} />
-                  </span>
-                </span>
-                <span className="side-set-pct num">{pct}%</span>
-              </Link>
-            )
-          })}
-        </div>
-      )}
-
-      {lastCards && lastCards.length > 0 && (
-        <div className="side-section">
-          <div className="side-title">Ultime aggiunte</div>
-          <div className="side-cards">
-            {lastCards.map((c, i) => (
-              <button key={c.key} className="side-card" style={idx(i)} onClick={() => setOpen(c.key)} title={`${c.num} ${c.name}`}>
-                <CardImage card={c} />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+      <div className="side-section">
+        <div className="side-title">Strumenti</div>
+        {TOOLS.map(({ to, label, Icon }) => (
+          <Link key={to} to={to} className={`side-tool ${pathname.startsWith(to) ? 'on' : ''}`}>
+            <Icon />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </div>
 
       <div className="side-footer">
-        <Link to="/statistiche" className="side-value" title="Statistiche">
-          <span className="side-title">Valore collezione</span>
-          <span className="side-value-num num">{euro(value)}</span>
-          <span className="side-value-sub">
-            {(sum?.copies ?? 0).toLocaleString('it-IT')} carte
-            {sum?.uniques.length ? ` · ${sum.uniques.length} ${sum.uniques.length === 1 ? 'pezzo unico' : 'pezzi unici'}` : ''}
-          </span>
-        </Link>
+        <button className="side-add" onClick={onAdd}>
+          <Plus /> Aggiungi carte
+        </button>
         {sync.state !== 'off' ? (
           <Link to="/profilo" className={`side-backup ${sync.state === 'needs-auth' || sync.state === 'error' ? 'warn' : ''}`}>
             {sync.state === 'syncing' ? <Loader2 className="spin" /> : sync.state === 'idle' ? <Cloud /> : <CloudOff />}

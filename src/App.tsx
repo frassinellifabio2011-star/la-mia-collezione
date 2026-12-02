@@ -2,7 +2,7 @@ import { ArrowLeftRight, CircleUser, House, Library, Plus, WifiOff } from 'lucid
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
 import { HashRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AddSheet } from './components/AddSheet'
-import { BrandMark, ToastHost } from './components/common'
+import { BrandMark, ToastHost, useWide } from './components/common'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { applyUpdateIfReady, isChunkError, reloadOnce } from './lib/update'
 import { SidebarBottom, SidebarTop } from './components/Sidebar'
@@ -91,18 +91,6 @@ function useShortcuts() {
   }, [navigate])
 }
 
-/** true su schermi larghi (PC): lì la navigazione diventa una barra laterale */
-function useWide(query = '(min-width: 1000px)') {
-  const [wide, setWide] = useState(() => window.matchMedia(query).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(query)
-    const fn = () => setWide(mq.matches)
-    mq.addEventListener('change', fn)
-    return () => mq.removeEventListener('change', fn)
-  }, [query])
-  return wide
-}
-
 function Shell() {
   const location = useLocation()
   const online = useOnline()
@@ -119,7 +107,8 @@ function Shell() {
   const navStyle = {
     '--items': NAV.length,
     '--active': active,
-    '--pillpos': active < 2 ? active + 1 : active,
+    // sul PC "Aggiungi" sta in fondo alla barra (non tra le voci): la pillola salta solo la sua casella
+    '--pillpos': wide ? (active < 2 ? active : active - 1) : active < 2 ? active + 1 : active,
     '--pill': activeIdx < 0 ? 0 : 1,
   } as CSSProperties
 
@@ -153,7 +142,7 @@ function Shell() {
             ),
           )}
         </div>
-        {wide && <SidebarBottom />}
+        {wide && <SidebarBottom onAdd={() => setAdding(true)} />}
       </nav>
       <main>
         {!online && (
