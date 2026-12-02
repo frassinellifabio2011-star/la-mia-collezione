@@ -7,6 +7,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { buildDay, buildModel, rarityClass } from '../src/lib/oracle.ts'
+import { tcgdexFetch } from './tcgdex-fetch.mjs'
 
 const OUT = (process.env.OUT || 'dati') + '/oracolo'
 const API = 'https://api.tcgdex.net/v2/it'
@@ -22,7 +23,7 @@ let errors = 0
 async function get(path, tries = 8) {
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(API + path, { headers: { 'User-Agent': 'LaMiaCollezione-oracolo/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(20000) })
+      const r = await tcgdexFetch(API + path)
       if (r.ok) return await r.json()
       if (r.status === 404) return undefined
       if (errors++ < 5) console.log(`  TCGdex ${path}: ${r.status}`)

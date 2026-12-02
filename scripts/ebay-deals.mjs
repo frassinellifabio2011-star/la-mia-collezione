@@ -10,6 +10,7 @@
 import admin from 'firebase-admin'
 import webpush from 'web-push'
 import { buildQuery, limitFor, rejectReason, totalPrice } from './ebay-match.mjs'
+import { tcgdexFetch } from './tcgdex-fetch.mjs'
 
 const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env
 if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET) {
@@ -64,7 +65,7 @@ async function englishName(c) {
   let en
   for (let i = 0; i < 6 && en === undefined; i++) {
     try {
-      const r = await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(c.a)}`)
+      const r = await tcgdexFetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(c.a)}`)
       if (r.ok) en = (await r.json()).name
       else if (r.status === 404) break
     } catch {

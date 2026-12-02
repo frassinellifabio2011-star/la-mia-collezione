@@ -11,6 +11,7 @@
 // Segreti richiesti: FIREBASE_SERVICE_ACCOUNT (JSON), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
 import admin from 'firebase-admin'
 import webpush from 'web-push'
+import { tcgdexFetch } from './tcgdex-fetch.mjs'
 
 const MODE = process.env.MODE || ''
 const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')
@@ -85,7 +86,7 @@ function usdOf(tp) {
 async function tcgdex(url) {
   for (let i = 0; i < 8; i++) {
     try {
-      const r = await fetch(url)
+      const r = await tcgdexFetch(url)
       if (r.ok || r.status === 404) return r
     } catch {}
     await sleep(250 * (i + 1))
