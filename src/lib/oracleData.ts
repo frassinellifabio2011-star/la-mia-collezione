@@ -68,7 +68,7 @@ export function cardOracle(m: OracleModel | undefined, card: CardRec | undefined
   if (age < 0) return undefined
   // con lo storico della carta, l'oracolo tiene conto anche della sua tendenza propria
   const own = history?.length ? ownMomentum(history) : undefined
-  return { f: forecastCard(m, { price, age, cls, own }), price, age, cls }
+  return { f: forecastCard(m, { price, age, cls, own, set: set.id }), price, age, cls }
 }
 
 /** Data tra N giorni, a parole ("metà gennaio", "fine marzo") */

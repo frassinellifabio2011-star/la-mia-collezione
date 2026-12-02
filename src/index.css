@@ -9150,3 +9150,18 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.oracle-check {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.oracle-check p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}

@@ -4,9 +4,9 @@
 // 3. li aggiunge allo storico (un file per set) e ricostruisce il modello (src/lib/oracle.ts)
 // Tutto finisce nel ramo "dati" del repository, che l'app legge da raw.githubusercontent.com.
 // Uso: OUT=cartella node --experimental-strip-types scripts/oracolo.mjs
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { buildDay, buildModel, rarityClass } from '../src/lib/oracle.ts'
+import { buildDay, buildModel, predict28, rarityClass, score } from '../src/lib/oracle.ts'
 import { tcgdexFetch } from './tcgdex-fetch.mjs'
 
 const OUT = (process.env.OUT || 'dati') + '/oracolo'
@@ -115,11 +115,11 @@ for (const [setId, s] of Object.entries(catalog.sets)) {
     }
     const old28 = back(28)
     const old7 = back(7)
-    if (old28 > 0) samples.push({ cls, age: age - 14, d: Math.log(p.a7 / old28) / 28, span: 28 })
+    if (old28 > 0) samples.push({ cls, age: age - 14, d: Math.log(p.a7 / old28) / 28, span: 28, set: setId })
     else {
-      if (old7 > 0) samples.push({ cls, age: age - 3.5, d: Math.log(p.a7 / old7) / 7, span: 7 })
+      if (old7 > 0) samples.push({ cls, age: age - 3.5, d: Math.log(p.a7 / old7) / 7, span: 7, set: setId })
       // dal primo giorno: media 7 giorni contro media 30 giorni (centri distanti ~11,5 giorni)
-      if (p.a30 >= 1 && age >= 12) samples.push({ cls, age: age - 9, d: Math.log(p.a7 / p.a30) / 11.5, span: 11.5 })
+      if (p.a30 >= 1 && age >= 12) samples.push({ cls, age: age - 9, d: Math.log(p.a7 / p.a30) / 11.5, span: 11.5, set: setId })
     }
   }
   // tiene al massimo KEEP_DAYS giorni
@@ -137,8 +137,51 @@ const days = await readJson(OUT + '/giorni.json', {})
 days[today] = buildDay(samples)
 for (const d of Object.keys(days).sort().slice(0, -KEEP_DAYS)) delete days[d]
 await writeFile(OUT + '/giorni.json', JSON.stringify(days))
-const model = { ...buildModel(days, historyDays, today), sets: Object.keys(catalog.sets).length }
+let model = { ...buildModel(days, historyDays, today), sets: Object.keys(catalog.sets).length }
+
+// ---------- verifica: le previsioni di 28 giorni fa contro i prezzi di oggi ----------
+await mkdir(OUT + '/previsioni', { recursive: true })
+const verifica = await readJson(OUT + '/verifica.json', {})
+const ago28 = new Date(new Date(today).getTime() - 28 * DAY).toLocaleDateString('sv-SE')
+const old = await readJson(`${OUT}/previsioni/${ago28}.json`, null)
+if (old) {
+  const pairs = []
+  for (const [id, [then, pred]] of Object.entries(old)) {
+    const now = prices.get(id)?.a7
+    if (now > 0 && then > 0) pairs.push({ pred, real: Math.log(now / then) })
+  }
+  if (pairs.length) verifica[ago28] = score(pairs)
+}
+for (const d of Object.keys(verifica).sort().slice(0, -60)) delete verifica[d]
+await writeFile(OUT + '/verifica.json', JSON.stringify(verifica))
+// ultime 30 verifiche, pesate per numero di previsioni
+const recent = Object.values(verifica).slice(-30)
+const N = recent.reduce((a, v) => a + v.n, 0)
+if (N) {
+  const HN = recent.reduce((a, v) => a + v.hitN, 0)
+  model.accuracy = {
+    n: N,
+    skill: Math.round((recent.reduce((a, v) => a + v.skill * v.n, 0) / N) * 1000) / 1000,
+    hit: HN ? Math.round((recent.reduce((a, v) => a + v.hit * v.hitN, 0) / HN) * 1000) / 1000 : 0,
+    hitN: HN,
+  }
+}
+
+// previsioni di oggi, da verificare tra 28 giorni
+const todayPred = {}
+for (const [setId, s] of Object.entries(catalog.sets)) {
+  const age = Math.round((new Date(today).getTime() - new Date(s.release).getTime()) / DAY)
+  for (const id of s.cards) {
+    const p = prices.get(id)
+    const cls = catalog.cards[id]?.c
+    if (!p || !cls || !(p.a7 >= 1)) continue
+    todayPred[id] = [p.a7, Math.round(predict28(model, { price: p.a7, age, cls, set: setId }) * 10000) / 10000]
+  }
+}
+await writeFile(`${OUT}/previsioni/${today}.json`, JSON.stringify(todayPred))
+for (const f of await readdir(OUT + '/previsioni')) if (f.replace('.json', '') < new Date(new Date(today).getTime() - 40 * DAY).toLocaleDateString('sv-SE')) await unlink(`${OUT}/previsioni/${f}`)
 await writeFile(`${OUT}/modello.json`, JSON.stringify(model))
 await writeFile(`${OUT}/catalogo.json`, JSON.stringify(catalog))
+console.log(`Verifica: ${model.accuracy ? `${model.accuracy.n} previsioni, bravura ${model.accuracy.skill}, direzione giusta ${Math.round(model.accuracy.hit * 100)}%` : 'parte tra 28 giorni'}`)
 console.log(`Modello: ${model.cards} misure, ${historyDays} giorni di storico, mercato ${(Math.expm1(model.market * 30) * 100).toFixed(1)}% al mese`)
 for (const [c, d] of Object.entries(model.cls)) console.log(`  ${c}: ${d.map((x) => x[0]).join(' ')}`)

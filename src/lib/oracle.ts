@@ -45,6 +45,7 @@ export interface Sample {
   age: number // età del set (giorni) a metà del periodo misurato
   d: number // variazione giornaliera del logaritmo del prezzo
   span: number // su quanti giorni è misurata la variazione (11,5 / 7 / 28)
+  set?: string // set della carta (per l'effetto del set)
 }
 
 /** Riassunto di un giorno: movimento del mercato e, per famiglia ed età, lo scarto dal mercato */
@@ -54,6 +55,15 @@ export interface DayAgg {
   n: number
   all: Cell[]
   cls: Partial<Record<RarityClass, Cell[]>>
+  sets?: Record<string, [n: number, dev: number]> // per set: scarto mediano dalla curva della sua età
+}
+
+/** Quanto ci ha preso l'oracolo: previsioni a 28 giorni confrontate con i prezzi veri */
+export interface Accuracy {
+  n: number // previsioni verificate
+  skill: number // 1 − errore oracolo / errore di "resta uguale" (0 = come tirare a indovinare, 1 = perfetto)
+  hit: number // direzione indovinata (su o giù), tra le previsioni con un movimento chiaro
+  hitN: number
 }
 
 export interface OracleModel {
@@ -65,6 +75,8 @@ export interface OracleModel {
   market: number // movimento recente del mercato (al giorno)
   all: Cell[]
   cls: Partial<Record<RarityClass, Cell[]>>
+  setFx?: Record<string, [n: number, dev: number]> // effetto dei set (recente)
+  accuracy?: Accuracy
 }
 
 function quantile(sorted: number[], q: number) {
@@ -99,7 +111,18 @@ export function buildDay(samples: Sample[]): DayAgg {
     const mine = ok.filter((s) => s.cls === c)
     if (mine.length) cls[c] = cells(mine, m)
   }
-  return { m: round(m), n: ok.length, all: cells(ok, m), cls }
+  const all = cells(ok, m)
+  // effetto del set: di quanto le sue carte si muovono rispetto alla curva tipica della loro età
+  const groups = new Map<string, number[]>()
+  for (const x of ok) {
+    if (!x.set) continue
+    const cell = cls[x.cls]?.[bucketOf(x.age)] ?? all[bucketOf(x.age)]
+    const dev = x.d - m - (cell?.[1] ?? 0)
+    groups.set(x.set, [...(groups.get(x.set) ?? []), dev])
+  }
+  const sets: DayAgg['sets'] = {}
+  for (const [k, v] of groups) if (v.length >= 3) sets[k] = [v.length, round(quantile(v.sort((a, b) => a - b), 0.5))]
+  return { m: round(m), n: ok.length, all, cls, sets }
 }
 
 /** Unisce i giorni raccolti: media degli scarti pesata per il numero di carte */
@@ -139,7 +162,31 @@ export function buildModel(daysAgg: Record<string, DayAgg>, historyDays: number,
     market: round(last7.reduce((a, x) => a + x.m, 0) / Math.max(1, last7.length)),
     all: merge(aggs.map((a) => a.all)),
     cls,
+    setFx: mergeSets(aggs.slice(-30)),
   }
+}
+
+/** Effetto dei set negli ultimi 30 giorni raccolti (pesato per numero di carte) */
+function mergeSets(aggs: DayAgg[]) {
+  const acc = new Map<string, [number, number, number]>() // somma n, somma n·dev, giorni
+  for (const a of aggs)
+    for (const [k, [n, dev]] of Object.entries(a.sets ?? {})) {
+      const x = acc.get(k) ?? [0, 0, 0]
+      acc.set(k, [x[0] + n, x[1] + n * dev, x[2] + 1])
+    }
+  const out: Record<string, [number, number]> = {}
+  for (const [k, [n, sum, days]] of acc) out[k] = [Math.round(n / days), round(sum / n)]
+  return out
+}
+
+/**
+ * Quanto fidarsi delle curve, dalla verifica delle previsioni passate:
+ * senza verifica 1; se l'oracolo sbaglia più di "resta uguale" scende fino a 0,3; se ci prende sale fino a 1,3
+ */
+export function trustOf(m: OracleModel) {
+  const a = m.accuracy
+  if (!a || a.n < 200) return 1
+  return Math.max(0.3, Math.min(1.3, 1 + a.skill * 2))
 }
 
 const K = 15 // sotto le 15 carte l'effetto dell'età viene ridotto (prudenza)
@@ -153,7 +200,7 @@ function relAt(m: OracleModel, cls: RarityClass | undefined, age: number) {
   const pick = c && c[0] >= 5 ? c : a
   const n = pick?.[0] ?? 0
   // prudenza: poche carte simili o pochi giorni raccolti → l'effetto dell'età conta poco
-  const shrink = (n / (n + K)) * ((m.days + 7) / (m.days + 37))
+  const shrink = (n / (n + K)) * ((m.days + 7) / (m.days + 37)) * trustOf(m)
   return { d: (pick?.[1] ?? 0) * shrink, sd: Math.max(0.01, pick?.[2] || SD_DEFAULT), n }
 }
 
@@ -174,7 +221,10 @@ const HORIZON = 182
 const MARKET_FADE = 30 // il movimento di tutto il mercato si esaurisce in circa un mese
 
 /** Previsione per una carta: prezzo di oggi, età del set, famiglia di rarità */
-export function forecastCard(m: OracleModel, card: { price: number; age: number; cls?: RarityClass; own?: { d: number; w: number } }): Forecast {
+export function forecastCard(m: OracleModel, card: { price: number; age: number; cls?: RarityClass; own?: { d: number; w: number }; set?: string }): Forecast {
+  // effetto del set: pesa in base alle carte misurate e si esaurisce in circa due mesi
+  const fx = card.set ? m.setFx?.[card.set] : undefined
+  const setD = fx ? fx[1] * (fx[0] / (fx[0] + 20)) * ((m.days + 7) / (m.days + 37)) * trustOf(m) : 0
   let cum = 0
   let varSum = 0
   const curve: Forecast['curve'] = [{ t: 0, e: card.price, lo: card.price, hi: card.price }]
@@ -188,7 +238,7 @@ export function forecastCard(m: OracleModel, card: { price: number; age: number;
     const k = relAt(m, card.cls, card.age + t)
     // la tendenza propria della carta (se ne ha una vera) pesa all'inizio e si esaurisce in ~6 settimane
     const own = card.own ? card.own.w * card.own.d * Math.exp(-t / 45) : 0
-    cum += k.d + m.market * Math.exp(-t / MARKET_FADE) * (1 - (card.own?.w ?? 0)) + own
+    cum += k.d + m.market * Math.exp(-t / MARKET_FADE) * (1 - (card.own?.w ?? 0)) + own + setD * Math.exp(-t / 60)
     varSum += k.sd * k.sd
     const e = card.price * Math.exp(cum)
     if (e < minE) [minE, minT] = [e, t]
@@ -211,7 +261,8 @@ export function forecastCard(m: OracleModel, card: { price: number; age: number;
   // stesse soglie dell'acquisto: un consiglio solo per movimenti di almeno il 10%
   const sell = maxPct > 0 && maxT >= 21 && clear(maxPct, maxT, 0.12) ? 'tieni' : pct90 < 0 && clear(pct90, 90, 0.1) ? 'vendi' : 'stabile'
   // più storico vero e più carte simili = più fiducia
-  const confidence = m.days >= 60 && n >= 40 ? 'alta' : m.days >= 21 && n >= 15 ? 'media' : 'bassa'
+  const verified = m.accuracy && m.accuracy.n >= 200 ? m.accuracy.skill : undefined
+  const confidence = verified != null && verified <= 0 ? 'bassa' : m.days >= 60 && n >= 40 ? 'alta' : m.days >= 21 && n >= 15 ? 'media' : 'bassa'
   return { curve, verdict, sell, waitDays: verdict === 'aspetta' ? minT : undefined, minPct, maxPct, maxDays: maxT || undefined, pct90, confidence, samples: n }
 }
 
@@ -238,3 +289,29 @@ export function typicalCurve(m: OracleModel, cls: RarityClass, maxAge = 730, ste
 
 /** Quanti campioni ha una famiglia (per mostrare solo quelle con dati) */
 export const classSamples = (m: OracleModel, cls: RarityClass) => (m.cls[cls] ?? []).reduce((a, c) => a + c[0], 0)
+
+// ---------- verifica delle previsioni ----------
+
+/** Previsione a 28 giorni (variazione del logaritmo) da salvare oggi per verificarla tra 4 settimane */
+export function predict28(m: OracleModel, card: { price: number; age: number; cls?: RarityClass; set?: string }) {
+  const f = forecastCard(m, card)
+  const p = f.curve.find((c) => c.t === 28)
+  return p ? Math.log(p.e / card.price) : 0
+}
+
+/** Confronta le previsioni di 28 giorni fa con il cambiamento vero */
+export function score(pairs: { pred: number; real: number }[]): Accuracy {
+  let errO = 0
+  let err0 = 0
+  let hit = 0
+  let hitN = 0
+  for (const { pred, real } of pairs) {
+    errO += Math.abs(real - pred)
+    err0 += Math.abs(real)
+    if (Math.abs(pred) >= 0.03 && Math.abs(real) >= 0.01) {
+      hitN++
+      if (Math.sign(pred) === Math.sign(real)) hit++
+    }
+  }
+  return { n: pairs.length, skill: err0 ? round(1 - errO / err0) : 0, hit: hitN ? round(hit / hitN) : 0, hitN }
+}
