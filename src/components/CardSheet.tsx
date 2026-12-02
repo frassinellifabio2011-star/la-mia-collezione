@@ -169,7 +169,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
               </div>
               {card.game !== 'custom' && (
                 <p className="muted small" style={{ marginTop: 6 }}>
-                  Tendenza Cardmarket · aggiornato {timeAgo(card.priceAt)}
+                  {card.priceSrc === 'tcgplayer' ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : 'Tendenza Cardmarket'} · aggiornato {timeAgo(card.priceAt)}
                   {card.manualPrice != null ? ' · stai usando il prezzo manuale' : ''}
                 </p>
               )}

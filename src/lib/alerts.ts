@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { db, getMeta, setMeta, type CardRec } from '../db'
 import { docId, readMyDoc, readPublic, saveMyDoc } from './cloud'
+import { fitVariant } from './value'
 
 export const VAPID_PUBLIC = 'BHypXF-FBfBQLonvz1CzPi0kK1TGDkuxSugZjihF0rwKAtB6cOZuvF8S3PEljR9a65ZcoOa46hQPrdP43dEY1mw'
 
@@ -79,7 +80,7 @@ export async function pullPrices() {
     const card = await db.cards.get(key)
     const at = new Date(last.d + 'T08:00:00').getTime()
     if (card && card.manualPrice == null && (!card.priceAt || card.priceAt < at)) {
-      await db.cards.update(key, { prices: { ...(card.prices ?? {}), normal: last.p }, priceAt: at })
+      await db.cards.update(key, { prices: { ...(card.prices ?? {}), [fitVariant(card, 'normal')]: last.p }, priceAt: at })
     }
   }
 }

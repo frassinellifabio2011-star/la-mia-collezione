@@ -5,10 +5,11 @@
 import { useSyncExternalStore } from 'react'
 import { db, type CardRec } from '../db'
 import { loadSetCards, refreshCard } from './catalog'
+import { PRICE_V } from '../sources/pokemon'
 
 const DAY = 24 * 3600 * 1000
 // senza l'elenco delle versioni la carta va riscaricata comunque (una volta sola)
-const fresh = (c: CardRec) => !!c.variants && (c.manualPrice != null || (c.priceAt != null && Date.now() - c.priceAt < DAY))
+const fresh = (c: CardRec) => !!c.variants && (c.game !== 'pokemon' || (c.priceV ?? 0) >= PRICE_V) && (c.manualPrice != null || (c.priceAt != null && Date.now() - c.priceAt < DAY))
 
 // ---------- stato, per la barra "Aggiorno i prezzi…" ----------
 interface Status {

@@ -95,13 +95,48 @@ interface TCardFull {
   illustrator?: string
   pricing?: {
     cardmarket?: Record<string, number | string | null | undefined>
+    tcgplayer?: Record<string, { marketPrice?: number | null; midPrice?: number | null } | string | null>
   }
+}
+
+/** Sale quando cambia il modo di calcolare i prezzi: le carte già scaricate vengono riaggiornate */
+export const PRICE_V = 2
+
+/** Prezzo TCGplayer (USA, in dollari) della carta così com'è stampata */
+function usdOf(tp: NonNullable<TCardFull['pricing']>['tcgplayer']): number | undefined {
+  if (!tp) return undefined
+  for (const k of ['holofoil', 'normal', 'unlimitedHolofoil', '1stEditionHolofoil', 'reverseHolofoil']) {
+    const o = tp[k]
+    if (o && typeof o === 'object') {
+      const v = num(o.marketPrice) ?? num(o.midPrice)
+      if (v) return v
+    }
+  }
+  return undefined
+}
+
+/**
+ * Il prezzo Cardmarket è sbagliato? TCGdex a volte collega più carte dello stesso set
+ * allo stesso prodotto Cardmarket (es. i tre Mega Rayquaza-ex di Dominio Delta tutti a 2 €).
+ * Lo capiamo se TCGplayer dice che la carta vale molto di più (oltre 4 volte).
+ */
+export function cardmarketLooksWrong(eurCm: number | undefined, usd: number | undefined, rate: number) {
+  if (!usd) return false
+  if (!eurCm) return true
+  return (usd * rate) / eurCm > 4 && usd * rate > 3
+}
+
+/** Prezzi in € presi da TCGplayer, per tutte le versioni che esistono */
+export function usdPrices(variants: Variant[] | undefined, usd: number, rate: number): Partial<Record<Variant, number>> {
+  const eur = Math.round(usd * rate * 100) / 100
+  const vs: Variant[] = variants?.length ? variants : ['normal', 'reverse', 'holo']
+  return Object.fromEntries(vs.map((v) => [v, eur]))
 }
 
 const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined)
 
 /** Scarica rarità e prezzi Cardmarket di una singola carta */
-export async function fetchPokemonCardDetails(card: CardRec): Promise<Partial<CardRec>> {
+export async function fetchPokemonCardDetails(card: CardRec, rate = 0.92): Promise<Partial<CardRec>> {
   const c = await get<TCardFull>(`/cards/${encodeURIComponent(card.apiId)}`)
   const cm = c.pricing?.cardmarket
   // versioni stampate davvero (vuoto = TCGdex non lo sa)
@@ -117,6 +152,12 @@ export async function fetchPokemonCardDetails(card: CardRec): Promise<Partial<Ca
     if (base && (!known || variants.includes('holo'))) prices.holo = known ? base : (rev ?? base)
     if ((rev ?? base) && (!known || variants.includes('reverse'))) prices.reverse = rev ?? base
   }
+  const usd = usdOf(c.pricing?.tcgplayer)
+  const cmId = num(cm?.idProduct)
+  const base = cm ? (num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)) : undefined
+  if (cardmarketLooksWrong(base, usd, rate)) {
+    return { rarity: c.rarity, variants, prices: usdPrices(variants, usd!, rate), market: undefined, cmId, usd, priceSrc: 'tcgplayer', priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  }
   const market = cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined
-  return { rarity: c.rarity, variants, prices, market, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  return { rarity: c.rarity, variants, prices, market, cmId, usd, priceSrc: undefined, priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
 }

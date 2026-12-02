@@ -43,6 +43,10 @@ export interface CardRec {
   prices?: Partial<Record<Variant, number>> // prezzi di mercato in €
   variants?: Variant[] // versioni che esistono davvero (vuoto = non si sa: le mostriamo tutte)
   priceAt?: number // quando abbiamo aggiornato i prezzi
+  cmId?: number // prodotto Cardmarket a cui TCGdex collega la carta
+  usd?: number // prezzo TCGplayer (USA) in dollari, per controllo
+  priceV?: number // versione del calcolo del prezzo: se è vecchia, la carta si riscarica
+  priceSrc?: 'tcgplayer' // prezzo preso da TCGplayer perché Cardmarket è collegato alla carta sbagliata
   marketUrl?: string // link diretto a Cardmarket se disponibile
   market?: { low?: number; avg1?: number; avg7?: number; avg30?: number } // dati Cardmarket (Pokémon)
   manualPrice?: number // prezzo inserito a mano (ha la precedenza)

@@ -67,14 +67,32 @@ for (const u of users) for (const c of u.watch ?? []) if (c?.k && c.g !== 'custo
 console.log(`Carte da controllare: ${cards.size}`)
 
 // ---------- 2. prezzi di oggi ----------
+// cambio dollaro → euro, per le carte che TCGdex collega al prodotto Cardmarket sbagliato
+let rate = 0.92
+try {
+  const r = (await (await fetch('https://api.frankfurter.dev/v1/latest?from=USD&to=EUR')).json())?.rates?.EUR
+  if (r > 0.5 && r < 1.5) rate = r
+} catch {}
+const pos = (x) => (typeof x === 'number' && x > 0 ? x : undefined)
+function usdOf(tp) {
+  for (const k of ['holofoil', 'normal', 'unlimitedHolofoil', '1stEditionHolofoil', 'reverseHolofoil']) {
+    const v = pos(tp?.[k]?.marketPrice) ?? pos(tp?.[k]?.midPrice)
+    if (v) return v
+  }
+}
+
 async function priceOf(c) {
   try {
     if (c.g === 'pokemon') {
       const r = await fetch(`https://api.tcgdex.net/v2/it/cards/${encodeURIComponent(c.a)}`)
       if (!r.ok) return undefined
-      const cm = (await r.json()).pricing?.cardmarket ?? {}
+      const pricing = (await r.json()).pricing ?? {}
+      const cm = pricing.cardmarket ?? {}
+      const usd = usdOf(pricing.tcgplayer)
       const v = [cm.trend, cm.avg30, cm.avg].find((x) => typeof x === 'number' && x > 0)
-      return v ? { p: v, avg30: cm.avg30 > 0 ? cm.avg30 : undefined } : undefined
+      // stessa regola dell'app: TCGplayer vale oltre 4 volte di più → Cardmarket è la carta sbagliata
+      if (usd && (!v || ((usd * rate) / v > 4 && usd * rate > 3))) return { p: Math.round(usd * rate * 100) / 100, usd, cm: pos(cm.idProduct) }
+      return v ? { p: v, avg30: cm.avg30 > 0 ? cm.avg30 : undefined, usd, cm: pos(cm.idProduct) } : undefined
     }
     if (c.g === 'magic') {
       await sleep(110) // Scryfall chiede al massimo 10 richieste al secondo
@@ -94,6 +112,15 @@ for (let i = 0; i < list.length; i += 6) {
   const batch = list.slice(i, i + 6)
   const res = await Promise.all(batch.map(priceOf))
   batch.forEach((c, j) => res[j] && todayPrice.set(c.k, res[j]))
+}
+// più carte dello stesso set sullo stesso prodotto Cardmarket: solo la prima (la più comune) lo tiene
+const firstOf = new Map()
+for (const c of [...list].sort((a, b) => a.a.localeCompare(b.a, 'en', { numeric: true }))) {
+  const t = todayPrice.get(c.k)
+  if (!t?.cm || c.g !== 'pokemon') continue
+  const id = c.a.slice(0, c.a.lastIndexOf('-')) + ':' + t.cm
+  if (!firstOf.has(id)) firstOf.set(id, c.k)
+  else if (t.usd) todayPrice.set(c.k, { p: Math.round(t.usd * rate * 100) / 100 })
 }
 console.log(`Prezzi trovati: ${todayPrice.size}`)
 

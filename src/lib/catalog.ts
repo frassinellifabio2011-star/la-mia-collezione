@@ -3,7 +3,7 @@ import { addTombstones, db, getMeta, setMeta, type CardRec, type CopyLot, type G
 import { showToast, haptic } from './toast'
 import { fitVariant, VARIANT_LABEL, VARIANTS } from './value'
 import { fetchMagicCardDetails, fetchMagicSetCards, fetchMagicSets } from '../sources/magic'
-import { fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets } from '../sources/pokemon'
+import { fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets, PRICE_V, usdPrices } from '../sources/pokemon'
 
 const WEEK = 7 * 24 * 3600 * 1000
 const DAY = 24 * 3600 * 1000
@@ -50,6 +50,10 @@ export async function loadSetCards(setKey: string, force = false) {
       userAt: o.userAt,
       market: c.market ?? o.market,
       variants: c.variants ?? o.variants,
+      cmId: o.cmId,
+      usd: o.usd,
+      priceSrc: o.priceSrc,
+      priceV: o.priceV,
     }
   })
   await db.transaction('rw', db.cards, db.sets, async () => {
@@ -73,8 +77,37 @@ export async function loadSetCards(setKey: string, force = false) {
   }
 }
 
-async function cardDetails(card: CardRec) {
-  if (card.game === 'pokemon') return fetchPokemonCardDetails(card)
+/** Cambio dollaro → euro (BCE, aggiornato una volta al giorno) */
+let rateMem: number | undefined
+export async function usdRate(): Promise<number> {
+  if (rateMem) return rateMem
+  const saved = await getMeta<{ r: number; at: number }>('usdEur')
+  if (saved && Date.now() - saved.at < DAY) return (rateMem = saved.r)
+  try {
+    const res = await fetch('https://api.frankfurter.dev/v1/latest?from=USD&to=EUR')
+    const r = (await res.json())?.rates?.EUR
+    if (typeof r === 'number' && r > 0.5 && r < 1.5) {
+      await setMeta('usdEur', { r, at: Date.now() })
+      return (rateMem = r)
+    }
+  } catch {
+    /* offline: va bene il cambio salvato o quello di riserva */
+  }
+  return saved?.r ?? 0.92
+}
+
+async function cardDetails(card: CardRec): Promise<Partial<CardRec>> {
+  if (card.game === 'pokemon') {
+    const rate = await usdRate()
+    const upd = await fetchPokemonCardDetails(card, rate)
+    // un'altra carta dello stesso set (più comune) usa già lo stesso prodotto Cardmarket:
+    // il prezzo è il suo, non di questa carta → usiamo TCGplayer
+    if (upd.cmId && upd.usd && upd.priceSrc !== 'tcgplayer') {
+      const twin = (await db.cards.where('setKey').equals(card.setKey).toArray()).some((c) => c.key !== card.key && c.cmId === upd.cmId && c.idx < card.idx)
+      if (twin) return { ...upd, prices: usdPrices(upd.variants, upd.usd, rate), market: undefined, priceSrc: 'tcgplayer' }
+    }
+    return upd
+  }
   if (card.game === 'magic') return fetchMagicCardDetails(card)
   return {}
 }
@@ -83,8 +116,10 @@ async function cardDetails(card: CardRec) {
 export async function refreshCard(cardKey: string, force = false) {
   const card = await db.cards.get(cardKey)
   if (!card || card.game === 'custom') return
-  if (!force && card.priceAt && card.variants && Date.now() - card.priceAt < DAY) return
+  if (!force && card.priceAt && card.variants && (card.game !== 'pokemon' || (card.priceV ?? 0) >= PRICE_V) && Date.now() - card.priceAt < DAY) return
   const upd = await cardDetails(card)
+  // cambia la fonte del prezzo: lo storico vecchio era di un'altra carta, si ricomincia
+  if (card.game === 'pokemon' && card.priceAt && (card.priceSrc ?? '') !== (upd.priceSrc ?? '')) await db.prices.delete(cardKey)
   await db.cards.update(cardKey, upd)
   if (upd.variants) await fixOwnedVariants({ ...card, ...upd })
   const p = upd.prices?.normal ?? Object.values(upd.prices ?? {}).find((x) => x != null)
