@@ -83,8 +83,8 @@ export interface OwnedRec {
   updatedAt: number
 }
 
-/** Pezzo unico: sketch card, alterazione o altro esemplare irripetibile */
-export type UniqueKind = 'sketch' | 'alterazione' | 'sigillato' | 'altro'
+/** Pezzo unico: sketch card, alterazione, custom, artist proof o altro esemplare irripetibile */
+export type UniqueKind = 'sketch' | 'alterazione' | 'custom' | 'artistproof' | 'sigillato' | 'altro'
 export interface UniqueRec {
   key: string // "unique:abc123"
   kind: UniqueKind

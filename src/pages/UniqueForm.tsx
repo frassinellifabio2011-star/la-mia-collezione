@@ -7,7 +7,15 @@ import { showToast } from '../lib/toast'
 import { KIND_LABEL, saveUnique, savePhoto } from '../lib/uniques'
 import { LOCATIONS_LIST_ID } from '../lib/locations'
 
-const KINDS: UniqueKind[] = ['sketch', 'alterazione', 'altro']
+const TITLE_HINT: Record<UniqueKind, string> = {
+  sketch: 'es. Cuphead – sketch a china',
+  alterazione: 'es. Charizard full art alterato',
+  custom: 'es. Umbreon custom full art',
+  artistproof: 'es. Mew – artist proof',
+  sigillato: 'es. Elite Trainer Box 151',
+  altro: 'es. Cuphead – sketch a china',
+}
+const KINDS: UniqueKind[] = ['sketch', 'alterazione', 'custom', 'artistproof', 'altro']
 
 const toNum = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')) || 0)
 
@@ -122,10 +130,16 @@ export function UniqueForm() {
         </div>
       </header>
 
-      <div className={`segmented ${kinds.length === 4 ? 'four' : 'three'}`} style={{ marginBottom: 18 }}>
-        <span className="seg-pill" style={{ transform: `translateX(${kinds.indexOf(kind) * 100}%)` }} />
+      <div className="kind-picker" role="radiogroup" aria-label="Tipo di pezzo">
         {kinds.map((k) => (
-          <button key={k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
+          <button key={k} type="button" role="radio" aria-checked={kind === k} className={`chip ${kind === k ? 'active' : ''}`}
+            onClick={() => {
+              setKind(k)
+              // gli artist proof hanno una numerazione loro (es. AP 3/10): via l'1/1 proposto
+              if (k === 'artistproof' && edition === '1/1') setEdition('')
+              if (k !== 'artistproof' && edition === '') setEdition('1/1')
+            }}
+          >
             {k === 'sketch' ? 'Sketch' : KIND_LABEL[k]}
           </button>
         ))}
@@ -175,7 +189,7 @@ export function UniqueForm() {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={kind === 'alterazione' ? 'es. Charizard full art alterato' : kind === 'sigillato' ? 'es. Elite Trainer Box 151' : 'es. Cuphead – sketch a china'}
+          placeholder={TITLE_HINT[kind]}
         />
       </label>
 
@@ -197,9 +211,9 @@ export function UniqueForm() {
         </label>
       )}
 
-      {kind === 'alterazione' && (
+      {(kind === 'alterazione' || kind === 'custom' || kind === 'artistproof') && (
         <label className="field">
-          <span>Carta originale</span>
+          <span>{kind === 'alterazione' ? 'Carta originale' : 'Carta di riferimento (facoltativa)'}</span>
           <input value={baseCard} onChange={(e) => setBaseCard(e.target.value)} placeholder="es. Charizard ex 199/165 – 151" />
         </label>
       )}
@@ -207,7 +221,7 @@ export function UniqueForm() {
       <div className="two-col">
         <label className="field">
           <span>Numerazione</span>
-          <input value={edition} onChange={(e) => setEdition(e.target.value)} placeholder="1/1" />
+          <input value={edition} onChange={(e) => setEdition(e.target.value)} placeholder={kind === 'artistproof' ? 'es. AP 3/10' : '1/1'} />
         </label>
         <label className="field">
           <span>Data acquisto</span>

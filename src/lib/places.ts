@@ -33,7 +33,7 @@ export interface Place {
 export const PLACES: Place[] = [
   { label: 'Carte', to: '/carte', Icon: Layers, hint: 'I set che collezioni', words: 'set pokemon magic collezione album' },
   { label: 'Blu-ray', to: '/bluray', Icon: Clapperboard, hint: 'Film, 4K e DVD', words: 'film dvd 4k videoteca' },
-  { label: 'Pezzi unici', to: '/unici', Icon: Brush, hint: 'Sketch card e alterazioni', words: 'sketch alterazioni sigillati unici' },
+  { label: 'Pezzi unici', to: '/unici', Icon: Brush, hint: 'Sketch, alterazioni, custom, artist proof', words: 'sketch alterazioni custom artist proof ap sigillati unici' },
   { label: 'Raccoglitori', to: '/raccoglitori', Icon: Library, hint: 'Sfoglia e sistema le tasche', words: 'binder album pagine tasche cel' },
   { label: 'Mancolista', to: '/liste', Icon: ListChecks, hint: 'Le carte che ti mancano', words: 'mancanti cerco manca' },
   { label: 'Doppie', to: '/liste?tab=doppie', Icon: ArrowLeftRight, hint: 'Copie da scambiare o vendere', words: 'doppioni scambiabili vendere' },

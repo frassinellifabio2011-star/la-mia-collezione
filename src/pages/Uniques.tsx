@@ -41,7 +41,7 @@ export function Uniques() {
       <SectionNav section="collezione" />
       <header className="uniques-head">
         <div>
-          <div className="eyebrow">Sketch e alterazioni</div>
+          <div className="eyebrow">Esemplari irripetibili</div>
           <h1>Pezzi unici</h1>
         </div>
         <Link to="/unici/nuovo" className="btn">
@@ -72,7 +72,7 @@ export function Uniques() {
           <Brush className="empty-icon" />
           <h2>La tua galleria di pezzi unici</h2>
           <p>
-            Fotografa le tue sketch card e le carte alterate: fronte, retro, artista e valore. Ognuna avrà la sua
+            Fotografa le tue sketch card, le alterazioni, le custom e gli artist proof: fronte, retro, artista e valore. Ognuna avrà la sua
             scheda, come in una galleria.
           </p>
           <Link to="/unici/nuovo" className="btn">
@@ -84,8 +84,8 @@ export function Uniques() {
 
       {all && all.length > 0 && (
         <>
-          <div className="row gap wrap filters" style={{ marginTop: 18 }}>
-            {(['all', 'sketch', 'alterazione', 'altro', ...(counts('sigillato') ? ['sigillato'] : [])] as Filter[]).map((f) => (
+          <div className="row gap wrap filters uniques-filters" style={{ marginTop: 18 }}>
+            {(['all', 'sketch', 'alterazione', 'custom', 'artistproof', 'altro', ...(counts('sigillato') ? ['sigillato'] : [])] as Filter[]).map((f) => (
               <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
                 {f === 'all' ? 'Tutti' : KIND_LABEL[f]}
               </button>

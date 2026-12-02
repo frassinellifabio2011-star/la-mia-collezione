@@ -1,10 +1,12 @@
-// Pezzi unici: sketch card, alterazioni e altri esemplari irripetibili.
+// Pezzi unici: sketch card, alterazioni, custom, artist proof e altri esemplari irripetibili.
 import { addTombstones, db, type UniqueKind, type UniqueRec } from '../db'
 import { resizeImage } from './image'
 
 export const KIND_LABEL: Record<UniqueKind, string> = {
   sketch: 'Sketch card',
   alterazione: 'Alterazione',
+  custom: 'Custom',
+  artistproof: 'Artist proof',
   sigillato: 'Sigillato',
   altro: 'Altro',
 }

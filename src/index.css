@@ -8076,3 +8076,27 @@ body {
   font-weight: 500;
   color: var(--gold);
 }
+
+/* pezzi unici: scelta del tipo (5 tipi non stanno in un selettore a schede) */
+.kind-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.kind-picker .chip {
+  min-height: 40px;
+}
+.kind-tag.k-custom {
+  background: var(--text);
+  color: var(--bg);
+}
+.kind-tag.k-artistproof {
+  background: var(--surface, #fff);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+/* pezzi unici: con più tipi la ricerca va su una riga sua, larga */
+.uniques-filters .search-wrap {
+  flex: 1 1 100%;
+}

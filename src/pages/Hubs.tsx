@@ -26,7 +26,7 @@ export function CollectionHub() {
       tiles={[
         { to: '/carte', label: 'Carte', Icon: Layers, count: n(c?.copies), sub: c?.sets ? `${n(c.sets)} ${c.sets === 1 ? 'set' : 'set'}` : 'inizia da un set' },
         { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, count: n(c?.movies), sub: 'film, 4K e DVD' },
-        { to: '/unici', label: 'Pezzi unici', Icon: Brush, count: n(c?.uniques), sub: 'sketch e alterazioni' },
+        { to: '/unici', label: 'Pezzi unici', Icon: Brush, count: n(c?.uniques), sub: 'sketch, custom, artist proof' },
         { to: '/raccoglitori', label: 'Raccoglitori', Icon: Library, count: n(c?.binders), sub: 'sfoglia le tasche' },
       ]}
       extra={[
