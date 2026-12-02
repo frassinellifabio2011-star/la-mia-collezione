@@ -10509,3 +10509,34 @@ body {
     align-self: center;
   }
 }
+
+/* fiera senza rete */
+.fair-prep {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1.5px dashed var(--line);
+}
+.fair-prep.ok {
+  border-style: solid;
+  border-color: var(--line-soft);
+  background: var(--surface);
+}
+.fair-prep .fp-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fair-prep .fl-bar {
+  flex-basis: 100%;
+  background: var(--surface-2);
+}
+.fair-prep > .small {
+  flex-basis: 100%;
+}

@@ -10,6 +10,7 @@ import { idx } from '../components/common'
 import { DEFAULT_PREFS, isDeal, planFair, type FairCand, type FairPrefs, type FairSet } from '../lib/fairList'
 import { cardOracle, useOracle } from '../lib/oracleData'
 import { euro, fitVariant, priceFor } from '../lib/value'
+import { getExtra, putExtra } from '../lib/extras'
 
 const BUDGETS = [20, 50, 100, 200]
 export interface SavedFairList {
@@ -24,7 +25,22 @@ export const loadFairList = (): SavedFairList | undefined => {
     return undefined
   }
 }
-export const saveFairList = (l: SavedFairList) => localStorage.setItem('fair-list', JSON.stringify(l))
+/** Salva la lista sul telefono e nei dati sincronizzati (così la ritrovi sul PC, e viceversa) */
+export const saveFairList = (l: SavedFairList) => {
+  const next = { ...l, at: Date.now() }
+  localStorage.setItem('fair-list', JSON.stringify(next))
+  void putExtra('x:fairList', next)
+}
+/** Se dall'altro dispositivo è arrivata una lista più recente, la usiamo */
+export async function pullFairList(): Promise<SavedFairList | undefined> {
+  const remote = await getExtra<SavedFairList>('x:fairList')
+  const local = loadFairList()
+  if (remote && (!local || remote.at > local.at)) {
+    localStorage.setItem('fair-list', JSON.stringify(remote))
+    return remote
+  }
+  return local
+}
 
 const PREF_LABEL: [keyof FairPrefs, string][] = [
   ['sets', 'Completare i set'],

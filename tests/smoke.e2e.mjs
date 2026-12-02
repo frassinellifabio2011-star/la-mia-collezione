@@ -439,6 +439,28 @@ await step('Versione per PC: cruscotto, scheda agganciata, tabella', async () =>
   await page.setViewportSize({ width: 390, height: 844 })
 })
 
+await step('Fiera senza rete: trova anche le carte che non hai', async () => {
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['sets', 'cards'], 'readwrite')
+          tx.objectStore('sets').put({ key: 'pokemon:offline1', game: 'pokemon', id: 'offline1', name: 'Set offline', total: 1, loadedAt: Date.now() })
+          tx.objectStore('cards').put({ key: 'pokemon:offline1-007', game: 'pokemon', setKey: 'pokemon:offline1', apiId: 'offline1-007', num: '007', idx: 0, name: 'Zygarde di prova', prices: { normal: 3 } })
+          tx.oncomplete = res
+        }
+      }),
+  )
+  await go('/fiera')
+  await expectVisible('.fair-prep')
+  await ctx.setOffline(true)
+  await page.fill('.fair-search input', 'zygarde')
+  await page.click('.fair-search button')
+  await expectVisible('text=Zygarde di prova')
+  await ctx.setOffline(false)
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

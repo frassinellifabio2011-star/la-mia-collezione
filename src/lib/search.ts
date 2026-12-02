@@ -130,3 +130,17 @@ export async function prepareHit(hit: SearchHit) {
 export async function ownedMap(): Promise<Map<string, OwnedRec>> {
   return new Map((await db.owned.toArray()).map((o) => [o.cardKey, o]))
 }
+
+/** Senza rete: cerca in tutte le carte dei set già scaricati sul telefono (non solo in quelle che hai) */
+export async function searchCatalogLocal(q: string, max = 40): Promise<SearchHit[]> {
+  const pq = parseQuery(q)
+  const sets = new Map((await db.sets.toArray()).map((s) => [s.key, s]))
+  const out: (SearchHit & { score: number })[] = []
+  await db.cards.each((c) => {
+    if (c.game === 'custom') return
+    const set = sets.get(c.setKey)
+    const score = scoreText(pq, c.name, c.num, set?.official)
+    if (score > 0) out.push({ key: c.key, setKey: c.setKey, game: c.game, name: c.name, num: c.num, img: c.img, imgAlt: c.imgAlt, setName: set?.name, score })
+  })
+  return out.sort((a, b) => b.score - a.score).slice(0, max)
+}

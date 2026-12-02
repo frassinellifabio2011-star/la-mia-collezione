@@ -42,6 +42,16 @@ export default defineConfig({
         globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
         runtimeCaching: [
           {
+            // lettore del testo delle carte (tesseract): resta disponibile anche senza rete, es. in fiera
+            urlPattern: ({ url }) => url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'tessdata.projectnaptha.com',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lettore-testo',
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 180 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
             // immagini delle carte: una volta scaricate restano disponibili offline
             urlPattern: ({ url }) =>
               url.hostname === 'assets.tcgdex.net' || url.hostname.endsWith('scryfall.io') || url.hostname === 'svgs.scryfall.io',

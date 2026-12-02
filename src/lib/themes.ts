@@ -1,6 +1,7 @@
 // Collezioni a tema: carte scelte per nome ("tutti i Charizard") o per illustratore, attraverso tutti i set.
 // Le carte del tema vengono da TCGdex (Pokémon, in italiano) e restano salvate sul telefono; si aggiornano ogni settimana.
 import { db, getMeta, setMeta, type CardRec } from '../db'
+import { deleteExtra, listExtras, putExtra } from './extras'
 import { parseQuery, scoreText } from './fuzzy'
 import { isPocketSetId } from '../sources/pokemon'
 
@@ -27,18 +28,19 @@ const uid = () => Math.random().toString(36).slice(2, 10)
 export const cardKeyOf = (c: ThemeCard) => `pokemon:${c.id}`
 export const setIdOf = (c: ThemeCard) => c.id.slice(0, c.id.length - c.localId.length - 1)
 
+/** I temi (sincronizzati tra telefono e PC: un record "x:theme:…" per tema) */
 export async function loadThemes(): Promise<Theme[]> {
-  return (await getMeta<Theme[]>('themes')) ?? []
+  return (await listExtras<Theme>('x:theme:')).map((x) => x.v)
 }
 export async function saveTheme(t: Omit<Theme, 'id' | 'createdAt'> & { id?: string }) {
   const all = await loadThemes()
   const rec: Theme = { ...t, id: t.id ?? uid(), createdAt: all.find((x) => x.id === t.id)?.createdAt ?? Date.now() }
-  await setMeta('themes', [...all.filter((x) => x.id !== rec.id), rec])
+  await putExtra(`x:theme:${rec.id}`, rec)
   await setMeta(`theme:${rec.id}`, undefined)
   return rec
 }
 export async function deleteTheme(id: string) {
-  await setMeta('themes', (await loadThemes()).filter((x) => x.id !== id))
+  await deleteExtra(`x:theme:${id}`)
   await setMeta(`theme:${id}`, undefined)
 }
 

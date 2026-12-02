@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Camera, Check, ChevronLeft, ExternalLink, Heart, Loader2, MapPin, ScanBarcode, Search, ShoppingBag, X } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { loadFairList, saveFairList } from './FairListPage'
-import { db, type MovieRec } from '../db'
+import { loadFairList, pullFairList, saveFairList } from './FairListPage'
+import { db, type CardRec, type MovieRec } from '../db'
 import { BarcodeScanner } from '../components/BarcodeScanner'
 import { CardImage, type CardLike } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
@@ -11,7 +11,10 @@ import { Photo } from '../components/Photo'
 import { changeQty, refreshCard, updateOwnedInfo } from '../lib/catalog'
 import { findByEan, FORMAT_LABEL, movieLinks, movieValue } from '../lib/movies'
 import { findCandidates, readCard } from '../lib/recognize'
-import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
+import { prepareHit, searchCatalogLocal, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
+import { rankByLook } from '../lib/visual'
+import { loadFairReady, prepareFair } from '../lib/fairPrep'
+import { timeAgo } from '../lib/value'
 import { haptic, showToast } from '../lib/toast'
 import { addWish } from '../lib/wishlist'
 import { euro, priceFor } from '../lib/value'
@@ -43,15 +46,21 @@ export function FairPage() {
     setBusy('Leggo la carta…')
     try {
       const r = await readCard(f, (p) => setBusy(`Leggo la carta… ${Math.round(p * 100)}%`))
-      if (!r.num) {
-        showToast('Non riesco a leggere il numero: prova con più luce o cerca per nome', { tone: 'error' })
+      const c = r.num ? (setBusy('Cerco la carta…'), await findCandidates(r)) : []
+      if (c.length === 1) {
+        await fromHits(c.map((x) => ({ ...x.card, setName: x.set.name })), true)
       } else {
-        setBusy('Cerco la carta…')
-        const c = await findCandidates(r)
-        await fromHits(
-          c.map((x) => ({ ...x.card, setName: x.set.name })),
-          c.length === 1 || (c.length > 1 && c[0].score > c[1].score),
-        )
+        // più carte possibili, o numero illeggibile: decide il disegno (funziona anche senza rete, se hai preparato la fiera)
+        setBusy('Confronto il disegno…')
+        let pool: (CardRec & { setName?: string })[] = c.map((x) => ({ ...x.card, setName: x.set.name }))
+        if (!pool.length) {
+          const sets = new Map((await db.sets.toArray()).map((x) => [x.key, x.name]))
+          const keys = [...new Set((await db.owned.toArray()).filter((o) => o.total > 0).map((o) => o.setKey))]
+          pool = (keys.length ? await db.cards.where('setKey').anyOf(keys).toArray() : []).slice(0, 4000).map((x) => ({ ...x, setName: sets.get(x.setKey) }))
+        }
+        const ranked = pool.length ? await rankByLook(f, pool) : []
+        if (!ranked.length) showToast('Non riesco a riconoscerla: prova con più luce o cerca per nome', { tone: 'error' })
+        else await fromHits(ranked.slice(0, 6).map((x) => x.card as SearchHit), ranked.length === 1 || ranked[0].d < 0.75)
       }
     } catch {
       showToast('Lettura non riuscita: serve internet la prima volta', { tone: 'error' })
@@ -66,8 +75,10 @@ export function FairPage() {
     setBusy('Cerco…')
     const local = await searchLocal(q.trim())
     const mine: SearchHit[] = local.mine.map((c) => ({ ...c, setName: local.setNames.get(c.setKey) }))
-    const [p, m] = await Promise.allSettled([searchPokemon(q.trim()), searchMagic(q.trim())])
-    const online = [...(p.status === 'fulfilled' ? p.value : []), ...(m.status === 'fulfilled' ? m.value : [])]
+    const [p, m] = navigator.onLine ? await Promise.allSettled([searchPokemon(q.trim()), searchMagic(q.trim())]) : []
+    let online = [...(p?.status === 'fulfilled' ? p.value : []), ...(m?.status === 'fulfilled' ? m.value : [])]
+    // senza rete (o se la ricerca online non risponde): tutte le carte dei set già sul telefono
+    if (!online.length) online = await searchCatalogLocal(q.trim())
     const seen = new Set(mine.map((h) => h.key))
     await fromHits([...mine, ...online.filter((h) => !seen.has(h.key))].slice(0, 40))
     setBusy(undefined)
@@ -108,6 +119,7 @@ export function FairPage() {
         </div>
       </header>
 
+      <FairPrepBox />
       <FairListPanel />
 
       <div className="fair-actions">
@@ -363,6 +375,10 @@ function MovieVerdict({ ean, movie }: { ean: string; movie?: MovieRec }) {
 function FairListPanel() {
   const [list, setList] = useState(loadFairList)
   const [open, setOpen] = useState(true)
+  // lista preparata sull'altro dispositivo (es. al PC): arriva con la sincronizzazione
+  useEffect(() => {
+    void pullFairList().then((l) => l && setList(l))
+  }, [])
   if (!list?.items.length)
     return (
       <Link to="/fiera/lista" className="fl-cta">
@@ -407,6 +423,49 @@ function FairListPanel() {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  )
+}
+
+/** Fiera senza rete: prepara tutto prima di partire, e dice quando l'hai fatto */
+function FairPrepBox() {
+  const ready = useLiveQuery(() => loadFairReady())
+  const [step, setStep] = useState<{ text: string; pct: number }>()
+  const run = async () => {
+    if (!navigator.onLine) return showToast('Serve internet per preparare la fiera', { tone: 'error' })
+    try {
+      await prepareFair((text, pct) => setStep({ text, pct }))
+      showToast('Pronta: in fiera funziona anche senza rete')
+    } catch {
+      showToast('Preparazione interrotta: riprova con la connessione', { tone: 'error' })
+    }
+    setStep(undefined)
+  }
+  const old = ready && Date.now() - ready.at > 3 * 86400000
+  return (
+    <section className={`fair-prep ${ready && !old ? 'ok' : ''}`} aria-label="Fiera senza rete">
+      {step ? (
+        <>
+          <span className="small">{step.text}</span>
+          <span className="fl-bar" role="progressbar" aria-valuenow={Math.round(step.pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${step.pct * 100}%` }} />
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="fp-text">
+            <b>{ready ? (old ? 'Preparata, ma da aggiornare' : 'Pronta anche senza rete') : 'Fiera senza rete'}</b>
+            <span className="muted small">
+              {ready
+                ? `${timeAgo(ready.at)} · ${ready.sets} set, ${ready.cards.toLocaleString('it-IT')} carte, prezzi di ${ready.prices}`
+                : 'Scarica prima set, prezzi, immagini e riconoscimento: in un capannone senza segnale funziona tutto.'}
+            </span>
+          </span>
+          <button className="btn small" onClick={run}>
+            {ready ? 'Aggiorna' : 'Prepara'}
+          </button>
+        </>
       )}
     </section>
   )

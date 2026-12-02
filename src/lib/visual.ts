@@ -341,3 +341,15 @@ export async function rankByLook<T extends CardLike>(
   await flush()
   return out.sort((a, b) => a.d - b.d)
 }
+
+/** Prepara le impronte di molte carte in anticipo (es. prima della fiera, per riconoscere senza rete) */
+export async function warmPrints(cards: CardLike[], onProgress?: (done: number, total: number) => void) {
+  let done = 0
+  for (let i = 0; i < cards.length; i += 8) {
+    await Promise.all(cards.slice(i, i + 8).map((c) => cardPrint(c)))
+    done += Math.min(8, cards.length - i)
+    onProgress?.(done, cards.length)
+    if (i % 200 === 0) await flush()
+  }
+  await flush()
+}

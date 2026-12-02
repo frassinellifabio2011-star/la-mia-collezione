@@ -33,6 +33,8 @@ async function prepare(file: Blob): Promise<HTMLCanvasElement[]> {
 }
 
 let workerPromise: Promise<import('tesseract.js').Worker> | null = null
+/** Scarica e avvia il lettore del testo in anticipo (prima della fiera, con la rete) */
+export const warmOcr = () => getWorker().then(() => undefined)
 async function getWorker(onProgress?: (p: number) => void) {
   workerPromise ??= (async () => {
     const { createWorker, PSM } = await import('tesseract.js')

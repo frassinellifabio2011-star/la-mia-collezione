@@ -23,6 +23,7 @@ export interface Snapshot {
   movies?: MovieRec[]
   shipments?: ShipmentRec[]
   binders?: BinderRec[]
+  extras?: { key: string; v: unknown; at: number }[] // temi, lista fiera, etichette NFC…
   tombstones: Record<string, number>
   history: HistoryPoint[]
   images: string[] // chiavi delle foto usate
@@ -93,6 +94,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapsh
   const movies = mergeRecords(local.movies ?? [], remote.movies ?? [], (m) => m.key, (m) => m.updatedAt, tombs)
   const shipments = mergeRecords(local.shipments ?? [], remote.shipments ?? [], (s) => s.key, (s) => s.updatedAt, tombs)
   const binders = mergeRecords(local.binders ?? [], remote.binders ?? [], (b) => b.key, (b) => b.updatedAt, tombs)
+  const extras = mergeRecords(local.extras ?? [], remote.extras ?? [], (x) => x.key, (x) => x.at, tombs)
 
   // foto usate da ciò che è rimasto
   const images = new Set<string>()
@@ -116,6 +118,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapsh
     movies,
     shipments,
     binders,
+    extras,
     tombstones: tombs,
     history: mergeHistory(local.history, remote.history),
     images: [...images],

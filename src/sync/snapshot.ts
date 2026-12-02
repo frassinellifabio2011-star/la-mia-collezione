@@ -21,6 +21,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
   const movies = await db.movies.toArray()
   const shipments = await db.shipments.toArray()
   const binders = await db.binders.toArray()
+  const extras = (await db.meta.where('key').startsWith('x:').toArray()).map((r) => ({ key: r.key, ...(r.value as { v: unknown; at: number }) }))
   const customSets = await db.sets.where('game').equals('custom').toArray()
   const ownedSetKeys = [...new Set(owned.filter((o) => o.total > 0).map((o) => o.setKey))]
   const catalogSets = (await db.sets.bulkGet(ownedSetKeys)).filter((s): s is SetRec => !!s && s.game !== 'custom')
@@ -54,6 +55,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
     movies,
     shipments,
     binders,
+    extras,
     tombstones: (await getMeta<Record<string, number>>('tombstones')) ?? {},
     history: (await getMeta<HistoryPoint[]>('history')) ?? [],
     images: [...images],
@@ -104,6 +106,9 @@ export async function applySnapshot(local: Snapshot, merged: Snapshot) {
     const lb = local.binders ?? [], mb = merged.binders ?? []
     await db.binders.bulkPut(changed(lb, mb, (b) => b.key))
     await db.binders.bulkDelete(gone(lb, mb, (b) => b.key))
+    const lx = local.extras ?? [], mx = merged.extras ?? []
+    await db.meta.bulkPut(changed(lx, mx, (x) => x.key).map((x) => ({ key: x.key, value: { v: x.v, at: x.at } })))
+    await db.meta.bulkDelete(gone(lx, mx, (x) => x.key))
     // foto non più usate da nessuno
     await db.images.bulkDelete(gone(local.images.map((k) => ({ k })), merged.images.map((k) => ({ k })), (r) => r.k))
 

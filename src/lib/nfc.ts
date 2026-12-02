@@ -1,7 +1,7 @@
 // Etichette NFC: appoggi il telefono sull'adesivo (sul raccoglitore, sulla scatola, dietro un pezzo unico)
 // e si apre quella pagina dell'app. La scrittura usa Web NFC (Chrome su Android); altrove si copia
 // l'indirizzo e lo si scrive con un'app come NFC Tools PRO.
-import { getMeta, setMeta } from '../db'
+import { deleteExtra, listExtras, putExtra } from './extras'
 
 export type NfcKind = 'binder' | 'unique' | 'shortcut'
 export interface NfcTarget {
@@ -58,13 +58,13 @@ export function nfcError(e: unknown) {
   return (e as Error)?.message || 'Scrittura non riuscita'
 }
 
+/** Le etichette scritte (sincronizzate: un record "x:nfc:…" per etichetta) */
 export async function loadTags(): Promise<NfcTag[]> {
-  return (await getMeta<NfcTag[]>('nfcTags')) ?? []
+  return (await listExtras<NfcTag>('x:nfc:')).map((x) => x.v).sort((a, b) => b.at - a.at)
 }
 export async function rememberTag(t: NfcTarget, locked?: boolean) {
-  const all = await loadTags()
-  await setMeta('nfcTags', [{ ...t, at: Date.now(), locked: locked || undefined }, ...all.filter((x) => x.id !== t.id)])
+  await putExtra(`x:nfc:${t.id}`, { ...t, at: Date.now(), locked: locked || undefined })
 }
 export async function forgetTag(id: string) {
-  await setMeta('nfcTags', (await loadTags()).filter((x) => x.id !== id))
+  await deleteExtra(`x:nfc:${id}`)
 }

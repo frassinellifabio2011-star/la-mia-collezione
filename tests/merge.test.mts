@@ -94,4 +94,13 @@ let n = 0; const ok = (m: string) => console.log('OK', ++n, m)
   assert.equal(m.owned.find((o) => o.cardKey === 'k:b')!.total, 0)
   assert.deepEqual(m.movies!.map((x) => x.title), ['Tornato'])
   ok('il ripristino vince sullo stato vecchio dell’altro dispositivo') }
+// extra (temi, lista fiera, etichette NFC): unione per record, vince il più recente, le cancellazioni restano
+{ const a = base('tel', 10); a.extras = [{ key: 'x:theme:a', v: { title: 'Charizard' }, at: 100 }, { key: 'x:fairList', v: { budget: 50 }, at: 300 }]
+  const b = base('pc', 12); b.extras = [{ key: 'x:theme:b', v: { title: 'Eevee' }, at: 120 }, { key: 'x:fairList', v: { budget: 100 }, at: 200 }]
+  const m = mergeSnapshots(a, b)
+  assert.equal(m.extras!.length, 3)
+  assert.deepEqual(m.extras!.find((x) => x.key === 'x:fairList')!.v, { budget: 50 })
+  const c = base('pc', 14); c.tombstones = { 'x:theme:a': 150 }
+  assert.ok(!mergeSnapshots(a, c).extras!.some((x) => x.key === 'x:theme:a'))
+  ok('temi, lista fiera ed etichette NFC si sincronizzano') }
 console.log('TUTTI I TEST SUPERATI')
