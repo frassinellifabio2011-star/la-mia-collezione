@@ -9,6 +9,10 @@ import { CardImage } from './CardImage'
 import { CardSheet } from './CardSheet'
 import { idx } from './common'
 import { EbayDeals } from './EbayDeals'
+import { MiniForecast, OracleChip, OracleIcon, verdictWords } from './Oracle'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, type SetRec } from '../db'
+import { cardOracle, useOracle } from '../lib/oracleData'
 
 /** Scheda "Desideri" della pagina Liste */
 export function WishlistView() {
@@ -18,6 +22,14 @@ export function WishlistView() {
   const [copied, setCopied] = useState(false)
 
   const below = list?.filter((w) => w.below).length ?? 0
+  // oracolo: previsione per ogni desiderio Pokémon
+  const oracleModel = useOracle()
+  const setKeys = [...new Set((list ?? []).map((w) => w.wish.setKey))].sort().join(',')
+  const sets = useLiveQuery(async () => new Map(((await db.sets.bulkGet(setKeys ? setKeys.split(',') : [])).filter(Boolean) as SetRec[]).map((s) => [s.key, s])), [setKeys])
+  const oracles = new Map((list ?? []).map((w) => [w.wish.key, cardOracle(oracleModel, w.card, sets?.get(w.wish.setKey))]))
+  const tally = { compra: 0, aspetta: 0, stabile: 0 }
+  oracles.forEach((o) => o && tally[o.f.verdict]++)
+  const anyOracle = tally.compra + tally.aspetta + tally.stabile > 0
   const total = list?.reduce((a, w) => a + (w.wish.targetPrice ?? w.price ?? 0), 0) ?? 0
 
   const refresh = async () => {
@@ -115,6 +127,30 @@ export function WishlistView() {
 
       <EbayDeals />
 
+      {anyOracle && (
+        <Link to="/oracolo" className="oracle-summary">
+          <span className="os-head">
+            <span className="mono-label">
+              <OracleIcon />
+              L’ORACOLO SUI TUOI DESIDERI
+            </span>
+            <span aria-hidden="true">→</span>
+          </span>
+          <span className="os-counts">
+            <span>
+              <b className="num">{tally.compra}</b>da comprare ora
+            </span>
+            <span className="wait">
+              <b className="num">{tally.aspetta}</b>conviene aspettare
+            </span>
+            <span className="flat">
+              <b className="num">{tally.stabile}</b>
+              {tally.stabile === 1 ? 'stabile' : 'stabili'}
+            </span>
+          </span>
+        </Link>
+      )}
+
       <div className="wish-list">
         {list.map((w, i) => (
           <div key={w.wish.key} className={`wish-row ${w.below ? 'below' : ''}`} style={idx(i)}>
@@ -142,6 +178,17 @@ export function WishlistView() {
             <button className="wish-remove" onClick={() => removeWish(w.wish.key)} aria-label={`Togli ${w.wish.name} dai desideri`}>
               <X />
             </button>
+            {(() => {
+              const o = oracles.get(w.wish.key)
+              if (!o) return null
+              return (
+                <div className="wish-oracle">
+                  <MiniForecast o={o} target={w.wish.targetPrice} />
+                  <span className="wo-text small">{verdictWords(o).short}</span>
+                  <OracleChip o={o} />
+                </div>
+              )
+            })()}
           </div>
         ))}
       </div>

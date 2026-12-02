@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Brush, Camera, Clapperboard, FileSpreadsheet, Heart, Layers, Library, ListChecks, Package, Scale, Tags, BarChart3 } from 'lucide-react'
+import { ArrowLeftRight, Radar, Brush, Camera, Clapperboard, FileSpreadsheet, Heart, Layers, Library, ListChecks, Package, Scale, Tags, BarChart3 } from 'lucide-react'
 import { db } from '../db'
 import { Hub } from '../components/Hub'
 import { isDone } from '../lib/shipments'
@@ -31,6 +31,7 @@ export function CollectionHub() {
       ]}
       extra={[
         { to: '/statistiche', label: 'Statistiche e carte in salita', Icon: BarChart3 },
+        { to: '/oracolo', label: 'Oracolo: compra adesso o aspetta?', Icon: Radar },
         { to: '/riconosci', label: 'Riconosci una carta dalla foto', Icon: Camera },
         { to: '/importa', label: 'Importa da file (CSV, Excel, Kyub)', Icon: FileSpreadsheet },
       ]}

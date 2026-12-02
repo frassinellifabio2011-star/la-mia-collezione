@@ -13,6 +13,7 @@ import { euro, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '
 import { CardImage } from './CardImage'
 import { CopiesBox } from './CopiesBox'
 import { PriceTrend } from './PriceTrend'
+import { OraclePanel } from './Oracle'
 import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
 
@@ -177,6 +178,7 @@ export function CardSheet({ cardKey, onClose, onNav }: { cardKey: string; onClos
             </div>
 
             {card.game !== 'custom' && <PriceTrend card={card} />}
+            {card.game === 'pokemon' && <OraclePanel card={card} />}
 
             <div>
               <label className="field">

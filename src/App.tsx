@@ -41,6 +41,7 @@ const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m
 const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
 const StatsPage = page(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
+const OraclePage = page(() => import('./pages/OraclePage').then((m) => ({ default: m.OraclePage })))
 const MyCards = page(() => import('./pages/MyCards').then((m) => ({ default: m.MyCards })))
 const FairPage = page(() => import('./pages/FairPage').then((m) => ({ default: m.FairPage })))
 const ExportPage = page(() => import('./pages/ExportPage').then((m) => ({ default: m.ExportPage })))
@@ -189,6 +190,7 @@ function Shell() {
               <Route path="/esporta" element={<ExportPage />} />
               <Route path="/report" element={<ReportPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
+              <Route path="/oracolo" element={<OraclePage />} />
               <Route path="/bluray" element={<Movies />} />
               <Route path="/bluray/nuovo" element={<MovieForm />} />
               <Route path="/bluray/:key" element={<MovieForm />} />

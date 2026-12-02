@@ -137,7 +137,7 @@ const days = await readJson(OUT + '/giorni.json', {})
 days[today] = buildDay(samples)
 for (const d of Object.keys(days).sort().slice(0, -KEEP_DAYS)) delete days[d]
 await writeFile(OUT + '/giorni.json', JSON.stringify(days))
-const model = buildModel(days, historyDays, today)
+const model = { ...buildModel(days, historyDays, today), sets: Object.keys(catalog.sets).length }
 await writeFile(`${OUT}/modello.json`, JSON.stringify(model))
 await writeFile(`${OUT}/catalogo.json`, JSON.stringify(catalog))
 console.log(`Modello: ${model.cards} misure, ${historyDays} giorni di storico, mercato ${(Math.expm1(model.market * 30) * 100).toFixed(1)}% al mese`)

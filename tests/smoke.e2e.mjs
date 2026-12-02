@@ -273,6 +273,7 @@ for (const [hash, sel] of [
   ['/bilancia', '.back-crumb'],
   ['/conviene', '.back-crumb'],
   ['/statistiche', 'h1'],
+  ['/oracolo', '.oracle-page'],
   ['/cerca', 'input'],
   ['/fiera', 'h1, h2'],
   ['/esporta', 'h1'],

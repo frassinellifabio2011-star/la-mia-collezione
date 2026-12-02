@@ -61,6 +61,7 @@ export interface OracleModel {
   updated: string // data
   days: number // giorni di storico raccolto
   cards: number // carte misurate nell'ultimo giorno
+  sets?: number // set seguiti
   market: number // movimento recente del mercato (al giorno)
   all: Cell[]
   cls: Partial<Record<RarityClass, Cell[]>>
@@ -205,10 +206,33 @@ export function forecastCard(m: OracleModel, card: { price: number; age: number;
   }
   const clear = (pct: number, t: number, min: number) => Math.abs(pct) >= Math.max(min, 0.5 * bandAt(t))
   const verdict = minPct < 0 && minT >= 14 && clear(minPct, minT, 0.1) ? 'aspetta' : pct90 > 0 && clear(pct90, 90, 0.08) ? 'compra' : 'stabile'
-  const sell = maxPct > 0 && maxT >= 21 && clear(maxPct, maxT, 0.12) ? 'tieni' : pct90 < 0 && clear(pct90, 90, 0.08) ? 'vendi' : 'stabile'
+  // stesse soglie dell'acquisto: un consiglio solo per movimenti di almeno il 10%
+  const sell = maxPct > 0 && maxT >= 21 && clear(maxPct, maxT, 0.12) ? 'tieni' : pct90 < 0 && clear(pct90, 90, 0.1) ? 'vendi' : 'stabile'
   // più storico vero e più carte simili = più fiducia
   const confidence = m.days >= 60 && n >= 40 ? 'alta' : m.days >= 21 && n >= 15 ? 'media' : 'bassa'
   return { curve, verdict, sell, waitDays: verdict === 'aspetta' ? minT : undefined, minPct, maxPct, maxDays: maxT || undefined, pct90, confidence, samples: n }
 }
 
 const r2 = (x: number) => Math.round(x * 100) / 100
+
+/** Curva tipica di una famiglia dall'uscita del set (indice 100 = prezzo all'uscita, senza il movimento del mercato) */
+export function typicalCurve(m: OracleModel, cls: RarityClass, maxAge = 730, step = 10) {
+  const out: { age: number; v: number; lo: number; hi: number }[] = [{ age: 0, v: 100, lo: 100, hi: 100 }]
+  let cum = 0
+  let varSum = 0
+  for (let a = 1; a <= maxAge; a++) {
+    const k = relAt(m, cls, a)
+    cum += k.d
+    varSum += k.sd * k.sd
+    if (a % step === 0) {
+      // fascia della media (non di una singola carta): molto più stretta
+      const band = Math.min(0.4, 0.674 * Math.sqrt(varSum) * 0.35)
+      const v = 100 * Math.exp(cum)
+      out.push({ age: a, v: r2(v), lo: r2(v * Math.exp(-band)), hi: r2(v * Math.exp(band)) })
+    }
+  }
+  return out
+}
+
+/** Quanti campioni ha una famiglia (per mostrare solo quelle con dati) */
+export const classSamples = (m: OracleModel, cls: RarityClass) => (m.cls[cls] ?? []).reduce((a, c) => a + c[0], 0)
