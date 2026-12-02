@@ -1,0 +1,13 @@
+name: Diagnosi TCGdex (temporanea)
+on: workflow_dispatch
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          getent ahosts api.tcgdex.net || true
+          echo | openssl s_client -connect api.tcgdex.net:443 -servername api.tcgdex.net -showcerts 2>/dev/null | awk '/BEGIN CERT/,/END CERT/' > chain.pem
+          csplit -s -z -f c- chain.pem '/BEGIN CERT/' '{*}'; for f in c-*; do openssl x509 -in $f -noout -subject -issuer -enddate; done
+          echo "--- ipv4"; echo | openssl s_client -4 -connect api.tcgdex.net:443 -servername api.tcgdex.net 2>/dev/null | openssl x509 -noout -enddate -issuer
+          curl -sS -o /dev/null -w "curl %{http_code}\n" https://api.tcgdex.net/v2/it/series/sv || true
+          node -e "fetch('https://api.tcgdex.net/v2/it/series/sv').then(r=>console.log('node',r.status)).catch(e=>console.log('node',e.cause?.code))"
