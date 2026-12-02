@@ -2,6 +2,7 @@
 // Le carte del tema vengono da TCGdex (Pokémon, in italiano) e restano salvate sul telefono; si aggiornano ogni settimana.
 import { db, getMeta, setMeta, type CardRec } from '../db'
 import { parseQuery, scoreText } from './fuzzy'
+import { isPocketSetId } from '../sources/pokemon'
 
 export type ThemeKind = 'nome' | 'illustratore'
 export interface Theme {
@@ -44,7 +45,7 @@ export async function deleteTheme(id: string) {
 /** Le carte del tema (dalla memoria del telefono, aggiornate da TCGdex al massimo ogni settimana) */
 export async function themeCards(t: Theme, force = false): Promise<ThemeCard[]> {
   const saved = await getMeta<{ at: number; cards: ThemeCard[] }>(`theme:${t.id}`)
-  if (saved && !force && (Date.now() - saved.at < WEEK || !navigator.onLine)) return saved.cards
+  if (saved && !force && (Date.now() - saved.at < WEEK || !navigator.onLine)) return saved.cards.filter((c) => !isPocketSetId(setIdOf(c)))
   try {
     const out = new Map<string, ThemeCard>()
     for (const term of t.terms) {
@@ -54,12 +55,13 @@ export async function themeCards(t: Theme, force = false): Promise<ThemeCard[]> 
       } else {
         const r = await fetch(`${API}/cards?name=${encodeURIComponent(term)}`)
         if (!r.ok) continue
-        // il nome deve contenere la parola cercata (TCGdex a volte è largo); niente carte digitali
+        // il nome deve contenere la parola cercata (TCGdex a volte è largo)
         const q = parseQuery(term)
-        for (const c of (await r.json()) as ThemeCard[]) if (scoreText(q, c.name) > 0 && !c.id.startsWith('tcgp')) out.set(c.id, c)
+        for (const c of (await r.json()) as ThemeCard[]) if (scoreText(q, c.name) > 0) out.set(c.id, c)
       }
     }
-    const cards = [...out.values()]
+    // niente carte di Pokémon TCG Pocket (solo digitale), anche per gli illustratori
+    const cards = [...out.values()].filter((c) => !isPocketSetId(setIdOf(c)))
     await setMeta(`theme:${t.id}`, { at: Date.now(), cards })
     return cards
   } catch {
@@ -98,7 +100,7 @@ export async function flushPrices() {
 /** Quante carte del tema hai (per la lista dei temi) */
 export async function themeProgress(t: Theme) {
   const saved = await getMeta<{ at: number; cards: ThemeCard[] }>(`theme:${t.id}`)
-  const cards = saved?.cards ?? []
+  const cards = (saved?.cards ?? []).filter((c) => !isPocketSetId(setIdOf(c)))
   const owned = await db.owned.bulkGet(cards.map(cardKeyOf))
   return { total: cards.length, have: owned.filter((o) => (o?.total ?? 0) > 0).length, loaded: !!saved }
 }

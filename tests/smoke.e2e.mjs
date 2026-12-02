@@ -383,6 +383,39 @@ await step('Fiera: la lista preparata compare con le spunte', async () => {
   if (!done) throw new Error('la spunta non è stata salvata')
 })
 
+await step('I set di Pokémon TCG Pocket vengono tolti', async () => {
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['sets', 'cards'], 'readwrite')
+          tx.objectStore('sets').put({ key: 'pokemon:A1', game: 'pokemon', id: 'A1', name: 'Geni Supremi', total: 1, serieId: 'tcgp' })
+          tx.objectStore('cards').put({ key: 'pokemon:A1-001', game: 'pokemon', setKey: 'pokemon:A1', apiId: 'A1-001', num: '001', idx: 0, name: 'Bulbasaur' })
+          tx.objectStore('sets').put({ key: 'pokemon:vero1', game: 'pokemon', id: 'vero1', name: 'Set vero', total: 1, serieId: 'sv' })
+          tx.oncomplete = res
+        }
+      }),
+  )
+  await page.reload()
+  await page.waitForTimeout(5500)
+  const left = await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['sets', 'cards'])
+          const a = tx.objectStore('sets').get('pokemon:A1')
+          const b = tx.objectStore('cards').get('pokemon:A1-001')
+          const c = tx.objectStore('sets').get('pokemon:vero1')
+          tx.oncomplete = () => res([!!a.result, !!b.result, !!c.result])
+        }
+      }),
+  )
+  if (left[0] || left[1]) throw new Error('il set Pocket è ancora lì')
+  if (!left[2]) throw new Error('è sparito anche un set vero')
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

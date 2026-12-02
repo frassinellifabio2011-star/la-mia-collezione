@@ -25,6 +25,8 @@ setTimeout(() => import('./lib/safety').then((m) => m.dailyCopy()), 8000)
 import('./lib/autoPrices').then((m) => m.startAutoPrices())
 // prezzi salvati ogni giorno da GitHub e carte da tenere d'occhio per gli avvisi
 setTimeout(() => import('./lib/alerts').then((m) => m.cloudSync()), 12000)
+// via i set di Pokémon TCG Pocket già scaricati (gioco solo digitale)
+setTimeout(() => import('./lib/catalog').then((m) => m.removePocketSets()).catch(() => {}), 4000)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

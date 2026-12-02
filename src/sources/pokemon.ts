@@ -25,13 +25,21 @@ interface TSerie {
   sets: TSetBrief[]
 }
 
+/**
+ * Pokémon TCG Pocket (il gioco solo digitale): non si collezionano carte vere, le teniamo fuori.
+ * Su TCGdex sono la serie "tcgp" e sono gli unici set con la sigla che comincia in maiuscolo (A1, A2b, P-A, B2…).
+ */
+export const isPocketSetId = (id: string) => /^[A-Z]/.test(id)
+
 export async function fetchPokemonSets(): Promise<SetRec[]> {
   const series = await get<{ id: string }[]>('/series')
   const details = await Promise.all(series.map((s) => get<TSerie>(`/series/${encodeURIComponent(s.id)}`)))
   const out: SetRec[] = []
   let order = 0
   for (const serie of details) {
+    if (serie.id === 'tcgp') continue
     for (const s of serie.sets ?? []) {
+      if (isPocketSetId(s.id)) continue
       out.push({
         key: `pokemon:${s.id}`,
         game: 'pokemon',

@@ -2,6 +2,7 @@
 import { db, type CardRec, type Game, type OwnedRec, type UniqueRec } from '../db'
 import { ensureSetList, loadSetCards } from './catalog'
 import { fuzzyMatches, parseQuery, scoreText } from './fuzzy'
+import { isPocketSetId } from '../sources/pokemon'
 
 export interface SearchHit {
   key: string // stessa chiave che avrà la carta nel database
@@ -74,9 +75,11 @@ export async function searchPokemon(q: string): Promise<SearchHit[]> {
         setName: set?.name ?? setId,
         order: set?.order ?? -1,
         score: scoreText(pq, c.name, c.localId, set?.official),
+        pocket: isPocketSetId(setId),
       }
     })
-    .filter((h) => h.score > 0)
+    // niente carte di Pokémon TCG Pocket (solo digitale)
+    .filter((h) => h.score > 0 && !h.pocket)
     // prima i più somiglianti, poi i set più recenti
     .sort((a, b) => b.score - a.score || b.order - a.order)
     .slice(0, 150)

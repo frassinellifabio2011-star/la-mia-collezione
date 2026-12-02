@@ -1,7 +1,7 @@
 // Versioni delle carte: solo quelle che esistono davvero (es. Charizard del set base = solo Holo)
 import assert from 'node:assert/strict'
 import { fitVariant, priceFor, variantsOf } from '../src/lib/value.ts'
-import { fetchPokemonCardDetails } from '../src/sources/pokemon.ts'
+import { fetchPokemonCardDetails, isPocketSetId } from '../src/sources/pokemon.ts'
 
 const card = (variants?: string[], prices = {}) => ({ key: 'pokemon:x', game: 'pokemon', setKey: 's', apiId: 'x', num: '4', idx: 0, name: 'X', variants, prices }) as any
 
@@ -52,4 +52,7 @@ assert.equal(mega.priceSrc, 'tcgplayer')
 assert.deepEqual(mega.prices, { holo: 189.83 }, 'la Mega Iper Rara prende il prezzo TCGplayer in €')
 assert.equal(mega.market, undefined, 'niente medie Cardmarket sbagliate')
 console.log('OK Mega Rayquaza-ex: prezzi diversi per rarità')
+for (const id of ['A1', 'A2b', 'P-A', 'B2a']) assert.ok(isPocketSetId(id), id)
+for (const id of ['sv03.5', 'base1', 'me06', 'swsh12pt5', '2024sv', 'svp']) assert.ok(!isPocketSetId(id), id)
+console.log('OK set di Pokémon TCG Pocket riconosciuti')
 console.log('VERSIONI OK')

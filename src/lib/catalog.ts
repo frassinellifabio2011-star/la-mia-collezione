@@ -3,7 +3,7 @@ import { addTombstones, db, getMeta, setMeta, type CardRec, type CopyLot, type G
 import { showToast, haptic } from './toast'
 import { fitVariant, VARIANT_LABEL, VARIANTS } from './value'
 import { fetchMagicCardDetails, fetchMagicSetCards, fetchMagicSets } from '../sources/magic'
-import { fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets, PRICE_V, usdPrices } from '../sources/pokemon'
+import { fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets, isPocketSetId, PRICE_V, usdPrices } from '../sources/pokemon'
 
 const WEEK = 7 * 24 * 3600 * 1000
 const DAY = 24 * 3600 * 1000
@@ -23,6 +23,20 @@ export async function ensureSetList(game: Exclude<Game, 'custom'>, force = false
   })
   await db.sets.bulkPut(merged)
   await setMeta(metaKey, Date.now())
+}
+
+/** Toglie dal telefono i set di Pokémon TCG Pocket (solo digitale) e le loro carte, tranne quelle che risultano tue */
+export async function removePocketSets() {
+  const pocket = (await db.sets.where('game').equals('pokemon').toArray()).filter((s) => s.serieId === 'tcgp' || isPocketSetId(s.id))
+  if (!pocket.length) return 0
+  const keys = pocket.map((s) => s.key)
+  const owned = new Set((await db.owned.where('setKey').anyOf(keys).toArray()).filter((o) => o.total > 0).map((o) => o.setKey))
+  const gone = keys.filter((k) => !owned.has(k))
+  await db.transaction('rw', db.sets, db.cards, async () => {
+    await db.cards.where('setKey').anyOf(gone).delete()
+    await db.sets.bulkDelete(gone)
+  })
+  return gone.length
 }
 
 /** Scarica le carte di un set (una volta sola, poi restano offline) */
