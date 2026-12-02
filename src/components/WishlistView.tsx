@@ -8,6 +8,7 @@ import { euro } from '../lib/value'
 import { CardImage } from './CardImage'
 import { CardSheet } from './CardSheet'
 import { idx } from './common'
+import { EbayDeals } from './EbayDeals'
 
 /** Scheda "Desideri" della pagina Liste */
 export function WishlistView() {
@@ -111,6 +112,8 @@ export function WishlistView() {
         </div>
       </div>
       {busy && <p className="muted small">{busy}</p>}
+
+      <EbayDeals />
 
       <div className="wish-list">
         {list.map((w, i) => (

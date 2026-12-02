@@ -13,8 +13,9 @@ export interface AlertPrefs {
   wishes: boolean // un desiderio scende sotto il tuo prezzo
   risers: boolean // una tua carta sale molto
   sets: boolean // esce un nuovo set Tomodachi Press
+  ebay: boolean // un desiderio in vendita su eBay sotto il tuo prezzo
 }
-export const DEFAULT_PREFS: AlertPrefs = { wishes: true, risers: true, sets: true }
+export const DEFAULT_PREFS: AlertPrefs = { wishes: true, risers: true, sets: true, ebay: true }
 
 const PUSH_KEY = 'pushSub'
 const PREFS_KEY = 'alertPrefs'
@@ -34,6 +35,7 @@ async function watchList() {
   const wishes = (await db.wishlist.toArray()).filter((w) => !w.cardKey.startsWith('custom:'))
   const keys = [...new Set([...owned.map((o) => o.cardKey), ...wishes.map((w) => w.cardKey)])]
   const cards = new Map(((await db.cards.bulkGet(keys)).filter(Boolean) as CardRec[]).map((c) => [c.key, c]))
+  const sets = new Map((await db.sets.bulkGet([...new Set([...cards.values()].map((c) => c.setKey))])).filter(Boolean).map((s) => [s!.key, s!]))
   const ownedMap = new Map(owned.map((o) => [o.cardKey, o.total]))
   const wishMap = new Map(wishes.map((w) => [w.cardKey, w]))
   return keys
@@ -41,7 +43,8 @@ async function watchList() {
       const c = cards.get(k)
       if (!c || c.game === 'custom') return undefined
       const w = wishMap.get(k)
-      return { k, g: c.game, a: c.apiId, name: c.name, n: ownedMap.get(k) ?? 0, t: w?.targetPrice, manual: c.manualPrice != null || undefined }
+      // num e tot servono al cacciatore di affari per riconoscere la carta negli annunci (es. 199/165)
+      return { k, g: c.game, a: c.apiId, name: c.name, n: ownedMap.get(k) ?? 0, t: w?.targetPrice, manual: c.manualPrice != null || undefined, w: w ? 1 : undefined, num: w ? c.num : undefined, tot: w ? sets.get(c.setKey)?.official : undefined }
     })
     .filter(Boolean)
 }
@@ -86,13 +89,17 @@ export async function pullPrices() {
 }
 
 /** All'apertura dell'app, al massimo due volte al giorno; silenzioso se Firebase non risponde */
+const WATCH_V = 2 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay
 export async function cloudSync(force = false) {
+  if ((await getMeta<number>('watchV')) !== WATCH_V) force = true
   const last = (await getMeta<number>('cloudAt')) ?? 0
   if (!force && Date.now() - last < 12 * 3600000) return
   if (!navigator.onLine) return
   try {
     await pushWatch()
+    await setMeta('watchV', WATCH_V)
     await pullPrices()
+    await pullDeals()
   } catch {
     /* Firebase non ancora pronto o offline: riproviamo alla prossima apertura */
   }
@@ -144,4 +151,48 @@ export function useAlerts() {
 export async function cloudStatus() {
   const d = await readMyDoc()
   return { ok: true, sent: (d?.sent as Record<string, number> | undefined) ?? {}, lastRun: d?.lastRun as number | undefined }
+}
+
+// ---------- affari su eBay (li trova GitHub ogni 3 ore, vedi scripts/ebay-deals.mjs) ----------
+export interface EbayDeal {
+  k: string // carta
+  name: string
+  id: string
+  title: string
+  p: number
+  ship: number
+  tot: number // prezzo + spedizione
+  url: string
+  img?: string | null
+  cond?: string | null
+  auction?: boolean
+  ends?: string | null
+  from?: string | null
+  seller?: { fb: number | null; n: number | null } | null
+  lim: number // la soglia usata
+  why: 't' | 'm' // 't' = il tuo prezzo, 'm' = 25% sotto il mercato
+  mkt?: number | null
+}
+const DEALS_KEY = 'ebayDeals'
+
+/** Legge gli affari trovati dal tuo Firebase e li tiene sul telefono */
+export async function pullDeals() {
+  const d = await readMyDoc()
+  if (!d) return
+  await setMeta(DEALS_KEY, { at: (d.dealsAt as number | undefined) ?? 0, list: (d.deals as EbayDeal[] | undefined) ?? [], active: d.dealsAt != null })
+}
+
+/** Affari per la pagina Desideri: quelli salvati subito, poi aggiornati da Firebase */
+export function useEbayDeals() {
+  const [st, setSt] = useState<{ at: number; list: EbayDeal[]; active: boolean }>()
+  useEffect(() => {
+    let alive = true
+    const load = () => getMeta<{ at: number; list: EbayDeal[]; active: boolean }>(DEALS_KEY).then((v) => alive && setSt(v ?? { at: 0, list: [], active: false }))
+    load()
+    if (navigator.onLine) pullDeals().then(load, () => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  return st
 }

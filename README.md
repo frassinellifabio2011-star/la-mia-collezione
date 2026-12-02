@@ -81,3 +81,22 @@ Per far crescere l'archivio dei codici a barre insieme ad altri collezionisti se
 3. Nella scheda **Regole** incolla il contenuto del file `firestore.rules` di questo progetto e premi **Pubblica**.
 4. **Impostazioni progetto (ingranaggio) → Le tue app → icona Web `</>`**: registra l'app (nessun hosting) e copia `projectId` e `apiKey`.
 5. Scrivi i due valori in `src/lib/sharedEan.ts` (`PROJECT_ID` e `API_KEY`) e ripubblica. La `apiKey` web di Firebase non è segreta: le regole decidono cosa si può fare.
+
+## Affari su eBay (facoltativo, gratis)
+
+Ogni 3 ore GitHub cerca su eBay Italia le carte dei tuoi **Desideri**. Gli annunci che costano, spedizione
+compresa, meno del tuo prezzo (o almeno il 25% meno del prezzo di mercato, se non hai messo un prezzo)
+compaiono in **Desideri → Affari su eBay** e arrivano come notifica. Usa l'interfaccia ufficiale di eBay
+(Browse API), gratuita fino a 5000 ricerche al giorno. Serve un account sviluppatore eBay:
+
+1. Vai su https://developer.ebay.com → **Register** e crea l'account (puoi usare lo stesso account eBay).
+2. **Application Keysets** → dai un nome (es. `la-mia-collezione`) → nella colonna **Production** premi **Create a keyset**.
+3. eBay chiede delle notifiche di cancellazione account (**Marketplace account deletion**): scegli che
+   l'app è **esente** ("I do not persist eBay data" / non salvo dati degli utenti eBay) e conferma.
+4. Copia **App ID (Client ID)** e **Cert ID (Client Secret)** della colonna **Production**.
+5. Su GitHub: repository → **Settings → Secrets and variables → Actions → New repository secret**:
+   - `EBAY_CLIENT_ID` = App ID
+   - `EBAY_CLIENT_SECRET` = Cert ID
+6. **Actions → Affari su eBay → Run workflow** per la prima ricerca. Poi va da solo.
+
+Il Cert ID è una password: non va mai scritto nel codice o mandato in chat, solo nei segreti di GitHub.

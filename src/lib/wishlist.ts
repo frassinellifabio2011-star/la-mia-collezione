@@ -4,6 +4,15 @@ import { addTombstones, db, type CardRec, type WishRec } from '../db'
 import { refreshCard } from './catalog'
 import { priceFor } from './value'
 
+/** Dopo una modifica ai desideri, aggiorna il tuo Firebase (per avvisi e affari su eBay), una volta sola */
+let syncTimer: ReturnType<typeof setTimeout> | undefined
+function syncWatchSoon() {
+  clearTimeout(syncTimer)
+  syncTimer = setTimeout(() => {
+    if (navigator.onLine) import('./alerts').then((m) => m.pushWatch()).catch(() => {})
+  }, 4000)
+}
+
 export async function addWish(card: CardRec, targetPrice?: number) {
   const set = await db.sets.get(card.setKey)
   const now = Date.now()
@@ -20,15 +29,18 @@ export async function addWish(card: CardRec, targetPrice?: number) {
     addedAt: now,
     updatedAt: now,
   })
+  syncWatchSoon()
 }
 
 export async function updateWish(key: string, changes: Partial<WishRec>) {
   await db.wishlist.update(key, { ...changes, updatedAt: Date.now() })
+  syncWatchSoon()
 }
 
 export async function removeWish(key: string) {
   await db.wishlist.delete(key)
   await addTombstones([`wish:${key}`])
+  syncWatchSoon()
 }
 
 export function useWish(cardKey: string) {

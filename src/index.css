@@ -8354,3 +8354,172 @@ body {
   left: 5px;
   right: auto;
 }
+
+/* ---- desideri: affari su eBay ---- */
+.ebay-deals {
+  margin: 4px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.deals-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.deals-head .muted.small {
+  margin-top: 4px;
+}
+.deals-radar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.deals-radar svg {
+  width: 18px;
+  height: 18px;
+  animation: radar-spin 4s linear infinite;
+}
+@keyframes radar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.deal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.deal-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--bg);
+  color: inherit;
+  text-decoration: none;
+  animation: rise 0.45s var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+  transition: border-color 0.2s, transform 0.15s;
+}
+.deal-row:hover {
+  border-color: var(--line);
+}
+.deal-row:active {
+  transform: scale(0.99);
+}
+.deal-img {
+  width: 52px;
+  height: 72px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.deal-img.none {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.deal-img.none svg {
+  width: 18px;
+  height: 18px;
+}
+.deal-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.deal-card {
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deal-title {
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.deal-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+}
+.deal-meta svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.deal-prices {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+  padding-right: 2px;
+}
+.deal-tot {
+  font-weight: 750;
+  font-size: 1.05rem;
+  color: var(--gold);
+}
+.deal-save {
+  color: var(--ok);
+  font-weight: 600;
+}
+.deal-go {
+  width: 14px;
+  height: 14px;
+  margin-top: auto;
+  color: var(--muted);
+}
+.deals-more {
+  margin-top: 10px;
+  width: 100%;
+}
+.deals-note {
+  margin: 10px 0 0;
+  line-height: 1.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deals-radar svg,
+  .deal-row {
+    animation: none;
+  }
+}
+.deal-meta {
+  display: block;
+  line-height: 1.35;
+}
+.deal-meta svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.deal-prices {
+  max-width: 34%;
+}
+.deal-save {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+.deal-save .muted {
+  font-weight: 500;
+}
