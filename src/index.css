@@ -9073,3 +9073,80 @@ body {
     stroke-dashoffset: 0;
   }
 }
+
+/* raccoglitore: scelta tra carte e pezzi unici */
+.bpicker-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #0b0c0f;
+}
+.bpicker-tabs button {
+  height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #9ba0a7;
+  font: 600 0.82rem var(--font-body);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.bpicker-tabs button.on {
+  background: #f2f2f0;
+  color: #0b0c0f;
+}
+/* modulo del raccoglitore: pezzi unici da mettere in fondo */
+.binder-uniques {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px;
+}
+.binder-unique {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: 500 0.72rem var(--font-body);
+  cursor: pointer;
+}
+.binder-unique .card-img,
+.binder-unique .photo {
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  object-fit: cover;
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.2s, opacity 0.2s;
+  opacity: 0.55;
+}
+.binder-unique.on .card-img,
+.binder-unique.on .photo {
+  outline-color: var(--accent);
+  opacity: 1;
+}
+.binder-unique .bu-n {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 0.7rem var(--font-mono);
+}
+.binder-unique span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

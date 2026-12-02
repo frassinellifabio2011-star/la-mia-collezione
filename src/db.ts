@@ -156,7 +156,8 @@ export interface BinderRec {
   wishes?: boolean // in fondo, una sezione con la lista dei desideri
   stack?: boolean // cel a strati: 1b sopra 1a (e 1c sopra 1b) nella stessa tasca
   manual?: boolean // sistemato a mano: le carte stanno dove le metti tu (vedi slots)
-  slots?: string[][] // a mano: per ogni tasca (in ordine, pagina dopo pagina) le carte, dalla più in basso
+  slots?: string[][] // a mano: per ogni tasca (in ordine, pagina dopo pagina) le carte, dalla più in basso (anche pezzi unici: "unique:…")
+  uniques?: string[] // per set: pezzi unici in una sezione in fondo, nell'ordine scelto
   updatedAt: number
 }
 

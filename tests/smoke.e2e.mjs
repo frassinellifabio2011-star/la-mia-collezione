@@ -186,6 +186,38 @@ await step('Raccoglitore a mano: sposto, scambio e sovrappongo', async () => {
   await page.keyboard.press('Escape')
 })
 
+await step('Raccoglitore a mano: aggiungo un pezzo unico', async () => {
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['uniques'], 'readwrite')
+          tx.objectStore('uniques').put({ key: 'unique:prova-album', kind: 'sketch', title: 'Sketch di prova', artist: 'Artista', value: 40, photos: [], createdAt: Date.now() })
+          tx.oncomplete = res
+        }
+      }),
+  )
+  await go('/raccoglitori')
+  await page.click('.binder-card:has-text("A mano")')
+  await page.waitForTimeout(900)
+  await page.click('button[aria-label="Sistema le carte a mano"]')
+  await page.click('.binder-edit button:has-text("Aggiungi carte")')
+  await page.click('.bpicker-tabs button:has-text("Pezzi unici")')
+  await page.locator('.bpicker-card:has-text("Sketch"):not(.inside)').first().click()
+  await page.waitForTimeout(400)
+  await page.click('.bpicker-head button[aria-label="Chiudi"]')
+  const slots = await binderSlots('A mano')
+  if (!slots.flat().includes('unique:prova-album')) throw new Error(`il pezzo unico non è nel raccoglitore: ${JSON.stringify(slots)}`)
+  await page.click('.binder-edit button:has-text("Fatto")')
+  await page.keyboard.press('Escape')
+  // la scheda del pezzo dice dove si trova
+  await go('/unici')
+  await page.click('.gallery-item:has-text("Sketch di prova")')
+  await expectVisible('.binder-spot:has-text("A mano")')
+  await page.keyboard.press('Escape')
+})
+
 await step('Blu-ray: aggiungo un film a mano', async () => {
   await go('/bluray/nuovo')
   await page.fill('input[placeholder="Titolo del film"]', 'Film di prova')

@@ -9,6 +9,7 @@ import { euro } from '../lib/value'
 import { Photo } from './Photo'
 import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
+import { BinderSpot } from './CardSheet'
 
 /** Scheda di un pezzo unico, con le foto da sfogliare */
 export function UniqueSheet({ uniqueKey, onClose, onNav }: { uniqueKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void }) {
@@ -96,6 +97,7 @@ export function UniqueSheet({ uniqueKey, onClose, onNav }: { uniqueKey: string; 
             <div>
               <div className="eyebrow">{KIND_LABEL[u.kind]}</div>
               <h2 className="meta">{u.title}</h2>
+              <BinderSpot cardKey={u.key} />
             </div>
 
             <div className="price-box">

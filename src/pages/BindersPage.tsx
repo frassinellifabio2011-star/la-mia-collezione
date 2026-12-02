@@ -8,6 +8,7 @@ import { SectionNav } from '../components/SectionNav'
 import { Sheet } from '../components/Sheet'
 import { COVERS, coverColor, deleteBinder, saveBinder, useBinderLayouts } from '../lib/binders'
 import { loadSetCards } from '../lib/catalog'
+import { Photo } from '../components/Photo'
 import { showToast } from '../lib/toast'
 
 /** Raccoglitori fisici: dove va ogni carta, pagina per pagina */
@@ -110,6 +111,8 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
   const [wishes, setWishes] = useState(binder?.wishes ?? false)
   const [stack, setStack] = useState(binder?.stack ?? false)
   const [manual, setManual] = useState(binder?.manual ?? false)
+  const [uniqueKeys, setUniqueKeys] = useState<string[]>(binder?.uniques ?? [])
+  const allUniques = useLiveQuery(async () => (await db.uniques.orderBy('createdAt').reverse().toArray()).filter((u) => u.kind !== 'sigillato'))
   const [q, setQ] = useState('')
   // i tuoi set: quelli personalizzati e quelli in cui hai almeno una carta
   const mySets = useLiveQuery(async () => {
@@ -130,10 +133,10 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
     next.splice(i + d, 0, x)
     setChosen(next)
   }
-  const ok = name.trim() && (manual || chosen.length || wishes) && Number(pages) > 0
+  const ok = name.trim() && (manual || chosen.length || wishes || uniqueKeys.length) && Number(pages) > 0
   const save = async () => {
     if (!ok) return
-    await saveBinder({ key: binder?.key, name: name.trim(), pockets, pages: Number(pages), sets: chosen, reserve, newPage, color, wishes, stack: stack || undefined, manual: manual || undefined, slots: manual ? (binder?.slots ?? []) : undefined })
+    await saveBinder({ key: binder?.key, name: name.trim(), pockets, pages: Number(pages), sets: chosen, reserve, newPage, color, wishes, stack: stack || undefined, manual: manual || undefined, slots: manual ? (binder?.slots ?? []) : undefined, uniques: !manual && uniqueKeys.length ? uniqueKeys : undefined })
     showToast(binder ? 'Raccoglitore aggiornato' : 'Raccoglitore creato')
     onClose()
   }
@@ -241,6 +244,29 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
               <Heart className="inline-icon" /> In fondo, la sezione <b>Lista dei desideri</b>: le carte che cerchi, pronte da mostrare in fiera
             </span>
           </label>
+          {(allUniques?.length ?? 0) > 0 && (
+            <div className="field">
+              <span>Pezzi unici in fondo al raccoglitore (tocca per scegliere, nell'ordine)</span>
+              <div className="binder-uniques">
+                {allUniques!.map((u) => {
+                  const n = uniqueKeys.indexOf(u.key)
+                  return (
+                    <button
+                      key={u.key}
+                      type="button"
+                      className={`binder-unique ${n >= 0 ? 'on' : ''}`}
+                      aria-pressed={n >= 0}
+                      onClick={() => setUniqueKeys((ks) => (n >= 0 ? ks.filter((k) => k !== u.key) : [...ks, u.key]))}
+                    >
+                      <Photo imageKey={u.photos[0]} alt="" />
+                      {n >= 0 && <span className="bu-n">{n + 1}</span>}
+                      <span>{u.title}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           <label className="check">
             <input type="checkbox" checked={stack} onChange={(e) => setStack(e.target.checked)} />
             <span>

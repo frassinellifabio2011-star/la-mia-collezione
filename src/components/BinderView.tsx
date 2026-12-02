@@ -3,11 +3,14 @@ import { Check, ChevronLeft, ChevronRight, Ghost, Layers, Move, Pencil, Plus, Se
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
-import { addToBinder, COLS, coverColor, insertGap, layerOf, moveSlot, posOf, removeFromBinder, saveBinder, slotsFromLayout, WISH_SECTION, type Layout, type Slot } from '../lib/binders'
+import { addToBinder, COLS, coverColor, insertGap, layerOf, moveSlot, posOf, removeFromBinder, saveBinder, slotsFromLayout, UNIQUE_SECTION, WISH_SECTION, isUniqueKey, uniqueAsCard, type Layout, type Slot } from '../lib/binders'
 import { showToast } from '../lib/toast'
 import { euro, ownedValue } from '../lib/value'
 import { CardImage } from './CardImage'
 import { CardSheet } from './CardSheet'
+import { UniqueSheet } from './UniqueSheet'
+import { KIND_LABEL } from '../lib/uniques'
+import type { UniqueRec } from '../db'
 
 const FLIP_MS = 700
 // segnaposto delle facciate che non sono pagine di carte
@@ -88,7 +91,7 @@ export function BinderView({
   const setOfPage = (p: number) => {
     const starts = layout.setStarts.filter((s) => s.page <= p)
     const k = starts[starts.length - 1]?.setKey
-    return k === WISH_SECTION ? 'Lista dei desideri' : k ? (sets.get(k)?.name ?? '') : ''
+    return k === WISH_SECTION ? 'Lista dei desideri' : k === UNIQUE_SECTION ? 'Pezzi unici' : k ? (sets.get(k)?.name ?? '') : ''
   }
 
   const two = view.w / view.h > 1.15 // orizzontale o PC: due facciate affiancate
@@ -158,7 +161,8 @@ export function BinderView({
   const owned = layout.slots.filter((s) => s.owned)
   const setSlots = layout.slots.filter((s) => !s.wish).length
   const wishCount = layout.slots.length - setSlots
-  const value = owned.reduce((a, s) => a + ownedValue(s.card, ownedMap.get(s.card.key)), 0)
+  // i pezzi unici contano con il loro valore stimato
+  const value = owned.reduce((a, s) => a + (isUniqueKey(s.card.key) ? (s.card.manualPrice ?? 0) : ownedValue(s.card, ownedMap.get(s.card.key))), 0)
   const pct = setSlots ? Math.round((owned.length / setSlots) * 100) : 0
   const needle = q.trim().toLowerCase()
   const found = needle.length > 0 ? layout.slots.filter((s) => s.card.name.toLowerCase().includes(needle) || s.card.num.toLowerCase() === needle).slice(0, 6) : []
@@ -523,7 +527,7 @@ export function BinderView({
         </button>
       </div>
 
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+      {open && (isUniqueKey(open) ? <UniqueSheet uniqueKey={open} onClose={() => setOpen(undefined)} /> : <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />)}
       {adding && (
         <CardPicker
           inBinder={new Set((b.slots ?? []).flat())}
@@ -565,29 +569,50 @@ function CardPicker({
   onClose: () => void
 }) {
   const [q, setQ] = useState('')
+  const [tab, setTab] = useState<'carte' | 'unici'>('carte')
   const data = useLiveQuery(async () => {
     const owned = (await db.owned.toArray()).filter((o) => o.total > 0)
     const cards = (await db.cards.bulkGet(owned.map((o) => o.cardKey))).filter(Boolean) as CardRec[]
     const setRecs = new Map((await db.sets.bulkGet([...new Set(cards.map((c) => c.setKey))])).filter(Boolean).map((s) => [s!.key, s!]))
-    return { cards: cards.sort((a, b) => a.setKey.localeCompare(b.setKey) || a.idx - b.idx), setRecs }
+    const uniques = ((await db.uniques.orderBy('createdAt').reverse().toArray()) as UniqueRec[]).filter((u) => u.kind !== 'sigillato')
+    return { cards: cards.sort((a, b) => a.setKey.localeCompare(b.setKey) || a.idx - b.idx), setRecs, uniques: uniques.map((u) => ({ u, card: uniqueAsCard(u) })) }
   })
   const needle = q.trim().toLowerCase()
-  const list = (data?.cards ?? []).filter((c) => {
+  const cardList = (data?.cards ?? []).filter((c) => {
     if (!needle) return true
     const setName = (data?.setRecs.get(c.setKey) ?? sets.get(c.setKey))?.name ?? ''
     return c.name.toLowerCase().includes(needle) || c.num.toLowerCase() === needle || setName.toLowerCase().includes(needle)
   })
+  const uniqueList = (data?.uniques ?? []).filter(({ u }) => !needle || [u.title, u.artist, u.baseCard, u.franchise].some((t) => t?.toLowerCase().includes(needle)))
+  const list = tab === 'carte' ? cardList : uniqueList.map((x) => x.card)
+  const caption = (c: CardRec) => {
+    if (isUniqueKey(c.key)) {
+      const u = data?.uniques.find((x) => x.card.key === c.key)?.u
+      return u ? `${KIND_LABEL[u.kind]}${u.artist ? ` · ${u.artist}` : ''}` : ''
+    }
+    return `${c.num} · ${(data?.setRecs.get(c.setKey) ?? sets.get(c.setKey))?.code ?? (data?.setRecs.get(c.setKey) ?? sets.get(c.setKey))?.name ?? ''}`
+  }
   const free = list.filter((c) => !inBinder.has(c.key))
   return (
     <div className="bpicker" role="dialog" aria-label="Aggiungi carte al raccoglitore">
       <div className="bpicker-head">
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca tra le tue carte: nome, numero o set" />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === 'carte' ? 'Cerca tra le tue carte: nome, numero o set' : 'Cerca tra i pezzi unici: titolo o artista'} />
         <button className="bbtn" onClick={onClose} aria-label="Chiudi">
           <X />
         </button>
       </div>
+      {(data?.uniques.length ?? 0) > 0 && (
+        <div className="bpicker-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'carte'} className={tab === 'carte' ? 'on' : ''} onClick={() => setTab('carte')}>
+            Carte
+          </button>
+          <button role="tab" aria-selected={tab === 'unici'} className={tab === 'unici' ? 'on' : ''} onClick={() => setTab('unici')}>
+            Pezzi unici · {data?.uniques.length}
+          </button>
+        </div>
+      )}
       <p className="bpicker-hint">
-        Tocca le carte da aggiungere: vanno nelle tasche libere, in ordine. {free.length} da sistemare
+        Tocca {tab === 'carte' ? 'le carte' : 'i pezzi'} da aggiungere: vanno nelle tasche libere, in ordine. {free.length} da sistemare
         {list.length - free.length > 0 ? ` · ${list.length - free.length} già dentro` : ''}.
       </p>
       <div className="bpicker-grid">
@@ -596,9 +621,7 @@ function CardPicker({
           return (
             <button key={c.key} className={`bpicker-card ${inside ? 'inside' : ''}`} onClick={() => !inside && onPick(c.key)} disabled={inside}>
               <CardImage card={c} />
-              <span>
-                {c.num} · {(data?.setRecs.get(c.setKey) ?? sets.get(c.setKey))?.code ?? (data?.setRecs.get(c.setKey) ?? sets.get(c.setKey))?.name ?? ''}
-              </span>
+              <span>{caption(c)}</span>
               {inside && <i>già dentro</i>}
             </button>
           )

@@ -1,6 +1,7 @@
 // Raccoglitori fisici: dai set che contengono, calcoliamo pagina e tasca di ogni carta.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { addTombstones, db, type BinderRec, type CardRec, type OwnedRec } from '../db'
+import { addTombstones, db, type BinderRec, type CardRec, type OwnedRec, type UniqueRec } from '../db'
+import { KIND_LABEL, uniqueValue } from './uniques'
 
 export interface Spot {
   binder: string // chiave del raccoglitore
@@ -40,6 +41,25 @@ export const COVERS: { id: string; label: string; c: string }[] = [
 export const coverColor = (id?: string) => COVERS.find((x) => x.id === id)?.c ?? COVERS[0].c
 /** Chiave della sezione desideri in setStarts */
 export const WISH_SECTION = '__desideri'
+/** Chiave della sezione pezzi unici in setStarts */
+export const UNIQUE_SECTION = '__unici'
+export const isUniqueKey = (k: string) => k.startsWith('unique:')
+
+/** Un pezzo unico vestito da carta, per stare in una tasca (foto come immagine, valore come prezzo manuale) */
+export function uniqueAsCard(u: UniqueRec): CardRec {
+  return {
+    key: u.key,
+    game: 'custom',
+    setKey: UNIQUE_SECTION,
+    apiId: '',
+    num: u.edition ?? KIND_LABEL[u.kind],
+    idx: 0,
+    name: u.title,
+    artist: u.artist,
+    photoKey: u.photos[0],
+    manualPrice: uniqueValue(u) || undefined,
+  }
+}
 export const uid = () => Math.random().toString(36).slice(2, 10)
 
 /** "12b" → base "12", strato "b" (le cel a strati: la b va sopra la a) */
@@ -111,6 +131,16 @@ export function layout(
       i++
     }
   }
+  // sezione pezzi unici: quelli scelti, su una pagina nuova
+  const uniques = (binder.uniques ?? []).map((k) => byKey.get(k)).filter(Boolean) as CardRec[]
+  if (uniques.length) {
+    if (i % P) i += P - (i % P)
+    setStarts.push({ setKey: UNIQUE_SECTION, page: Math.floor(i / P) + 1 })
+    for (const card of uniques) {
+      slots.push({ card, owned: true, page: Math.floor(i / P) + 1, pocket: (i % P) + 1 })
+      i++
+    }
+  }
   // sezione desideri: le carte che cerchi e non hai, se non hanno già un posto nei set
   if (binder.wishes) {
     const placed = new Set(slots.map((s) => s.card.key))
@@ -139,15 +169,18 @@ export function useBinderLayouts() {
     for (const c of cards.sort((a, b) => a.idx - b.idx)) bySet.set(c.setKey, [...(bySet.get(c.setKey) ?? []), c])
     // raccoglitori a mano: le carte una per una, da qualsiasi set
     const manualKeys = [...new Set(binders.filter((b) => b.manual).flatMap((b) => (b.slots ?? []).flat()))]
-    const manualCards = (await db.cards.bulkGet(manualKeys)).filter(Boolean) as CardRec[]
-    const byKey = new Map(manualCards.map((c) => [c.key, c]))
+    const manualCards = (await db.cards.bulkGet(manualKeys.filter((k) => !isUniqueKey(k)))).filter(Boolean) as CardRec[]
+    // pezzi unici: nelle tasche dei raccoglitori a mano e nelle sezioni in fondo
+    const uniqueKeys = [...new Set([...manualKeys.filter(isUniqueKey), ...binders.flatMap((b) => b.uniques ?? [])])]
+    const uniqueCards = ((await db.uniques.bulkGet(uniqueKeys)).filter(Boolean) as UniqueRec[]).map(uniqueAsCard)
+    const byKey = new Map([...manualCards, ...uniqueCards].map((c) => [c.key, c]))
     const ownedRecs = [
       ...(await db.owned.where('setKey').anyOf(setKeys).toArray()),
       ...((await db.owned.bulkGet(manualKeys)).filter(Boolean) as OwnedRec[]),
     ].filter((o) => o.total > 0)
-    const owned = new Set(ownedRecs.map((o) => o.cardKey))
+    const owned = new Set([...ownedRecs.map((o) => o.cardKey), ...uniqueCards.map((c) => c.key)])
     const ownedMap = new Map<string, OwnedRec>(ownedRecs.map((o) => [o.cardKey, o]))
-    const allSetKeys = [...new Set([...setKeys, ...manualCards.map((c) => c.setKey)])]
+    const allSetKeys = [...new Set([...setKeys, ...manualCards.map((c) => c.setKey)])].filter((k) => k !== UNIQUE_SECTION)
     const sets = new Map((await db.sets.bulkGet(allSetKeys)).filter(Boolean).map((s) => [s!.key, s!]))
     // desideri: la carta del catalogo se c'è, altrimenti i dati salvati nel desiderio
     let wishCards: CardRec[] = []

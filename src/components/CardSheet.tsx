@@ -362,7 +362,7 @@ function WishBox({ card, owned }: { card: CardRec; owned: number }) {
 }
 
 /** In che raccoglitore, pagina e tasca va questa carta */
-function BinderSpot({ cardKey }: { cardKey: string }) {
+export function BinderSpot({ cardKey }: { cardKey: string }) {
   const data = useBinderLayouts()
   const spots = spotsFor(data?.layouts, cardKey)
   if (!spots.length) return null
