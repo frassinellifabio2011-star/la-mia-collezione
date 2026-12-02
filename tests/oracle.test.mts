@@ -1,6 +1,6 @@
 // Oracolo: il modello e le previsioni si comportano in modo sensato
 import assert from 'node:assert/strict'
-import { buildDay, buildModel, forecastCard, rarityClass, score, trustOf, typicalCurve, type Sample } from '../src/lib/oracle.ts'
+import { buildDay, buildModel, fitRidge, forecastCard, nameKey, predictLearned, rarityClass, score, trustOf, typicalCurve, type Sample } from '../src/lib/oracle.ts'
 
 assert.equal(rarityClass('Rara illustrazione speciale'), 'sir')
 assert.equal(rarityClass('Rara illustrazione'), 'ir')
@@ -62,5 +62,49 @@ assert.ok(low.age >= 70 && low.age <= 110, `minimo tipico a ${low.age} giorni`)
   assert.ok(trustOf({ ...m, accuracy: good }) > 1 && trustOf({ ...m, accuracy: bad }) < 0.5)
   assert.equal(trustOf(m), 1, 'senza verifica: fiducia normale')
   console.log('OK verifica delle previsioni e fiducia')
+}
+// personaggio dal nome della carta
+assert.equal(nameKey('Mega Charizard X-ex'), 'charizard')
+assert.equal(nameKey('Charizard-ex'), 'charizard')
+assert.equal(nameKey('Umbreon VMAX'), 'umbreon')
+assert.equal(nameKey('Pikachu di Ash'), 'pikachu')
+console.log('OK personaggi')
+
+// ritorno alla media: schizzata sopra la media → prevista in calo; crollata → in risalita
+{
+  const up = forecastCard(m, { price: 10, age: 200, cls: 'doppia', dev: 0.3 })
+  const down = forecastCard(m, { price: 10, age: 200, cls: 'doppia', dev: -0.3 })
+  const flat = forecastCard(m, { price: 10, age: 200, cls: 'doppia' })
+  assert.ok(up.pct90 < flat.pct90 && down.pct90 > flat.pct90, `${up.pct90} ${flat.pct90} ${down.pct90}`)
+  // poche vendite: fascia più larga
+  const thin = forecastCard(m, { price: 10, age: 200, cls: 'doppia', spread: 0.6 })
+  const w = (f: typeof flat) => f.curve[8].hi / f.curve[8].lo
+  assert.ok(w(thin) > w(flat), 'fascia più larga per le carte poco vendute')
+  console.log('OK ritorno alla media e carte poco vendute')
+}
+
+// il modello che impara ritrova una regola nascosta: y = −0,3·scarto + 0,05·Natale
+{
+  const X: number[][] = []
+  const y: number[] = []
+  let seed = 7
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+  for (let i = 0; i < 3000; i++) {
+    const dev = rnd() - 0.5
+    const xmas = rnd() < 0.2 ? 1 : 0
+    const noise = (rnd() - 0.5) * 0.05
+    X.push([dev, xmas, rnd()])
+    y.push(-0.3 * dev + 0.05 * xmas + noise)
+  }
+  const L = fitRidge(X, y, 1)
+  const p = (dev: number, xmas: number) => predictLearned(L, [dev, xmas, 0.5])
+  assert.ok(Math.abs(p(0.2, 0) - p(0, 0) - -0.06) < 0.01, 'scarto')
+  assert.ok(Math.abs(p(0, 1) - p(0, 0) - 0.05) < 0.01, 'Natale')
+  console.log('OK il modello che impara ritrova la regola')
+  // con un modello attivo la previsione a 28 giorni si sposta verso la sua
+  const withL = forecastCard({ ...m, learned: { features: [], mean: [], sd: [], beta: [], intercept: 0, n: 5000, skill: 0.2, rulesSkill: 0.05, weight: 0.8 } }, { price: 10, age: 200, cls: 'doppia', learned28: Math.log(1.2) })
+  const at28 = withL.curve.find((c) => c.t === 28)!.e
+  assert.ok(at28 > 11, `previsione a 28 giorni ${at28}`)
+  console.log('OK la previsione segue il modello quando se lo merita')
 }
 console.log('ORACOLO OK')

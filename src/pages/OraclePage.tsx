@@ -208,6 +208,20 @@ export function OraclePage() {
             )}
           </section>
 
+          <section className="oracle-check" aria-label="Modello che impara">
+            <span className="mono-label">MODELLO CHE IMPARA</span>
+            <p>
+              {m.learned && m.learned.weight > 0
+                ? `Acceso: pesa per il ${Math.round(m.learned.weight * 100)} % sulle previsioni a 4 settimane. Nella verifica su previsioni mai viste ha fatto meglio delle regole (bravura ${Math.round(m.learned.skill * 100)} % contro ${Math.round(m.learned.rulesSkill * 100)} %).`
+                : m.learned
+                  ? `Allenato su ${m.learned.n.toLocaleString('it-IT')} esempi, ma per ora non batte le regole nella verifica: resta spento finché non migliora.`
+                  : 'Ogni notte imparerà da tutte le caratteristiche insieme (rarità, età, prezzo, set, personaggio, scarto dalla media, offerte, prezzi USA, periodo dell’anno). Si accende da solo quando ha abbastanza storia e solo se batte le regole.'}
+            </p>
+            {m.reversion && m.reversion.n >= 500 && (
+              <span className="muted small">Ritorno alla media misurato: in un mese rientra circa il {Math.round(m.reversion.k * 100)} % dello scarto.</span>
+            )}
+          </section>
+
           <section aria-label="Le tue carte">
             <div className="eyebrow" style={{ margin: '18px 0 8px' }}>
               Le tue carte
