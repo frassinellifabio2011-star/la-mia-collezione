@@ -10,6 +10,9 @@ import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } f
 import { showToast } from '../lib/toast'
 import { euro, priceFor } from '../lib/value'
 import { SectionNav } from '../components/SectionNav'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { CardRec } from '../db'
+import { cardOracle, useOracle, whenIn } from '../lib/oracleData'
 
 export interface Item {
   id: string
@@ -62,8 +65,23 @@ export function DealPage() {
     })()
   }, [params])
 
+  // per una carta sola: dati di mercato completi e previsione dell'oracolo
+  const single = items.length === 1 && items[0].qty === 1 ? items[0] : undefined
+  const oracleModel = useOracle()
+  const singleInfo = useLiveQuery(async () => {
+    if (!single?.card?.key) return undefined
+    const card = await db.cards.get(single.card.key)
+    const set = card ? await db.sets.get(card.setKey) : undefined
+    const hist = card ? await db.prices.get(card.key) : undefined
+    return { card, set, hist: hist?.points }
+  }, [single?.card?.key])
+  const oracle = singleInfo?.card ? cardOracle(oracleModel, singleInfo.card as CardRec, singleInfo.set, singleInfo.hist) : undefined
+  const cmLow = singleInfo?.card?.market?.low
+
   const r = useMemo(() => {
     const market = items.reduce((a, i) => a + (i.market ?? 0) * i.qty, 0)
+    // lotto: le carte sotto 1 € valgono la metà quando le rivendi (difficili da piazzare una per una)
+    const realistic = items.length > 1 || items.some((i) => i.qty > 1) ? items.reduce((a, i) => a + ((i.market ?? 0) >= 1 ? (i.market ?? 0) : (i.market ?? 0) * 0.5) * i.qty, 0) : market
     const missing = items.some((i) => i.market == null)
     const p = num(price)
     const ship = num(shipping)
@@ -71,10 +89,10 @@ export function DealPage() {
     const fixed = fee === 'custom' ? num(feeFixed) : FEES[fee].fixed
     const fees = p > 0 ? p * pct + fixed : 0
     const total = p + ship + fees
-    const ratio = market > 0 && p > 0 ? total / market : undefined
-    // prezzo massimo da offrire per stare all'85% del valore
-    const maxOffer = market > 0 ? Math.max(0, (market * 0.85 - ship - fixed) / (1 + pct)) : undefined
-    return { market, missing, total, fees, ratio, maxOffer, saving: market - total }
+    const ratio = realistic > 0 && p > 0 ? total / realistic : undefined
+    // prezzo massimo da offrire per stare all'85% del valore (realistico, per i lotti)
+    const maxOffer = realistic > 0 ? Math.max(0, (realistic * 0.85 - ship - fixed) / (1 + pct)) : undefined
+    return { market, realistic, missing, total, fees, ratio, maxOffer, saving: market - total }
   }, [items, price, shipping, fee, feePct, feeFixed])
 
   const verdict =
@@ -123,6 +141,25 @@ export function DealPage() {
             <span>valore di mercato</span>
             <span>caro</span>
           </div>
+          {r.realistic < r.market - 0.5 && (
+            <p className="verdict-note">
+              Valore realistico del lotto <b className="num">{euro(r.realistic)}</b>: le carte sotto 1 € contano la metà, perché rivenderle una per una è difficile.
+            </p>
+          )}
+          {cmLow != null && num(price) > 0 && r.total < cmLow && (
+            <p className="verdict-note">
+              Costa meno dell’offerta più bassa su Cardmarket (<b className="num">{euro(cmLow)}</b>).
+            </p>
+          )}
+          {oracle && oracle.f.verdict === 'aspetta' && (r.ratio ?? 0) > 0.85 && (
+            <p className="verdict-note oracle-hint">
+              Oracolo: tra circa {Math.max(2, Math.round((oracle.f.waitDays ?? 14) / 7))} settimane potrebbe costare intorno a{' '}
+              <b className="num">{euro(oracle.price * (1 + oracle.f.minPct))}</b> ({Math.round(oracle.f.minPct * 100)} %, verso {whenIn(oracle.f.waitDays ?? 14)}). Se non hai fretta, aspetta.
+            </p>
+          )}
+          {oracle && oracle.f.verdict === 'compra' && (
+            <p className="verdict-note oracle-hint">Oracolo: è in salita (circa +{Math.round(oracle.f.pct90 * 100)} % in 3 mesi). A questo prezzo conviene non aspettare.</p>
+          )}
           {r.maxOffer != null && r.market > 0 && (
             <p className="verdict-advice">
               Non pagare più di <b className="num">{euro(r.maxOffer)}</b>

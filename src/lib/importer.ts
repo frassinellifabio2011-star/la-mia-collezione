@@ -3,6 +3,7 @@
 import { db, type CardRec, type CopyLot, type Game, type OwnedRec, type SetRec, type Variant } from '../db'
 import { ensureSetList, loadSetCards, newLotId, normNum } from './catalog'
 import { fitVariant } from './value'
+import { parseQuery, scoreText } from './fuzzy'
 
 export type Field = 'ignore' | 'name' | 'number' | 'set' | 'qty' | 'lang' | 'cond' | 'foil' | 'reverse' | 'firstEd' | 'paid' | 'game'
 
@@ -209,6 +210,22 @@ export async function matchRows(rows: ImportRow[], onProgress?: (msg: string) =>
     if (s && !index.has(`pokemon|${name}`)) index.set(`pokemon|${name}`, s)
   }
 
+  // set scritto in modo diverso o con un errore: il più somigliante, solo se nettamente migliore degli altri
+  const fuzzyCache = new Map<string, SetRec | undefined>()
+  function fuzzySet(game: Game, text: string) {
+    const k = `${game}|${text}`
+    if (fuzzyCache.has(k)) return fuzzyCache.get(k)
+    const q = parseQuery(text.replace(/\b(pokemon|pokémon|tcg|magic|set|espansione|expansion)\b/gi, ' '))
+    const ranked = sets
+      .filter((x) => x.game === game)
+      .map((x) => ({ x, sc: Math.max(scoreText(q, x.name), x.code ? scoreText(q, x.code) : 0, scoreText(q, `${x.serieName ?? ''} ${x.name}`) * 0.95) }))
+      .filter((r) => r.sc >= 0.55)
+      .sort((a, b) => b.sc - a.sc)
+    const best = ranked[0] && (!ranked[1] || ranked[0].sc - ranked[1].sc >= 0.1) ? ranked[0].x : undefined
+    fuzzyCache.set(k, best)
+    return best
+  }
+
   const matched: Matched[] = []
   const unmatched: Unmatched[] = []
   const bySet = new Map<string, ImportRow[]>()
@@ -221,7 +238,7 @@ export async function matchRows(rows: ImportRow[], onProgress?: (msg: string) =>
       unmatched.push({ row: r, reason: 'Manca il set' })
       continue
     }
-    const set = index.get(`${r.game}|${norm(r.setText)}`)
+    const set = index.get(`${r.game}|${norm(r.setText)}`) ?? fuzzySet(r.game, r.setText)
     if (!set) {
       unmatched.push({ row: r, reason: `Set "${r.setText}" non trovato` })
       continue
@@ -247,14 +264,34 @@ export async function matchRows(rows: ImportRow[], onProgress?: (msg: string) =>
       const k = norm(c.name)
       byName.set(k, [...(byName.get(k) ?? []), c])
     }
+    // nome con un errore: la carta più somigliante, solo se una sola è la migliore
+    const fuzzyName = (name: string) => {
+      const q = parseQuery(name)
+      const ranked = cards.map((c) => ({ c, sc: scoreText(q, c.name) })).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc)
+      if (!ranked.length) return undefined
+      const top = ranked.filter((x) => x.sc === ranked[0].sc)
+      return top.length === 1 ? top[0].c : top.map((x) => x.c)
+    }
     for (const r of list) {
       let card = r.number ? byNum.get(normNum(r.number)) : undefined
+      // numero sbagliato nel file: il nome dice un'altra carta, unica nel set → vince il nome
+      if (card && r.name && scoreText(parseQuery(r.name), card.name) === 0) {
+        const same = byName.get(norm(r.name))
+        if (same?.length === 1) card = same[0]
+      }
       if (!card && r.name) {
         const same = byName.get(norm(r.name))
         if (same?.length === 1) card = same[0]
         else if (same && same.length > 1) {
           unmatched.push({ row: r, reason: `Più carte "${r.name}" nel set: serve il numero` })
           continue
+        } else {
+          const f = fuzzyName(r.name)
+          if (Array.isArray(f)) {
+            unmatched.push({ row: r, reason: `Più carte simili a "${r.name}" nel set: serve il numero` })
+            continue
+          }
+          card = f
         }
       }
       if (card) matched.push({ row: r, card, set })

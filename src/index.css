@@ -9165,3 +9165,13 @@ body {
   font-size: 14px;
   line-height: 1.5;
 }
+.verdict-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.verdict-note.oracle-hint {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--oracle-soft);
+}
