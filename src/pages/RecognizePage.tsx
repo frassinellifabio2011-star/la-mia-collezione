@@ -14,6 +14,11 @@ import { euro, priceFor } from '../lib/value'
 type GameChoice = 'pokemon' | 'magic' | 'both' | 'custom'
 
 /** Riconosci una carta dalla foto (o scrivendo numero e sigla) */
+// distanze del confronto a vista, misurate sul banco di prova (tests/bench-visual.mjs):
+// carta giusta di solito sotto 0,85; una carta deve essere più vicina di 0,15 per battere quella letta
+const UNSURE = 0.85
+const CLEARLY = 0.15
+
 export function RecognizePage() {
   const navigate = useNavigate()
   const camRef = useRef<HTMLInputElement>(null)
@@ -39,16 +44,33 @@ export function RecognizePage() {
 
   const games = (): Game[] => (game === 'both' ? ['pokemon', 'magic'] : [game])
 
-  /** Confronto a vista: tra i candidati, o tra le carte dei set che collezioni */
+  /**
+   * Confronto a vista: tra i candidati trovati dal numero (anche uno solo, per verificarlo),
+   * o tra le carte dei set che collezioni. Se la carta letta non somiglia alla foto
+   * e tra le tue ce n'è una chiaramente più simile, vince il disegno (il numero era letto male).
+   */
   const lookSearch = async (f: File, among?: Candidate[]) => {
     setBusy('Confronto il disegno con le carte…')
     try {
-      if (among && among.length > 1) {
+      if (among?.length) {
         const ranked = await rankByLook(f, among.map((c) => ({ ...c.card, _c: c })))
         const order = ranked.map((r) => r.card._c)
-        setCands([...order, ...among.filter((c) => !order.includes(c))])
-        if (ranked[0]) setByLook(ranked[0].card.key)
-      } else if (!among?.length) {
+        let list = [...order, ...among.filter((c) => !order.includes(c))]
+        let pick = ranked[0]?.card.key
+        const bestD = ranked[0]?.d ?? Infinity
+        if (bestD > UNSURE) {
+          const { cards, sets } = await lookPool(games())
+          const pool = cards.length ? await rankByLook(f, cards, (d, t) => setBusy(`Controllo il disegno tra le tue carte… ${d}/${t}`)) : []
+          const top = pool[0]
+          if (top && top.d < bestD - CLEARLY && sets.get(top.card.setKey) && !among.some((c) => c.card.key === top.card.key)) {
+            list = [{ card: top.card, set: sets.get(top.card.setKey)!, score: 0 }, ...list]
+            pick = top.card.key
+            showToast('Il numero letto non sembra giusto: ho scelto la carta dal disegno')
+          }
+        }
+        setCands(list)
+        if (pick) setByLook(pick)
+      } else {
         const { cards, sets } = await lookPool(games())
         if (!cards.length) {
           setCands([])
@@ -109,9 +131,8 @@ export function RecognizePage() {
         found = await findCandidates({ num: r.num, total: r.total, codes: r.codes }, games())
         setCands(found)
       }
-      // più carte possibili, o nessuna: decide il disegno
-      if (found.length !== 1) await lookSearch(f, found)
-      else setBusy(undefined)
+      // il disegno decide tra più carte possibili, trova la carta se il numero non c'è, e verifica quella letta
+      await lookSearch(f, found)
     } catch {
       setBusy(undefined)
       showToast('Lettura non riuscita: sei offline? La prima volta serve internet', { tone: 'error' })

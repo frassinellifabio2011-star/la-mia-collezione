@@ -72,7 +72,10 @@ export function parseReading(text: string): Reading {
 /** Legge il testo della carta nella foto */
 export async function readCard(file: Blob, onProgress?: (p: number) => void): Promise<Reading> {
   const worker = await getWorker(onProgress)
-  const regions = await prepare(file)
+  // prima la foto (fascia in basso, poi tutta); se non basta, la carta trovata e raddrizzata
+  // (misurato: partire dalla carta raddrizzata legge più spesso altri numeri, come i punti vita)
+  const { cardTextRegions } = await import('./visual')
+  const regions = [...(await prepare(file)), ...(await cardTextRegions(file).catch(() => []))]
   let best: Reading = { codes: [], text: '' }
   for (const r of regions) {
     const { data } = await worker.recognize(r)
