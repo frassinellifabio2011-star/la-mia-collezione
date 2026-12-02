@@ -17,13 +17,17 @@ const DAY = 86400000
 const KEEP_DAYS = 800
 const sundays = new Date().getDay() === 0 || process.env.TUTTE === '1'
 
+let errors = 0
 async function get(path, tries = 3) {
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(API + path)
+      const r = await fetch(API + path, { headers: { 'User-Agent': 'LaMiaCollezione-oracolo/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(20000) })
       if (r.ok) return await r.json()
       if (r.status === 404) return undefined
-    } catch {}
+      if (errors++ < 5) console.log(`  TCGdex ${path}: ${r.status}`)
+    } catch (e) {
+      if (errors++ < 5) console.log(`  TCGdex ${path}: ${e.cause?.code ?? e.name ?? e.message}`)
+    }
     await new Promise((res) => setTimeout(res, 800 * (i + 1)))
   }
   return undefined
