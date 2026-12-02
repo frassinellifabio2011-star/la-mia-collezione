@@ -62,6 +62,11 @@ export function ownedValue(card: CardRec | undefined, owned: OwnedRec | undefine
     }
     tot += rest * (priceFor(card, v as Variant) ?? 0)
   }
+  // stampe speciali: ognuna col suo prezzo (se manca, quello della versione di partenza)
+  for (const [id, n] of Object.entries(owned.prints ?? {})) {
+    const pr = card.prints?.find((p) => p.id === id)
+    tot += (n ?? 0) * (card.manualPrice ?? pr?.price ?? priceFor(card, pr?.base ?? 'normal') ?? 0)
+  }
   return tot
 }
 

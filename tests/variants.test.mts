@@ -1,8 +1,10 @@
 // Versioni delle carte: solo quelle che esistono davvero (es. Charizard del set base = solo Holo)
 import assert from 'node:assert/strict'
 import { fitVariant, priceFor, variantsOf } from '../src/lib/value.ts'
-import { fetchPokemonCardDetails, isPocketSetId } from '../src/sources/pokemon.ts'
+import { fetchPokemonCardDetails, isPocketSetId, printsOf } from '../src/sources/pokemon.ts'
+import { ownedValue } from '../src/lib/value.ts'
 
+const card0 = () => ({ key: 'pokemon:x', game: 'pokemon', setKey: 's', apiId: 'x', num: '4', idx: 0, name: 'X' })
 const card = (variants?: string[], prices = {}) => ({ key: 'pokemon:x', game: 'pokemon', setKey: 's', apiId: 'x', num: '4', idx: 0, name: 'X', variants, prices }) as any
 
 // TCGdex finto: risponde come per base1-4 (solo holo) e sv01-010 (normale + reverse)
@@ -55,4 +57,28 @@ console.log('OK Mega Rayquaza-ex: prezzi diversi per rarità')
 for (const id of ['A1', 'A2b', 'P-A', 'B2a']) assert.ok(isPocketSetId(id), id)
 for (const id of ['sv03.5', 'base1', 'me06', 'swsh12pt5', '2024sv', 'svp']) assert.ok(!isPocketSetId(id), id)
 console.log('OK set di Pokémon TCG Pocket riconosciuti')
+// stampe speciali (dati veri di TCGdex)
+{
+  const zard = printsOf([
+    { type: 'Olografica', subtype: 'illimitato', size: 'Standard', pricing: { cardmarket: { trend: 387 } } },
+    { type: 'Olografica', subtype: 'senza ombra', size: 'Standard', stamp: ['1a Edizione'], variantId: 'fe', pricing: { cardmarket: { trend: 3096 } } },
+    { type: 'Olografica', subtype: 'senza ombra', size: 'Standard', variantId: 'so', pricing: { cardmarket: { trend: 1280 } } },
+    { type: 'Olografica', subtype: 'Copyright 1999-2000', size: 'Standard', variantId: 'cr' },
+  ])
+  assert.deepEqual(zard.map((p) => [p.label, p.tag]), [['1ª edizione · senza ombra', '1ª ed.'], ['Senza ombra', 'senza ombra'], ['Copyright 1999-2000', 'variante']])
+  assert.equal(zard[0].base, 'holo')
+  const pika = printsOf([
+    { type: 'Normale', size: 'Standard' },
+    { type: 'Reverse', size: 'Standard' },
+    { type: 'Normale', size: 'Standard', stamp: ['pokemon-together'], variantId: 'pt', pricing: { cardmarket: { trend: 57.94 } } },
+    { type: 'Normale', size: 'Jumbo', variantId: 'j' },
+  ])
+  assert.deepEqual(pika.map((p) => p.tag), ['timbro', 'Jumbo'])
+  assert.equal(pika[0].label, 'Timbro Pokémon Together')
+  // valore: 1 copia normale a 387 € + 1 prima edizione a 3096 €
+  const card = { ...card0(), prices: { holo: 387 }, variants: ['holo'], prints: zard } as any
+  const owned = { qty: { holo: 1 }, total: 2, prints: { fe: 1 } } as any
+  assert.equal(Math.round(ownedValue(card, owned)), 3483)
+  console.log('OK stampe speciali: nomi, etichette e valore')
+}
 console.log('VERSIONI OK')

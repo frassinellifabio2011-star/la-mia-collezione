@@ -10540,3 +10540,257 @@ body {
 .fair-prep > .small {
   flex-basis: 100%;
 }
+
+/* stampe speciali */
+.prints-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+}
+.prints-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.print-row .variant-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.print-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.print-tag.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.sg-print {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* PC: pezzi unici con la scheda agganciata */
+@media (min-width: 1000px) {
+  .uniques-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 400px);
+    gap: 22px;
+    align-items: start;
+  }
+  .uniques-split .gallery {
+    columns: 3;
+  }
+  .gallery-item.sel {
+    outline: 2.5px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+@media (min-width: 1400px) {
+  .uniques-split .gallery {
+    columns: 4;
+  }
+}
+
+/* PC: scambi */
+@media (min-width: 1000px) {
+  .pt-tools {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .pt-tool {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: inherit;
+    text-decoration: none;
+    animation: rise 0.45s var(--ease) both;
+    animation-delay: calc(var(--i, 0) * 50ms);
+    transition: transform 0.2s var(--ease);
+  }
+  .pt-tool:hover {
+    transform: translateY(-3px);
+  }
+  .pt-tool > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pt-tool b {
+    font-weight: 600;
+  }
+  .pt-ico {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--bg);
+  }
+  .pt-ico svg {
+    width: 20px;
+    height: 20px;
+  }
+  .pt-cols {
+    align-items: start;
+  }
+  .pt-dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--faint);
+  }
+  .pt-dot.todo {
+    background: var(--signal);
+  }
+  .pt-dot.in {
+    background: var(--oracle);
+  }
+}
+
+/* PC: raccoglitori con anteprima */
+.binders-wide {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  column-gap: 26px;
+  align-items: start;
+}
+.binders-wide > * {
+  grid-column: 1;
+}
+.binders-wide > .binder-preview {
+  grid-column: 2;
+  grid-row: 1 / span 30;
+  position: sticky;
+  top: 20px;
+}
+.binder-card.sel {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+.binder-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bp-head h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 15px;
+}
+.bp-book {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+  padding: 22px;
+  border-radius: 24px;
+  background: var(--cover, #1b1d22);
+  box-shadow: 0 30px 50px -30px rgba(0, 0, 0, 0.6);
+}
+.bp-page {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: #141518;
+}
+.bp-page.l {
+  border-radius: 10px 0 0 10px;
+}
+.bp-page.r {
+  border-radius: 0 10px 10px 0;
+}
+.bp-pocket {
+  position: relative;
+  aspect-ratio: 63 / 88;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+  display: grid;
+  place-items: center;
+}
+.bp-pocket .card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bp-pocket.miss {
+  border: 1.5px dashed #3a3d42;
+  background: transparent;
+}
+.bp-pocket i {
+  font-style: normal;
+  font-size: 11px;
+  color: #6b6f75;
+}
+.bp-pocket::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.12), transparent 40%);
+  pointer-events: none;
+}
+.bp-rings {
+  position: absolute;
+  top: 22px;
+  bottom: 22px;
+  left: 50%;
+  width: 26px;
+  margin-left: -13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  background: linear-gradient(90deg, #0c0d0f, #2a2c31, #0c0d0f);
+}
+.bp-rings i {
+  width: 14px;
+  height: 22px;
+  border-radius: 7px;
+  border: 3px solid #b9bcc2;
+}
+.bp-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bp-nav input {
+  flex: 1;
+  accent-color: var(--accent);
+}

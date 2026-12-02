@@ -361,6 +361,7 @@ export function SetPage() {
                       <CardImage card={c} />
                       <span className="sg-num mono">{c.num}</span>
                       {t > 1 && <span className="sg-dup mono">×{t}</span>}
+                      {Object.values(owned.get(c.key)?.prints ?? {}).some(Boolean) && <span className="sg-print">{c.prints?.find((p) => owned.get(c.key)?.prints?.[p.id])?.tag ?? 'speciale'}</span>}
                     </button>
                   )
                 })}
@@ -420,6 +421,8 @@ function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: O
   const t = owned?.total ?? 0
   const main = fitVariant(card, 'normal') // la versione "base" della carta (Holo per le carte solo holo)
   const p = priceFor(card, main)
+  // stampe speciali che hai (prima edizione, timbri…)
+  const printTags = [...new Set(Object.entries(owned?.prints ?? {}).filter(([, n]) => n).map(([id]) => card.prints?.find((p) => p.id === id)?.tag ?? 'speciale'))]
   const extraVariants = owned ? (Object.keys(owned.qty) as Variant[]).filter((v) => v !== main && owned.qty[v]).map((v) => VARIANT_LABEL[v].toLowerCase()) : []
   return (
     <div className={`check-row ${t > 0 ? 'has' : ''}`}>
@@ -430,6 +433,7 @@ function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: O
           <span className="check-name-text">
             {card.name}
             {extraVariants.length > 0 && <span className="muted small"> · {extraVariants.join(', ')}</span>}
+            {printTags.length > 0 && <span className="print-tag on">{printTags.join(' · ')}</span>}
           </span>
           {!priceMode && p != null && <span className="check-price num">{euro(p)}</span>}
         </span>

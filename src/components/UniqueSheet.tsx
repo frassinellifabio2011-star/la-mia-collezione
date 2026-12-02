@@ -12,7 +12,7 @@ import { TiltCard } from './TiltCard'
 import { BinderSpot } from './CardSheet'
 
 /** Scheda di un pezzo unico, con le foto da sfogliare */
-export function UniqueSheet({ uniqueKey, onClose, onNav }: { uniqueKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void }) {
+export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void; docked?: boolean }) {
   const u = useLiveQuery(() => db.uniques.get(uniqueKey), [uniqueKey])
   const navigate = useNavigate()
   const [photo, setPhoto] = useState(0)
@@ -51,7 +51,7 @@ export function UniqueSheet({ uniqueKey, onClose, onNav }: { uniqueKey: string; 
   ]
 
   return (
-    <Sheet label={u.title} onClose={onClose}>
+    <Sheet label={u.title} onClose={onClose} docked={docked}>
       {(close) => (
         <div className="sheet-body" key={u.key}>
           <div className="sheet-image unique-image">

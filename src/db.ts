@@ -26,6 +26,15 @@ export interface SetRec {
   userAt?: number // ultima modifica fatta da te (set personalizzati, per la sincronizzazione)
 }
 
+/** Una stampa speciale di una carta (da TCGdex) */
+export interface PrintRec {
+  id: string
+  label: string // es. "1ª edizione · senza ombra"
+  tag: string // es. "1ª ed.", "timbro", "Jumbo"
+  base?: Variant // la versione di partenza (normale, reverse, holo)
+  price?: number
+}
+
 /** Una carta del catalogo */
 export interface CardRec {
   key: string // es. "pokemon:sv01-010"
@@ -41,6 +50,7 @@ export interface CardRec {
   imgLarge?: string
   imgAlt?: string // immagine di riserva
   prices?: Partial<Record<Variant, number>> // prezzi di mercato in €
+  prints?: PrintRec[] // stampe speciali (prima edizione, senza ombra, timbri, Jumbo…), ognuna col suo prezzo
   variants?: Variant[] // versioni che esistono davvero (vuoto = non si sa: le mostriamo tutte)
   priceAt?: number // quando abbiamo aggiornato i prezzi
   cmId?: number // prodotto Cardmarket a cui TCGdex collega la carta
@@ -80,6 +90,7 @@ export interface OwnedRec {
   lots?: CopyLot[] // dettagli facoltativi di alcune copie
   location?: string // dove si trova (raccoglitore, scatola…)
   keep?: boolean // doppie: true = le tieni, non sono da scambiare
+  prints?: Record<string, number> // copie delle stampe speciali (id della stampa → quante)
   updatedAt: number
 }
 

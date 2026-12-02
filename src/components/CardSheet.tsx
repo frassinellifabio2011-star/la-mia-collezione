@@ -4,7 +4,7 @@ import { BookOpen, Brush, Camera, ChevronLeft, ChevronRight, ExternalLink, Heart
 import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { addTombstones, db, type CardRec, type Variant } from '../db'
-import { changeQty, deleteCustomCard, refreshCard, updateCardByUser, updateOwnedInfo } from '../lib/catalog'
+import { changePrint, changeQty, deleteCustomCard, refreshCard, updateCardByUser, updateOwnedInfo } from '../lib/catalog'
 import { savePhoto } from '../lib/uniques'
 import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
 import { haptic, showToast } from '../lib/toast'
@@ -152,6 +152,41 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                 )
               })}
             </div>
+
+            {!!card.prints?.length && (
+              <div className="prints-box">
+                <div className="prints-head">
+                  <span className="mono-label">Stampe speciali</span>
+                  <span className="muted small">da TCGdex</span>
+                </div>
+                {card.prints.map((pr) => {
+                  const q = owned?.prints?.[pr.id] ?? 0
+                  return (
+                    <div key={pr.id} className={`variant-row print-row ${q > 0 ? 'has' : ''}`}>
+                      <div>
+                        <div className="variant-name">
+                          {pr.label} <span className={`print-tag ${q > 0 ? 'on' : ''}`}>{pr.tag}</span>
+                        </div>
+                        <div className="muted small num">{pr.price != null ? euro(pr.price) : 'prezzo non disponibile'}</div>
+                      </div>
+                      <div className="stepper">
+                        <button onClick={() => changePrint(card, pr.id, -1)} disabled={q === 0} aria-label={`Togli una copia ${pr.label}`}>
+                          <Minus />
+                        </button>
+                        <span className="qty num">
+                          <span key={q} className="bump">
+                            {q}
+                          </span>
+                        </span>
+                        <button className="add" onClick={() => changePrint(card, pr.id, 1)} aria-label={`Aggiungi una copia ${pr.label}`}>
+                          <Plus />
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
 
             {(owned?.total ?? 0) > 0 && <CopiesBox card={card} owned={owned} />}
 

@@ -1,6 +1,6 @@
 // Pokémon: dati in italiano da TCGdex (https://tcgdex.dev), gratuito.
 // I prezzi arrivano da Cardmarket (in €) tramite TCGdex.
-import type { CardRec, SetRec, Variant } from '../db'
+import type { CardRec, PrintRec, SetRec, Variant } from '../db'
 
 const API = 'https://api.tcgdex.net/v2/it'
 const ASSETS = 'https://assets.tcgdex.net'
@@ -100,6 +100,7 @@ export async function fetchPokemonSetCards(set: SetRec): Promise<{ set: Partial<
 interface TCardFull {
   rarity?: string
   variants?: { normal?: boolean; reverse?: boolean; holo?: boolean }
+  variants_detailed?: { type?: string; subtype?: string; size?: string; stamp?: string[]; variantId?: string; pricing?: { cardmarket?: Record<string, number | null> | null } }[]
   illustrator?: string
   pricing?: {
     cardmarket?: Record<string, number | string | null | undefined>
@@ -108,7 +109,43 @@ interface TCardFull {
 }
 
 /** Sale quando cambia il modo di calcolare i prezzi: le carte già scaricate vengono riaggiornate */
-export const PRICE_V = 2
+export const PRICE_V = 3 // 3: anche le stampe speciali
+
+const STAMP_LABEL: Record<string, string> = {
+  '1a edizione': '1ª edizione',
+  '1st edition': '1ª edizione',
+  'pokemon-together': 'timbro Pokémon Together',
+  snowflake: 'timbro fiocco di neve',
+  prerelease: 'timbro prerelease',
+  staff: 'timbro staff',
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** Le stampe speciali della carta: tutto quello che non è la versione normale, reverse o holo "di serie" */
+export function printsOf(list: TCardFull['variants_detailed']): PrintRec[] {
+  const out: PrintRec[] = []
+  const seen = new Set<string>()
+  for (const v of list ?? []) {
+    const stamps = (v.stamp ?? []).map((x) => STAMP_LABEL[x.toLowerCase()] ?? `timbro ${x.replace(/-/g, ' ')}`)
+    const sub = v.subtype && v.subtype !== 'illimitato' ? v.subtype : ''
+    const big = v.size && v.size !== 'Standard' ? v.size : ''
+    if (!stamps.length && !sub && !big) continue
+    const label = cap([...stamps.filter((x) => x === '1ª edizione'), sub, ...stamps.filter((x) => x !== '1ª edizione'), big].filter(Boolean).join(' · '))
+    if (seen.has(label)) continue
+    seen.add(label)
+    const cm = v.pricing?.cardmarket ?? undefined
+    const price = cm ? (num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)) : undefined
+    const type = (v.type ?? '').toLowerCase()
+    out.push({
+      id: v.variantId ?? label,
+      label,
+      tag: stamps.includes('1ª edizione') ? '1ª ed.' : big ? big : stamps.length ? 'timbro' : sub === 'senza ombra' ? 'senza ombra' : 'variante',
+      base: type.startsWith('rev') ? 'reverse' : type.startsWith('olo') || type === 'holo' ? 'holo' : 'normal',
+      price,
+    })
+  }
+  return out
+}
 
 /** Prezzo TCGplayer (USA, in dollari) della carta così com'è stampata */
 function usdOf(tp: NonNullable<TCardFull['pricing']>['tcgplayer']): number | undefined {
@@ -164,8 +201,8 @@ export async function fetchPokemonCardDetails(card: CardRec, rate = 0.92): Promi
   const cmId = num(cm?.idProduct)
   const base = cm ? (num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)) : undefined
   if (cardmarketLooksWrong(base, usd, rate)) {
-    return { rarity: c.rarity, variants, prices: usdPrices(variants, usd!, rate), market: undefined, cmId, usd, priceSrc: 'tcgplayer', priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+    return { rarity: c.rarity, variants, prints: printsOf(c.variants_detailed), prices: usdPrices(variants, usd!, rate), market: undefined, cmId, usd, priceSrc: 'tcgplayer', priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
   }
   const market = cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined
-  return { rarity: c.rarity, variants, prices, market, cmId, usd, priceSrc: undefined, priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  return { rarity: c.rarity, variants, prints: printsOf(c.variants_detailed), prices, market, cmId, usd, priceSrc: undefined, priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
 }

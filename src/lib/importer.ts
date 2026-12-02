@@ -319,7 +319,7 @@ export async function applyImport(matched: Matched[]) {
     const o = map.get(m.card.key) ?? { cardKey: m.card.key, setKey: m.card.setKey, game: m.card.game, qty: {}, total: 0, updatedAt: now }
     const v = variantOf(m)
     o.qty[v] = (o.qty[v] ?? 0) + m.row.qty
-    o.total = Object.values(o.qty).reduce((a, b) => a + (b ?? 0), 0)
+    o.total = Object.values(o.qty).reduce((a, b) => a + (b ?? 0), 0) + Object.values(o.prints ?? {}).reduce((a, b) => a + (b ?? 0), 0)
     if (m.row.paid != null) o.paid = Math.round(((o.paid ?? 0) + m.row.paid * m.row.qty) * 100) / 100
     if (m.row.lang || m.row.cond || m.row.firstEd) {
       const lot: CopyLot = { id: newLotId(), variant: v, n: m.row.qty, lang: m.row.lang, cond: m.row.cond, firstEd: m.row.firstEd || undefined }

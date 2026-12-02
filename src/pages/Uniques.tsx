@@ -3,7 +3,7 @@ import { Brush, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db, type UniqueKind } from '../db'
-import { idx, SearchInput, useCountUp } from '../components/common'
+import { idx, SearchInput, useCountUp, useWide } from '../components/common'
 import { Photo } from '../components/Photo'
 import { UniqueSheet } from '../components/UniqueSheet'
 import { matches } from '../lib/search'
@@ -16,6 +16,7 @@ type Filter = 'all' | UniqueKind
 export function Uniques() {
   const all = useLiveQuery(() => db.uniques.orderBy('createdAt').reverse().toArray())
   const [filter, setFilter] = useState<Filter>('all')
+  const wide = useWide() // PC: galleria larga e scheda agganciata a destra
   const [q, setQ] = useState('')
   // dopo il salvataggio apriamo l'elemento appena creato. Il segnale si cancella solo
   // dopo che la pagina è davvero comparsa (React può scartare il primo disegno)
@@ -36,6 +37,11 @@ export function Uniques() {
       ),
     [all, filter, q],
   )
+  const nav = (dir: -1 | 1) => {
+    const i = list.findIndex((u) => u.key === open)
+    const next = list[i + dir]
+    if (next) setOpen(next.key)
+  }
   const total = (all ?? []).reduce((a, u) => a + uniqueValue(u), 0)
   const animTotal = useCountUp(total)
 
@@ -98,9 +104,10 @@ export function Uniques() {
             <SearchInput small value={q} onChange={setQ} placeholder="Titolo, artista…" />
           </div>
 
+          <div className={wide ? 'uniques-split' : undefined}>
           <div className="gallery">
             {list.map((u, i) => (
-              <button key={u.key} className="gallery-item" style={idx(i)} onClick={() => setOpen(u.key)}>
+              <button key={u.key} className={`gallery-item ${wide && open === u.key ? 'sel' : ''}`} style={idx(i)} onClick={() => setOpen(u.key)}>
                 <div className="gallery-photo">
                   <Photo imageKey={u.photos[0]} alt={u.title} />
                   <span className={`kind-tag k-${u.kind}`}>{KIND_LABEL[u.kind]}</span>
@@ -117,15 +124,24 @@ export function Uniques() {
               </button>
             ))}
           </div>
+          {wide && (
+            <div className="set-dock">
+              {open ? (
+                <UniqueSheet key={open} uniqueKey={open} docked onClose={() => setOpen(undefined)} onNav={nav} />
+              ) : (
+                <div className="dock-empty">
+                  <span className="mono-label">Scheda</span>
+                  <p>Scegli un pezzo per vedere foto, artista, numerazione e dove si trova. Con le frecce ← → passi al successivo.</p>
+                </div>
+              )}
+            </div>
+          )}
+          </div>
           {list.length === 0 && <p className="muted center">Nessun pezzo trovato.</p>}
         </>
       )}
 
-      {open && <UniqueSheet uniqueKey={open} onClose={() => setOpen(undefined)} onNav={(dir) => {
-        const i = list.findIndex((u) => u.key === open)
-        const next = list[i + dir]
-        if (next) setOpen(next.key)
-      }} />}
+      {open && !wide && <UniqueSheet uniqueKey={open} onClose={() => setOpen(undefined)} onNav={nav} />}
     </div>
   )
 }

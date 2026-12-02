@@ -6,7 +6,9 @@ import { db, type BinderRec, type SetRec } from '../db'
 import { BinderView } from '../components/BinderView'
 import { SectionNav } from '../components/SectionNav'
 import { Sheet } from '../components/Sheet'
-import { COVERS, coverColor, deleteBinder, saveBinder, useBinderLayouts } from '../lib/binders'
+import { COLS, COVERS, coverColor, deleteBinder, saveBinder, useBinderLayouts, type Layout } from '../lib/binders'
+import { useWide } from '../components/common'
+import { CardImage } from '../components/CardImage'
 import { loadSetCards } from '../lib/catalog'
 import { Photo } from '../components/Photo'
 import { showToast } from '../lib/toast'
@@ -33,8 +35,12 @@ export function BindersPage() {
   }, [data])
 
   const current = data?.layouts.find((l) => l.binder.key === open)
+  // PC: il raccoglitore scelto si vede in anteprima accanto all'elenco
+  const wide = useWide()
+  const [preview, setPreview] = useState<string>()
+  const shown = data?.layouts.find((l) => l.binder.key === preview) ?? data?.layouts[0]
   return (
-    <div className="page-pad narrow-page binders-page">
+    <div className={`page-pad binders-page ${wide ? 'binders-wide' : 'narrow-page'}`}>
       <SectionNav section="collezione" />
       <header className="set-head" style={{ marginBottom: 12 }}>
         <div>
@@ -56,7 +62,12 @@ export function BindersPage() {
           const owned = l.slots.filter((s) => s.owned).length
           const wishes = l.slots.filter((s) => s.wish).length
           return (
-            <button key={l.binder.key} className="binder-card" onClick={() => setOpen(l.binder.key)}>
+            <button
+              key={l.binder.key}
+              className={`binder-card ${wide && shown?.binder.key === l.binder.key ? 'sel' : ''}`}
+              onClick={() => (wide ? setPreview(l.binder.key) : setOpen(l.binder.key))}
+              onDoubleClick={() => setOpen(l.binder.key)}
+            >
               <span className="binder-spine" style={{ ['--cover' as string]: coverColor(l.binder.color) }} aria-hidden="true">
                 <i />
                 <i />
@@ -85,6 +96,7 @@ export function BindersPage() {
       <button className="btn" onClick={() => setForm('new')} style={{ marginTop: 14 }}>
         <Plus /> Nuovo raccoglitore
       </button>
+      {wide && shown && <BinderPreview layout={shown} onOpen={() => setOpen(shown.binder.key)} onEdit={() => setForm(shown.binder)} />}
       {!!data?.layouts.length && (
         <Link to="/nfc" className="fl-cta" style={{ marginTop: 14 }}>
           Etichette NFC: appoggi il telefono sul raccoglitore e si apre
@@ -300,5 +312,60 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
         </div>
       )}
     </Sheet>
+  )
+}
+
+/** PC: anteprima del raccoglitore su due pagine affiancate, sfogliabile */
+function BinderPreview({ layout, onOpen, onEdit }: { layout: Layout; onOpen: () => void; onEdit: () => void }) {
+  const [spread, setSpread] = useState(0)
+  const b = layout.binder
+  const P = b.pockets
+  const pages = Math.max(2, layout.usedPages + (layout.usedPages % 2))
+  const spreads = Math.ceil(pages / 2)
+  useEffect(() => setSpread(0), [b.key])
+  const page = (n: number) =>
+    Array.from({ length: P }, (_, i) => layout.slots.filter((s) => s.page === n && s.pocket === i + 1 && !s.over)[0])
+  const left = spread * 2 + 1
+  return (
+    <section className="binder-preview" aria-label={`Anteprima di ${b.name}`}>
+      <div className="bp-head">
+        <h2>{b.name}</h2>
+        <span className="muted small mono">
+          pagine {left}–{left + 1} di {b.pages}
+        </span>
+        <button className="btn ghost small" onClick={onEdit}>
+          Modifica
+        </button>
+        <button className="btn small" onClick={onOpen}>
+          Apri il raccoglitore
+        </button>
+      </div>
+      <div className="bp-book" style={{ ['--cover' as string]: coverColor(b.color) }}>
+        {[left, left + 1].map((n, k) => (
+          <div key={n} className={`bp-page ${k ? 'r' : 'l'}`} style={{ gridTemplateColumns: `repeat(${COLS[P]}, minmax(0, 1fr))` }}>
+            {page(n).map((s, i) => (
+              <span key={i} className={`bp-pocket ${s ? (s.owned ? 'has' : 'miss') : 'empty'}`}>
+                {s && s.owned && <CardImage card={s.card} />}
+                {s && !s.owned && <i className="mono">{s.card.num}</i>}
+              </span>
+            ))}
+          </div>
+        ))}
+        <span className="bp-rings" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+      </div>
+      <div className="bp-nav">
+        <button className="btn ghost icon" onClick={() => setSpread((x) => Math.max(0, x - 1))} disabled={spread === 0} aria-label="Pagine precedenti">
+          ←
+        </button>
+        <input type="range" min={0} max={Math.max(0, spreads - 1)} value={spread} onChange={(e) => setSpread(Number(e.target.value))} aria-label="Vai alle pagine" />
+        <button className="btn ghost icon" onClick={() => setSpread((x) => Math.min(spreads - 1, x + 1))} disabled={spread >= spreads - 1} aria-label="Pagine successive">
+          →
+        </button>
+      </div>
+    </section>
   )
 }

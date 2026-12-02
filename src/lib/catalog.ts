@@ -64,6 +64,7 @@ export async function loadSetCards(setKey: string, force = false) {
       userAt: o.userAt,
       market: c.market ?? o.market,
       variants: c.variants ?? o.variants,
+      prints: c.prints ?? o.prints,
       cmId: o.cmId,
       usd: o.usd,
       priceSrc: o.priceSrc,
@@ -221,6 +222,23 @@ export async function fixOwnedVariants(card: CardRec) {
   })
 }
 
+/** Copie delle stampe speciali (prima edizione, timbri…): contano nel totale */
+export const printCopies = (o?: { prints?: Record<string, number> }) => Object.values(o?.prints ?? {}).reduce((a, b) => a + (b ?? 0), 0)
+
+/** Aggiunge/toglie copie di una stampa speciale */
+export async function changePrint(card: CardRec, printId: string, delta: number) {
+  await db.transaction('rw', db.owned, async () => {
+    const o = await db.owned.get(card.key)
+    const prints = { ...(o?.prints ?? {}) }
+    prints[printId] = Math.max(0, (prints[printId] ?? 0) + delta)
+    if (!prints[printId]) delete prints[printId]
+    const qty = o?.qty ?? {}
+    const total = Object.values(qty).reduce((a, b) => a + (b ?? 0), 0) + printCopies({ prints })
+    await db.owned.put({ ...o, cardKey: card.key, setKey: card.setKey, game: card.game, qty, prints: Object.keys(prints).length ? prints : undefined, total, updatedAt: Date.now() })
+  })
+  askPersistentStorage()
+}
+
 /** Aggiunge/toglie copie di una carta; restituisce la versione usata davvero */
 export async function changeQty(card: CardRec, variant: Variant, delta: number): Promise<Variant> {
   const fresh = (await db.cards.get(card.key)) ?? card
@@ -231,7 +249,7 @@ export async function changeQty(card: CardRec, variant: Variant, delta: number):
     const qty = { ...(o?.qty ?? {}) }
     qty[variant] = Math.max(0, (qty[variant] ?? 0) + delta)
     if (!qty[variant]) delete qty[variant]
-    const total = Object.values(qty).reduce((a, b) => a + (b ?? 0), 0)
+    const total = Object.values(qty).reduce((a, b) => a + (b ?? 0), 0) + printCopies(o)
     const lots = fitLots(o?.lots, qty)
     // anche a zero copie teniamo il record: serve alla sincronizzazione per sapere
     // che l'hai tolta (e quando), così l'altro dispositivo non la fa ricomparire
@@ -449,7 +467,7 @@ export async function saveLot(card: CardRec, lot: CopyLot) {
     const assigned = lots.filter((l) => l.variant === lot.variant).reduce((a, l) => a + l.n, 0) + lot.n
     const qty = { ...o.qty }
     if ((qty[lot.variant] ?? 0) < assigned) qty[lot.variant] = assigned
-    const total = Object.values(qty).reduce((a, b) => a + (b ?? 0), 0)
+    const total = Object.values(qty).reduce((a, b) => a + (b ?? 0), 0) + printCopies(o)
     return { ...o, qty, total, lots: [...lots, lot] }
   })
 }
