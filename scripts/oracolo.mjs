@@ -18,7 +18,8 @@ const KEEP_DAYS = 800
 const sundays = new Date().getDay() === 0 || process.env.TUTTE === '1'
 
 let errors = 0
-async function get(path, tries = 3) {
+// tanti tentativi brevi: TCGdex ha più server e a volte uno risponde male (es. certificato scaduto)
+async function get(path, tries = 8) {
   for (let i = 0; i < tries; i++) {
     try {
       const r = await fetch(API + path, { headers: { 'User-Agent': 'LaMiaCollezione-oracolo/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(20000) })
@@ -28,7 +29,7 @@ async function get(path, tries = 3) {
     } catch (e) {
       if (errors++ < 5) console.log(`  TCGdex ${path}: ${e.cause?.code ?? e.name ?? e.message}`)
     }
-    await new Promise((res) => setTimeout(res, 800 * (i + 1)))
+    await new Promise((res) => setTimeout(res, 250 * (i + 1)))
   }
   return undefined
 }

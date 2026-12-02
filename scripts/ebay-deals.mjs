@@ -62,10 +62,15 @@ async function englishName(c) {
   if (c.g !== 'pokemon') return undefined
   if (enCache.has(c.a)) return enCache.get(c.a)
   let en
-  try {
-    const r = await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(c.a)}`)
-    if (r.ok) en = (await r.json()).name
-  } catch {}
+  for (let i = 0; i < 6 && en === undefined; i++) {
+    try {
+      const r = await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(c.a)}`)
+      if (r.ok) en = (await r.json()).name
+      else if (r.status === 404) break
+    } catch {
+      await new Promise((res) => setTimeout(res, 250 * (i + 1)))
+    }
+  }
   enCache.set(c.a, en)
   return en
 }
