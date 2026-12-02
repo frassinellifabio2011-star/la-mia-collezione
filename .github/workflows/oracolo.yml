@@ -39,8 +39,6 @@ jobs:
       - name: Prezzi di oggi e modello
         env:
           OUT: dati
-          # TCGdex: su IPv4 uno dei suoi server ha un certificato scaduto (dicembre 2026); prima IPv6
-          NODE_OPTIONS: --dns-result-order=ipv6first
           TUTTE: ${{ inputs.tutte && '1' || '' }}
         run: node --experimental-strip-types --no-warnings scripts/oracolo.mjs
       - name: Salva nel ramo dati
