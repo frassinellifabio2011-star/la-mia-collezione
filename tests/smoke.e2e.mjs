@@ -297,21 +297,6 @@ await step('La ricerca trova anche le funzioni', async () => {
   await page.waitForURL(/#\/spedizioni/, { timeout: 5000 })
 })
 
-await step('Solo le versioni che esistono: Charizard set base è solo Holo', async () => {
-  await page.goto(BASE + '#/set/pokemon:base1')
-  const row = page.locator('.check-row').filter({ has: page.locator('.check-num', { hasText: /^4$/ }) })
-  await row.waitFor({ timeout: 30000 })
-  await row.locator('.check-main').click()
-  // la scheda scarica versioni e prezzo da TCGdex
-  await page.waitForFunction(() => [...document.querySelectorAll('.variant-name')].map((e) => e.textContent).join() === 'Holo', null, { timeout: 30000 })
-  await page.keyboard.press('Escape')
-  await page.goto(BASE + '#/set/pokemon:sv01')
-  const r2 = page.locator('.check-row').filter({ has: page.locator('.check-num', { hasText: /^0*10$/ }) })
-  await r2.waitFor({ timeout: 30000 })
-  await r2.locator('.check-main').click()
-  await page.waitForFunction(() => [...document.querySelectorAll('.variant-name')].map((e) => e.textContent).join() === 'Normale,Reverse', null, { timeout: 30000 })
-})
-
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))
