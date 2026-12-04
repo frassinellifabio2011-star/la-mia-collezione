@@ -96,7 +96,8 @@ async function ensurePokemonCodes() {
   await Promise.all(
     missing.map(async (s) => {
       try {
-        const r = await fetch(`https://api.tcgdex.net/v2/it/sets/${encodeURIComponent(s.id)}`)
+        let r = await fetch(`https://api.tcgdex.net/v2/it/sets/${encodeURIComponent(s.id)}`)
+        if (!r.ok) r = await fetch(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(s.id)}`)
         const d = await r.json()
         if (d.abbreviation?.official) await db.sets.update(s.key, { code: d.abbreviation.official })
       } catch {

@@ -47,10 +47,16 @@ export async function searchPokemon(q: string): Promise<SearchHit[]> {
   const pq = parseQuery(q)
   const sets = new Map((await db.sets.where('game').equals('pokemon').toArray()).map((s) => [s.id, s]))
   type TCard = { id: string; localId: string; name: string; image?: string }
-  const ask = async (name: string): Promise<TCard[]> => {
-    const res = await fetch(`https://api.tcgdex.net/v2/it/cards?name=${encodeURIComponent(name)}`)
+  const one = async (lang: 'it' | 'en', name: string): Promise<TCard[]> => {
+    const res = await fetch(`https://api.tcgdex.net/v2/${lang}/cards?name=${encodeURIComponent(name)}`)
     if (!res.ok) throw new Error('TCGdex non risponde')
     return res.json()
+  }
+  // catalogo italiano, più le carte che esistono solo in quello inglese (set mai usciti in italiano o incompleti)
+  const ask = async (name: string): Promise<TCard[]> => {
+    const [it, en] = await Promise.all([one('it', name), one('en', name).catch(() => [] as TCard[])])
+    const seen = new Set(it.map((c) => c.id))
+    return [...it, ...en.filter((c) => !seen.has(c.id))]
   }
   const name = pq.words.join(' ')
   if (!name) return []

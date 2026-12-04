@@ -3,14 +3,14 @@ import { addTombstones, db, getMeta, setMeta, type CardRec, type CopyLot, type G
 import { showToast, haptic } from './toast'
 import { fitVariant, VARIANT_LABEL, VARIANTS } from './value'
 import { fetchMagicCardDetails, fetchMagicSetCards, fetchMagicSets } from '../sources/magic'
-import { fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets, isPocketSetId, PRICE_V, usdPrices } from '../sources/pokemon'
+import { CARDS_V, fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets, isPocketSetId, PRICE_V, usdPrices } from '../sources/pokemon'
 
 const WEEK = 7 * 24 * 3600 * 1000
 const DAY = 24 * 3600 * 1000
 
 /** Scarica (se serve) l'elenco dei set di un gioco */
 export async function ensureSetList(game: Exclude<Game, 'custom'>, force = false) {
-  const metaKey = `setlist2:${game}` // "2": ora salviamo anche il numero ufficiale di carte
+  const metaKey = `setlist3:${game}` // "3": anche i set che esistono solo in inglese
   const last = await getMeta<number>(metaKey)
   if (!force && last && Date.now() - last < WEEK) return
   const fresh = game === 'pokemon' ? await fetchPokemonSets() : await fetchMagicSets()
@@ -19,7 +19,7 @@ export async function ensureSetList(game: Exclude<Game, 'custom'>, force = false
     const old = existing[i]
     if (!old?.loadedAt) return s
     // manteniamo i dettagli già scaricati del set
-    return { ...s, loadedAt: old.loadedAt, code: old.code ?? s.code, releaseDate: old.releaseDate ?? s.releaseDate, total: Math.max(s.total, old.total) }
+    return { ...s, loadedAt: old.loadedAt, cardsV: old.cardsV, code: old.code ?? s.code, releaseDate: old.releaseDate ?? s.releaseDate, total: Math.max(s.total, old.total) }
   })
   await db.sets.bulkPut(merged)
   await setMeta(metaKey, Date.now())
@@ -49,7 +49,9 @@ export async function loadSetCards(setKey: string, force = false) {
     set = await db.sets.get(setKey)
   }
   if (!set || set.game === 'custom') return
-  if (set.loadedAt && !force) return
+  // i set Pokémon scaricati prima delle carte inglesi di riserva si riscaricano una volta
+  const stale = set.game === 'pokemon' && (set.cardsV ?? 1) < CARDS_V
+  if (set.loadedAt && !force && !stale) return
   const res = set.game === 'pokemon' ? await fetchPokemonSetCards(set) : await fetchMagicSetCards(set)
   const old = await db.cards.bulkGet(res.cards.map((c) => c.key))
   const cards = res.cards.map((c, i) => {
@@ -69,6 +71,8 @@ export async function loadSetCards(setKey: string, force = false) {
       usd: o.usd,
       priceSrc: o.priceSrc,
       priceV: o.priceV,
+      // nome e numero cambiati a mano restano
+      name: o.userAt ? o.name : c.name,
     }
   })
   await db.transaction('rw', db.cards, db.sets, async () => {

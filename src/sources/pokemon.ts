@@ -2,14 +2,24 @@
 // I prezzi arrivano da Cardmarket (in €) tramite TCGdex.
 import type { CardRec, PrintRec, SetRec, Variant } from '../db'
 
-const API = 'https://api.tcgdex.net/v2/it'
+const API = 'https://api.tcgdex.net/v2'
 const ASSETS = 'https://assets.tcgdex.net'
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(API + path)
+/** Prima il catalogo italiano; quello inglese copre set e carte che in italiano mancano */
+async function get<T>(path: string, lang: 'it' | 'en' = 'it'): Promise<T> {
+  const res = await fetch(`${API}/${lang}${path}`)
   if (!res.ok) throw new Error(`TCGdex: errore ${res.status}`)
   return res.json()
 }
+async function getOrNull<T>(path: string, lang: 'it' | 'en'): Promise<T | null> {
+  const res = await fetch(`${API}/${lang}${path}`)
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`TCGdex: errore ${res.status}`)
+  return res.json()
+}
+
+/** Versione dell'elenco carte dei set: se sale, i set già scaricati si riscaricano una volta */
+export const CARDS_V = 2 // 2: carte mancanti in italiano prese dal catalogo inglese
 
 interface TSetBrief {
   id: string
@@ -32,30 +42,51 @@ interface TSerie {
 export const isPocketSetId = (id: string) => /^[A-Z]/.test(id)
 
 export async function fetchPokemonSets(): Promise<SetRec[]> {
-  const series = await get<{ id: string }[]>('/series')
-  const details = await Promise.all(series.map((s) => get<TSerie>(`/series/${encodeURIComponent(s.id)}`)))
+  const series = async (lang: 'it' | 'en') => {
+    const list = await get<{ id: string }[]>('/series', lang)
+    return Promise.all(list.filter((x) => x.id !== 'tcgp').map((x) => get<TSerie>(`/series/${encodeURIComponent(x.id)}`, lang)))
+  }
+  const [it, en] = await Promise.all([series('it'), series('en').catch(() => [] as TSerie[])])
+  // set italiani per sigla, e nome italiano della serie
+  const itSet = new Map<string, TSetBrief>()
+  const itSerie = new Map<string, TSerie>()
+  for (const serie of it) {
+    itSerie.set(serie.id, serie)
+    for (const st of serie.sets ?? []) itSet.set(st.id, st)
+  }
   const out: SetRec[] = []
+  const seen = new Set<string>()
   let order = 0
-  for (const serie of details) {
-    if (serie.id === 'tcgp') continue
-    for (const s of serie.sets ?? []) {
-      if (isPocketSetId(s.id)) continue
-      out.push({
-        key: `pokemon:${s.id}`,
-        game: 'pokemon',
-        id: s.id,
-        name: s.name.trim(),
-        total: s.cardCount?.total ?? 0,
-        official: s.cardCount?.official,
-        logo: s.logo ? `${s.logo}.webp` : undefined,
-        symbol: s.symbol ? `${s.symbol}.webp` : undefined,
-        serieId: serie.id,
-        serieName: serie.name,
-        releaseDate: serie.releaseDate,
-        order: order++,
-      })
+  const push = (serie: TSerie, st: TSetBrief, enOnly: boolean) => {
+    if (isPocketSetId(st.id) || seen.has(st.id)) return
+    seen.add(st.id)
+    const ser = itSerie.get(serie.id) ?? serie
+    out.push({
+      key: `pokemon:${st.id}`,
+      game: 'pokemon',
+      id: st.id,
+      name: st.name.trim(),
+      total: st.cardCount?.total ?? 0,
+      official: st.cardCount?.official,
+      logo: st.logo ? `${st.logo}.webp` : undefined,
+      symbol: st.symbol ? `${st.symbol}.webp` : undefined,
+      serieId: serie.id,
+      serieName: ser.name,
+      releaseDate: ser.releaseDate ?? serie.releaseDate,
+      enOnly: enOnly || undefined,
+      order: order++,
+    })
+  }
+  // l'ordine e l'elenco completo vengono dal catalogo inglese, nomi e loghi italiani dove ci sono
+  for (const serie of en) {
+    for (const st of serie.sets ?? []) {
+      const itv = itSet.get(st.id)
+      if (itv) push(serie, { ...itv, cardCount: { total: Math.max(itv.cardCount?.total ?? 0, st.cardCount?.total ?? 0), official: itv.cardCount?.official ?? st.cardCount?.official } }, false)
+      else push(serie, st, true)
     }
   }
+  // set che esistono solo in italiano (o catalogo inglese irraggiungibile)
+  for (const serie of it) for (const st of serie.sets ?? []) push(serie, st, false)
   return out
 }
 
@@ -70,28 +101,44 @@ interface TSetFull {
 }
 
 export async function fetchPokemonSetCards(set: SetRec): Promise<{ set: Partial<SetRec>; cards: CardRec[] }> {
-  const s = await get<TSetFull>(`/sets/${encodeURIComponent(set.id)}`)
-  const serieId = s.serie?.id ?? set.serieId ?? ''
-  const cards: CardRec[] = s.cards.map((c, idx) => ({
-    key: `pokemon:${c.id}`,
-    game: 'pokemon',
-    setKey: set.key,
-    apiId: c.id,
-    num: c.localId,
-    idx,
-    name: c.name,
-    img: c.image ? `${c.image}/low.webp` : undefined,
-    imgLarge: c.image ? `${c.image}/high.webp` : undefined,
-    // se manca l'immagine italiana proviamo quella inglese
-    imgAlt: `${ASSETS}/en/${serieId}/${s.id}/${c.localId}/low.webp`,
-  }))
+  const path = `/sets/${encodeURIComponent(set.id)}`
+  const [it, en] = await Promise.all([getOrNull<TSetFull>(path, 'it'), getOrNull<TSetFull>(path, 'en').catch(() => null)])
+  const s = it ?? en
+  if (!s) throw new Error('TCGdex: set non trovato')
+  const serieId = s.serie?.id ?? en?.serie?.id ?? set.serieId ?? ''
+  const itById = new Map((it?.cards ?? []).map((c) => [c.id, c]))
+  // elenco completo: l'inglese, se ha più carte; ogni carta in italiano quando esiste
+  const base = en && en.cards.length > (it?.cards.length ?? 0) ? en.cards : (it ?? en)!.cards
+  const extra = it && base !== it.cards ? it.cards.filter((c) => !base.some((b) => b.id === c.id)) : []
+  const list = [...base, ...extra]
+  const cards: CardRec[] = list.map((c, idx) => {
+    const itc = itById.get(c.id)
+    const src = itc ?? c
+    const lang = itc ? 'it' : 'en'
+    return {
+      key: `pokemon:${c.id}`,
+      game: 'pokemon',
+      setKey: set.key,
+      apiId: c.id,
+      num: src.localId,
+      idx,
+      name: src.name,
+      lang: lang === 'en' ? 'en' : undefined,
+      img: src.image ? `${src.image}/low.webp` : undefined,
+      imgLarge: src.image ? `${src.image}/high.webp` : undefined,
+      // se manca l'immagine italiana proviamo quella inglese
+      imgAlt: `${ASSETS}/en/${serieId}/${s.id}/${src.localId}/low.webp`,
+    }
+  })
   return {
     set: {
-      releaseDate: s.releaseDate ?? set.releaseDate,
-      code: s.abbreviation?.official,
+      releaseDate: it?.releaseDate ?? en?.releaseDate ?? set.releaseDate,
+      code: it?.abbreviation?.official ?? en?.abbreviation?.official,
       serieId,
-      serieName: s.serie?.name ?? set.serieName,
-      total: Math.max(s.cardCount?.total ?? 0, cards.length),
+      serieName: set.serieName ?? s.serie?.name,
+      total: Math.max(it?.cardCount?.total ?? 0, en?.cardCount?.total ?? 0, cards.length),
+      enOnly: it ? undefined : true,
+      cardsV: CARDS_V,
     },
     cards,
   }
@@ -127,7 +174,7 @@ export function printsOf(list: TCardFull['variants_detailed']): PrintRec[] {
   const seen = new Set<string>()
   for (const v of list ?? []) {
     const stamps = (v.stamp ?? []).map((x) => STAMP_LABEL[x.toLowerCase()] ?? `timbro ${x.replace(/-/g, ' ')}`)
-    const sub = v.subtype && v.subtype !== 'illimitato' ? v.subtype : ''
+    const sub = v.subtype && !['illimitato', 'unlimited'].includes(v.subtype.toLowerCase()) ? v.subtype : ''
     const big = v.size && v.size !== 'Standard' ? v.size : ''
     if (!stamps.length && !sub && !big) continue
     const label = cap([...stamps.filter((x) => x === '1ª edizione'), sub, ...stamps.filter((x) => x !== '1ª edizione'), big].filter(Boolean).join(' · '))
@@ -178,11 +225,39 @@ export function usdPrices(variants: Variant[] | undefined, usd: number, rate: nu
   return Object.fromEntries(vs.map((v) => [v, eur]))
 }
 
+/** Rarità del catalogo inglese → come le scrive quello italiano (per Oracolo, tabelle e filtri) */
+const RARITY_IT: Record<string, string> = {
+  common: 'Comune',
+  uncommon: 'Non comune',
+  rare: 'Rara',
+  'holo rare': 'Olografica Rara',
+  'rare holo': 'Olografica Rara',
+  'holo rare v': 'Olografica Rara V',
+  'holo rare vmax': 'Olografica Rara VMAX',
+  'holo rare vstar': 'Olografica Rara VSTAR',
+  'double rare': 'Rara doppia',
+  'ultra rare': 'Ultrarara',
+  'illustration rare': 'Rara illustrazione',
+  'special illustration rare': 'Rara illustrazione speciale',
+  'hyper rare': 'Rara iper',
+  'mega hyper rare': 'Mega Iper Raro',
+  'secret rare': 'Segreto rara',
+  'black white rare': 'Rara Bianco e Nero',
+  'full art trainer': "Allenatore d'arte completa",
+  'ace spec rare': 'rara ASSO TATTICO',
+  'radiant rare': 'Rara Lucente',
+  'shiny ultra rare': 'ultrarara cromatica',
+  none: 'Nessuna',
+}
+export const rarityIt = (r?: string) => (r ? (RARITY_IT[r.toLowerCase()] ?? r) : r)
+
 const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined)
 
 /** Scarica rarità e prezzi Cardmarket di una singola carta */
 export async function fetchPokemonCardDetails(card: CardRec, rate = 0.92): Promise<Partial<CardRec>> {
-  const c = await get<TCardFull>(`/cards/${encodeURIComponent(card.apiId)}`)
+  const path = `/cards/${encodeURIComponent(card.apiId)}`
+  // carte che in italiano non ci sono: dettagli dal catalogo inglese
+  const c = card.lang === 'en' ? await get<TCardFull>(path, 'en') : ((await getOrNull<TCardFull>(path, 'it')) ?? (await get<TCardFull>(path, 'en')))
   const cm = c.pricing?.cardmarket
   // versioni stampate davvero (vuoto = TCGdex non lo sa)
   const variants = (['normal', 'reverse', 'holo'] as const).filter((v) => c.variants?.[v])
@@ -201,8 +276,8 @@ export async function fetchPokemonCardDetails(card: CardRec, rate = 0.92): Promi
   const cmId = num(cm?.idProduct)
   const base = cm ? (num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)) : undefined
   if (cardmarketLooksWrong(base, usd, rate)) {
-    return { rarity: c.rarity, variants, prints: printsOf(c.variants_detailed), prices: usdPrices(variants, usd!, rate), market: undefined, cmId, usd, priceSrc: 'tcgplayer', priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+    return { rarity: rarityIt(c.rarity), variants, prints: printsOf(c.variants_detailed), prices: usdPrices(variants, usd!, rate), market: undefined, cmId, usd, priceSrc: 'tcgplayer', priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
   }
   const market = cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined
-  return { rarity: c.rarity, variants, prints: printsOf(c.variants_detailed), prices, market, cmId, usd, priceSrc: undefined, priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  return { rarity: rarityIt(c.rarity), variants, prints: printsOf(c.variants_detailed), prices, market, cmId, usd, priceSrc: undefined, priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
 }

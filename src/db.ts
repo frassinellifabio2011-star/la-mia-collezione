@@ -23,6 +23,8 @@ export interface SetRec {
   catalogId?: string // voce del catalogo da cui è stato creato (es. "mcs-2")
   order?: number // per ordinare l'elenco dei set
   loadedAt?: number // quando abbiamo scaricato le carte del set
+  cardsV?: number // versione dell'elenco carte scaricato (vedi CARDS_V)
+  enOnly?: boolean // set che esiste solo nel catalogo inglese
   userAt?: number // ultima modifica fatta da te (set personalizzati, per la sincronizzazione)
 }
 
@@ -44,6 +46,7 @@ export interface CardRec {
   num: string // numero stampato sulla carta
   idx: number // posizione nel set (per checklist e album)
   name: string
+  lang?: 'en' // carta presa dal catalogo inglese perché in italiano manca
   rarity?: string
   artist?: string // illustratore (set personalizzati)
   img?: string // immagine piccola

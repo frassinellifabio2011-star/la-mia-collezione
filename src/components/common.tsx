@@ -63,6 +63,7 @@ export function SetRow({ set, unique, extra, i = 0 }: { set: SetRec; unique?: nu
         <div className="muted small">
           {set.code ? `${set.code} · ` : ''}
           {set.publisher ? `${set.publisher} · ` : ''}
+          {set.enOnly ? 'solo in inglese · ' : ''}
           {unique != null ? `${unique}/${set.total} carte` : `${set.total} carte`}
           {set.releaseDate ? ` · ${set.releaseDate.slice(0, 4)}` : ''}
         </div>

@@ -97,7 +97,9 @@ async function tcgdex(url) {
 async function priceOf(c) {
   try {
     if (c.g === 'pokemon') {
-      const r = await tcgdex(`https://api.tcgdex.net/v2/it/cards/${encodeURIComponent(c.a)}`)
+      let r = await tcgdex(`https://api.tcgdex.net/v2/it/cards/${encodeURIComponent(c.a)}`)
+      // carte che esistono solo nel catalogo inglese
+      if (r?.status === 404) r = await tcgdex(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(c.a)}`)
       if (!r?.ok) return undefined
       const pricing = (await r.json()).pricing ?? {}
       const cm = pricing.cardmarket ?? {}
