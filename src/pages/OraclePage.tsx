@@ -1,10 +1,13 @@
 // Pagina "Oracolo": come si muovono di solito i prezzi dei set, il mercato di oggi e cosa fare con le tue carte.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronLeft, Info } from 'lucide-react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db, type CardRec, type SetRec } from '../db'
 import { CardSheet } from '../components/CardSheet'
+import { CardImage } from '../components/CardImage'
+import { idx } from '../components/common'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../components/Accordion'
 import { sellWords } from '../components/Oracle'
 import { CLASS_LABEL, classSamples, typicalCurve, type RarityClass } from '../lib/oracle'
 import { cardOracle, useOracle, type CardOracle } from '../lib/oracleData'
@@ -79,13 +82,13 @@ export function OraclePage() {
 
   return (
     <div className="page-pad narrow-page oracle-page">
-      <header className="set-head" style={{ marginBottom: 16 }}>
-        <button className="btn ghost icon" onClick={() => navigate(-1)} aria-label="Indietro">
+      <header className="pg-head">
+        <button className="pg-back" onClick={() => navigate(-1)} aria-label="Indietro">
           <ChevronLeft />
         </button>
         <div>
           <h1>Oracolo</h1>
-          <div className="eyebrow">Come si muovono i prezzi dei set</div>
+          <p className="pg-meta">compra adesso o aspetta?</p>
         </div>
       </header>
 
@@ -93,36 +96,43 @@ export function OraclePage() {
 
       {m && (
         <>
-          <section className="oracle-market" aria-label="Mercato">
-            <svg width="76" height="76" viewBox="0 0 120 120" aria-hidden="true">
-              <circle cx="60" cy="60" r="54" />
-              <circle cx="60" cy="60" r="34" />
-              <circle cx="60" cy="60" r="14" />
-              <g className="om-sweep">
-                <path d="M60 60 L60 6 A54 54 0 0 1 106 32 Z" />
-                <line x1="60" y1="60" x2="60" y2="6" />
-              </g>
-            </svg>
-            <div>
-              <span className="mono-label">MERCATO OGGI</span>
-              <span className="om-big num">
-                {marketMonth > 0 ? '+' : marketMonth < 0 ? '−' : ''}
-                {Math.abs(Math.round(marketMonth * 100))} % <small>al mese</small>
-              </span>
-              <span className="om-text">
-                {Math.abs(marketMonth) < 0.02
-                  ? 'Fermo: nessun movimento generale dei prezzi.'
-                  : marketMonth < 0
-                    ? 'In calo. Nelle previsioni questo calo pesa per qualche settimana, poi si esaurisce.'
-                    : 'In salita. Nelle previsioni questa spinta pesa per qualche settimana, poi si esaurisce.'}
+          <section className="pg-sec" aria-label="Le tue carte" style={{ '--d': 0 } as CSSProperties}>
+            <div className="pg-sec-h">
+              <h2>Le tue carte</h2>
+              <span>
+                fiducia {m.days >= 60 ? 'alta' : m.days >= 21 ? 'media' : 'bassa'}, {m.days} {m.days === 1 ? 'giorno' : 'giorni'} di dati
               </span>
             </div>
+            {rows.length === 0 && <p className="muted small">Le previsioni compaiono per le carte Pokémon da Spada e Scudo in poi, con rarità e prezzo.</p>}
+            {rows.length > 0 && (
+              <div className="lp">
+                {[...actions, ...calm].map((r, i) => (
+                  <button key={r.card!.key} className="lp-row" style={idx(i)} onClick={() => setOpen(r.card!.key)}>
+                    <CardImage card={r.card!} className="st-thumb" />
+                    <span className="lp-t">
+                      <b>{r.card!.name}</b>
+                      <small className="num">
+                        {r.set?.name} · {euro(r.oracle.price)}
+                        {r.o.total > 1 ? ` · ne hai ${r.o.total}` : ''}
+                      </small>
+                    </span>
+                    <span className={`oracle-chip s-${r.oracle.f.sell}`}>{sellWords(r.oracle)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
 
-          <section className="oracle-curve-box" aria-label="Curva tipica">
-            <div>
-              <span className="mono-label">CURVA TIPICA PER RARITÀ</span>
-              <p>Prezzo rispetto al mercato, dall’uscita del set a 2 anni</p>
+          <section className="oracle-curve-box oc-night pg-sec" aria-label="Curva tipica" style={{ '--d': 1 } as CSSProperties}>
+            <div className="oc-night-h">
+              <div>
+                <h2>Come si muove di solito</h2>
+                <small>prezzo rispetto al mercato, dall'uscita a 2 anni</small>
+              </div>
+              <span className="oc-market num" title="Mercato di oggi">
+                {marketMonth > 0 ? '+' : marketMonth < 0 ? '−' : ''}
+                {Math.abs(Math.round(marketMonth * 100))}% al mese
+              </span>
             </div>
             <div className="oracle-classes" role="radiogroup" aria-label="Rarità">
               {available.map((c) => (
@@ -164,7 +174,7 @@ export function OraclePage() {
             <p className="oracle-note">
               {falling.length ? (
                 <>
-                  In azzurro i tratti in cui di solito <b>conviene aspettare</b>.{' '}
+                  Nelle fasce più chiare di solito <b>conviene aspettare</b>.{' '}
                 </>
               ) : (
                 <>Per ora nessun tratto in discesa chiaro. </>
@@ -173,7 +183,27 @@ export function OraclePage() {
             </p>
           </section>
 
-          <section className="oracle-stats" aria-label="Dati raccolti">
+          <section className="pg-sec" aria-label="Come funziona" style={{ '--d': 2 } as CSSProperties}>
+            <div className="lp oc-how">
+              <Accordion type="single" collapsible>
+                <AccordionItem value="come">
+                  <AccordionTrigger className="lp-row">
+                    <Info />
+                    <span className="lp-t">
+                      <b>Come funziona</b>
+                      <small>da dove vengono le previsioni e quanto fidarsi</small>
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                <p>
+                  <b>Mercato di oggi:</b>{' '}
+                  {Math.abs(marketMonth) < 0.02
+                    ? 'fermo, nessun movimento generale dei prezzi.'
+                    : marketMonth < 0
+                      ? 'in calo. Nelle previsioni questo calo pesa per qualche settimana, poi si esaurisce.'
+                      : 'in salita. Nelle previsioni questa spinta pesa per qualche settimana, poi si esaurisce.'}
+                </p>
+          <div className="oracle-stats">
             {[
               [m.sets ? String(m.sets) : '—', 'set seguiti'],
               [m.cards.toLocaleString('it-IT'), 'misure oggi'],
@@ -185,10 +215,10 @@ export function OraclePage() {
                 <span>{l}</span>
               </div>
             ))}
-          </section>
+          </div>
 
           <section className="oracle-check" aria-label="Quanto ci prende">
-            <span className="mono-label">QUANTO CI PRENDE</span>
+            <span className="mono-label">Quanto ci prende</span>
             {m.accuracy && m.accuracy.n >= 200 ? (
               <>
                 <p>
@@ -209,7 +239,7 @@ export function OraclePage() {
           </section>
 
           <section className="oracle-check" aria-label="Modello che impara">
-            <span className="mono-label">MODELLO CHE IMPARA</span>
+            <span className="mono-label">Modello che impara</span>
             <p>
               {m.learned && m.learned.weight > 0
                 ? `Acceso: pesa per il ${Math.round(m.learned.weight * 100)} % sulle previsioni a 4 settimane. Nella verifica su previsioni mai viste ha fatto meglio delle regole (bravura ${Math.round(m.learned.skill * 100)} % contro ${Math.round(m.learned.rulesSkill * 100)} %).`
@@ -222,31 +252,49 @@ export function OraclePage() {
             )}
           </section>
 
-          <section aria-label="Le tue carte">
-            <div className="eyebrow" style={{ margin: '18px 0 8px' }}>
-              Le tue carte
-            </div>
-            {rows.length === 0 && <p className="muted small">Le previsioni compaiono per le carte Pokémon da Spada e Scudo in poi, con rarità e prezzo.</p>}
-            {rows.length > 0 && (
-              <div className="oracle-mine">
-                {[...actions, ...calm].map((r) => (
-                  <button key={r.card!.key} className="oracle-mine-row" onClick={() => setOpen(r.card!.key)}>
-                    <span className="omr-info">
-                      <b>{r.card!.name}</b>
-                      <span className="muted small">
-                        {r.set?.name} · ne hai {r.o.total} · {euro(r.oracle.price)}
-                      </span>
-                    </span>
-                    <span className={`oracle-chip s-${r.oracle.f.sell}`}>{sellWords(r.oracle)}</span>
-                  </button>
-                ))}
-              </div>
+          <section className="oracle-check" aria-label="Quanto ci prende">
+            <h3>Quanto ci prende</h3>
+            {m.accuracy && m.accuracy.n >= 200 ? (
+              <>
+                <p>
+                  Ha indovinato la direzione <b>{Math.round(m.accuracy.hit * 10)} volte su 10</b>
+                  {m.accuracy.skill > 0
+                    ? `, e sbaglia il ${Math.round(m.accuracy.skill * 100)} % in meno di chi dice “il prezzo resta uguale”.`
+                    : ', ma per ora non fa meglio di chi dice “il prezzo resta uguale”: si fida meno delle sue curve finché non migliora.'}
+                </p>
+                <span className="muted small">{m.accuracy.n.toLocaleString('it-IT')} previsioni a 4 settimane confrontate con i prezzi veri</span>
+              </>
+            ) : (
+              <p>
+                Ogni giorno l’oracolo salva le sue previsioni a 4 settimane e poi le confronta con i prezzi veri. La prima verifica arriva il{' '}
+                <b>{new Date(new Date(m.updated).getTime() + (28 - Math.max(0, m.days - 1)) * 86400000).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}</b>: da lì
+                si fiderà di più o di meno delle sue curve a seconda di quanto ci prende.
+              </p>
             )}
           </section>
 
-          <p className="oracle-foot mono-label">
+          <section className="oracle-check" aria-label="Modello che impara">
+            <h3>Il modello che impara</h3>
+            <p>
+              {m.learned && m.learned.weight > 0
+                ? `Acceso: pesa per il ${Math.round(m.learned.weight * 100)} % sulle previsioni a 4 settimane. Nella verifica su previsioni mai viste ha fatto meglio delle regole (bravura ${Math.round(m.learned.skill * 100)} % contro ${Math.round(m.learned.rulesSkill * 100)} %).`
+                : m.learned
+                  ? `Allenato su ${m.learned.n.toLocaleString('it-IT')} esempi, ma per ora non batte le regole nella verifica: resta spento finché non migliora.`
+                  : 'Ogni notte imparerà da tutte le caratteristiche insieme (rarità, età, prezzo, set, personaggio, scarto dalla media, offerte, prezzi USA, periodo dell’anno). Si accende da solo quando ha abbastanza storia e solo se batte le regole.'}
+            </p>
+            {m.reversion && m.reversion.n >= 500 && (
+              <span className="muted small">Ritorno alla media misurato: in un mese rientra circa il {Math.round(m.reversion.k * 100)} % dello scarto.</span>
+            )}
+          </section>
+
+          <p className="oracle-foot">
             Ogni mattina l’oracolo legge i prezzi Cardmarket di tutte le carte di valore da Spada e Scudo in poi e confronta set di età diverse. È una stima, non una certezza: la fiducia cresce con i giorni raccolti. Aggiornato il {new Date(m.updated).toLocaleDateString('it-IT')}.
           </p>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </div>
+          </section>
         </>
       )}
       {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}

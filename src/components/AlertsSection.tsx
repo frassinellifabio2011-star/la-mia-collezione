@@ -30,24 +30,21 @@ export function AlertsSection() {
     setBusy(false)
   }
   return (
-    <section className="card-box alerts-box" id="avvisi">
-      <h2>
-        <Bell />
-        Avvisi sul telefono
-      </h2>
-      <p className="muted small">
-        Ogni mattina controllo i prezzi delle tue carte e dei tuoi desideri e, se c'è qualcosa da sapere, ti mando una notifica anche ad app chiusa.
-      </p>
-      {pushSupported() ? (
-        <button className={`btn ${on ? 'ghost' : ''}`} onClick={toggle} disabled={busy}>
-          {busy ? <Loader2 className="spin" /> : on ? <BellOff /> : <Bell />}
-          {on ? 'Spegni gli avvisi' : 'Attiva gli avvisi'}
-        </button>
-      ) : (
-        <p className="muted small">Su iPhone gli avvisi funzionano solo con l'app installata sulla schermata Home.</p>
-      )}
+    <div className="lp alerts-box" id="avvisi">
+      <div className="lp-row">
+        {busy ? <Loader2 className="spin" /> : on ? <Bell /> : <BellOff />}
+        <span className="lp-t">
+          <b>Avvisi sul telefono</b>
+          <small>
+            {pushSupported()
+              ? 'ogni mattina controllo i prezzi delle tue carte e dei desideri, anche ad app chiusa'
+              : "su iPhone funzionano solo con l'app installata sulla schermata Home"}
+          </small>
+        </span>
+        {pushSupported() && <button className="sw" role="switch" aria-checked={on} aria-label="Avvisi sul telefono" onClick={toggle} disabled={busy} />}
+      </div>
       {on && (
-        <div className="alert-prefs">
+        <div className="lp-body alert-prefs">
           {LABELS.map(([k, label]) => (
             <label key={k} className="check">
               <input type="checkbox" checked={prefs[k]} onChange={(e) => setPrefs({ ...prefs, [k]: e.target.checked })} />
@@ -56,6 +53,6 @@ export function AlertsSection() {
           ))}
         </div>
       )}
-    </section>
+    </div>
   )
 }

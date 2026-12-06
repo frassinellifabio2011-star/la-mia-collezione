@@ -1,3 +1,4 @@
+import { PageSkeleton } from '../components/Skeleton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Camera, Check, ChevronLeft, ImagePlus, Loader2, ScanText, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -104,7 +105,7 @@ export function BulkPhotosPage() {
     navigate(setUrl(setKey), { replace: true })
   }
 
-  if (!set || !cards) return <div className="page-pad" />
+  if (!set || !cards) return <PageSkeleton kind="grid" />
   const withPhoto = cards.filter((c) => c.photoKey || c.hasPhoto).length
   const reading = shots.filter((s) => s.status === 'reading').length
   const ready = shots.filter((s) => s.card).length

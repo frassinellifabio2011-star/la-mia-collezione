@@ -14,8 +14,23 @@ export interface SetSummary {
 }
 
 /** Riepilogo dell'intera collezione, aggiornato in tempo reale */
+// l'ultimo riepilogo resta in memoria: tornando su una pagina, i numeri ci sono già
+let lastSummary: Summary | undefined
+export type Summary = Awaited<ReturnType<typeof computeSummary>>
+
 export function useCollectionSummary() {
-  return useLiveQuery(async () => {
+  return useLiveQuery(
+    async () => {
+      lastSummary = await computeSummary()
+      return lastSummary
+    },
+    [],
+    lastSummary,
+  )
+}
+
+async function computeSummary() {
+  {
     const owned = await db.owned.toArray()
     const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
     const customSets = await db.sets.where('game').equals('custom').toArray()
@@ -49,7 +64,7 @@ export function useCollectionSummary() {
       value: list.reduce((a, s) => a + s.value, 0) + uniquesValue + moviesValue,
       dupes: list.reduce((a, s) => a + s.dupes, 0),
     }
-  })
+  }
 }
 
 /** Carte e possedute di un set */

@@ -1,6 +1,6 @@
 // "Vendi le doppie": prezzo consigliato per Cardmarket, Vinted o eBay, guadagno netto e cosa conviene fare.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronLeft, ClipboardCopy, ImageDown, Loader2, Settings2 } from 'lucide-react'
+import { Check, ChevronLeft, ClipboardCopy, ImageDown, Loader2, Settings2, Package } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
@@ -112,15 +112,41 @@ export function SellPage() {
 
   const chip = (v: string) => (v === 'vendi' ? 'Vendi ora' : v === 'tieni' ? 'Tieni' : 'Nel lotto')
 
+  type Row = NonNullable<typeof plan>['rows'][number]
+  const row = (r: Row, i: number, why: boolean) => {
+    const x = plan!.byKey.get(r.key)!
+    return (
+      <button key={r.key} className="lp-row sell-r" style={idx(i)} onClick={() => setOpen(r.key)}>
+        <CardImage card={x.card} className="thumb" />
+        <span className="lp-t">
+          <b>{x.card.name}</b>
+          <small>
+            {x.set?.name}, {x.card.num} · ne hai {x.o.total}
+            {r.extra > 1 ? `, vendi ${r.extra}` : ''}
+          </small>
+          {why && (
+            <small className="sell-why-t">
+              <span className={`pill ${r.verdict === 'vendi' ? 'good' : 'calm'}`}>{chip(r.verdict)}</span> {r.why}
+            </small>
+          )}
+        </span>
+        <span className="sell-num">
+          <b className="num">{euro(r.price)}</b>
+          <small className="num">netto {euro(r.net)}</small>
+        </span>
+      </button>
+    )
+  }
+
   return (
     <div className="page-pad narrow-page sell-page">
-      <header className="set-head" style={{ marginBottom: 14 }}>
-        <button className="btn ghost icon" onClick={() => navigate(-1)} aria-label="Indietro">
+      <header className="pg-head">
+        <button className="pg-back" onClick={() => navigate(-1)} aria-label="Indietro">
           <ChevronLeft />
         </button>
         <div>
-          <h1>Vendi le doppie</h1>
-          <div className="eyebrow">Prezzo consigliato e guadagno vero</div>
+          <h1>Vendi</h1>
+          <p className="pg-meta">prezzo consigliato e guadagno vero</p>
         </div>
       </header>
 
@@ -136,11 +162,11 @@ export function SellPage() {
       {plan && (
         <section className="sell-summary">
           <div>
-            <span className="mono-label">INCASSO NETTO</span>
+            <span className="mono-label">Incasso netto</span>
             <b className="num">{euro(plan.net)}</b>
           </div>
           <div className="right">
-            <span className="mono-label">DA VENDERE</span>
+            <span className="mono-label">Carte da vendere</span>
             <b className="num">{plan.toSell}</b>
           </div>
           <p>
@@ -175,45 +201,37 @@ export function SellPage() {
         </div>
       )}
 
-      <div className="sell-list">
-        {plan?.rows.map((r, i) => {
-          const x = plan.byKey.get(r.key)!
-          return (
-            <button key={r.key} className={`sell-row v-${r.verdict}`} style={idx(i)} onClick={() => setOpen(r.key)}>
-              <span className="sell-top">
-                <CardImage card={x.card} className="thumb" />
-                <span className="sell-info">
-                  <b>{x.card.name}</b>
-                  <span className="muted small">
-                    {x.set?.name} · {x.card.num} · ne hai {x.o.total}
-                    {r.extra > 1 ? ` (vendi ${r.extra})` : ''}
-                  </span>
-                </span>
-                <span className="sell-price">
-                  <b className="num">{euro(r.price)}</b>
-                  <span className="muted small num">netto {euro(r.net)}</span>
-                </span>
-              </span>
-              <span className="sell-why">
-                <span className="small">{r.why}</span>
-                <span className={`oracle-chip s-${r.verdict === 'vendi' ? 'vendi' : r.verdict === 'tieni' ? 'tieni' : 'stabile'}`}>{chip(r.verdict)}</span>
-              </span>
-            </button>
-          )
-        })}
-        {plan && plan.lot.copies > 0 && (
-          <div className="sell-lot">
-            <span>
-              <b>Lotto di {plan.lot.copies} carte</b>
-              <span className="muted small">le carte sotto i {LOT_UNDER} €, insieme: il 15 % in meno della somma</span>
-            </span>
-            <span className="sell-price">
-              <b className="num">{euro(plan.lot.price)}</b>
-              <span className="muted small num">netto {euro(plan.lot.net)}</span>
-            </span>
+      {plan && plan.rows.some((r) => r.verdict !== 'lotto') && (
+        <section className="pg-sec" aria-label="Una per una">
+          <div className="pg-sec-h">
+            <h2>Una per una</h2>
+            <span>prezzo, poi netto</span>
           </div>
-        )}
-      </div>
+          <div className="lp sell-lp">{plan.rows.filter((r) => r.verdict !== 'lotto').map((r, i) => row(r, i, true))}</div>
+        </section>
+      )}
+      {plan && plan.lot.copies > 0 && (
+        <section className="pg-sec" aria-label="Nel lotto">
+          <div className="pg-sec-h">
+            <h2>Nel lotto</h2>
+            <span>sotto i {LOT_UNDER} € si vendono meglio insieme</span>
+          </div>
+          <div className="lp sell-lp">
+            <div className="lp-row sell-lot-row">
+              <Package />
+              <span className="lp-t">
+                <b>Lotto di {plan.lot.copies} carte</b>
+                <small>il 15 % in meno della somma, una spedizione sola</small>
+              </span>
+              <span className="sell-num">
+                <b className="num">{euro(plan.lot.price)}</b>
+                <small className="num">netto {euro(plan.lot.net)}</small>
+              </span>
+            </div>
+            {plan.rows.filter((r) => r.verdict === 'lotto').map((r, i) => row(r, i, false))}
+          </div>
+        </section>
+      )}
 
       {plan && plan.rows.length > 0 && (
         <div className="sell-actions">
@@ -227,7 +245,7 @@ export function SellPage() {
           </button>
         </div>
       )}
-      <p className="muted small" style={{ marginTop: 12 }}>
+      <p className="pg-foot">
         Il prezzo consigliato su Cardmarket è appena sotto l’offerta più bassa (si vende in fretta); su Vinted un po’ sotto il mercato, arrotondato; su eBay il prezzo di mercato. Le commissioni si cambiano qui sopra.
       </p>
       {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}

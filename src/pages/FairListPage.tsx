@@ -156,11 +156,11 @@ export function FairListPage() {
       <section className="fl-budget" aria-label="Budget">
         <div className="fl-top">
           <div>
-            <span className="mono-label">BUDGET</span>
+            <span className="mono-label">Budget</span>
             <b className="fl-big num">{euro(budget)}</b>
           </div>
           <div className="right">
-            <span className="mono-label">USATI</span>
+            <span className="mono-label">Usati</span>
             <b className="num">{euro(plan?.used ?? 0)}</b>
           </div>
         </div>
@@ -200,7 +200,7 @@ export function FairListPage() {
       </section>
 
       <div className="fl-prefs">
-        <span className="mono-label">PRIMA DI TUTTO</span>
+        <span className="mono-label">Prima di tutto</span>
         <div>
           {PREF_LABEL.map(([k, label]) => (
             <button key={k} className={`chip ${prefs[k] ? 'active' : ''}`} aria-pressed={prefs[k]} onClick={() => togglePref(k)}>

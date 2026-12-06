@@ -1,3 +1,4 @@
+import { ask } from '../components/Ask'
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -185,7 +186,7 @@ export function ShipmentForm() {
           <button
             className="btn danger"
             onClick={async () => {
-              if (!confirm('Eliminare questa spedizione?')) return
+              if (!(await ask({ title: 'Eliminare questa spedizione?', ok: 'Elimina', danger: true }))) return
               await deleteShipment(editKey)
               showToast('Spedizione eliminata')
               navigate('/spedizioni', { replace: true })

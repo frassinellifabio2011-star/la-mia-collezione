@@ -6,7 +6,7 @@ import { idx } from '../components/common'
 import { carrierById, daysSince, isDone, setStatus, STEPS, stepLabel, universalTracking } from '../lib/shipments'
 import { haptic, showToast } from '../lib/toast'
 import { euro } from '../lib/value'
-import { SectionNav } from '../components/SectionNav'
+import { PageHead } from '../components/SectionNav'
 
 type Tab = 'in' | 'out' | 'done'
 
@@ -22,19 +22,12 @@ export function Shipments() {
 
   return (
     <div className="page-pad">
-      <SectionNav section="scambi" />
-      <header className="uniques-head">
-        <div className="row gap">
-          <div>
-            <div className="eyebrow">Pacchi in arrivo e in partenza</div>
-            <h1>Spedizioni</h1>
-          </div>
-        </div>
-        <Link to={`/spedizioni/nuova?dir=${tab === 'out' ? 'out' : 'in'}`} className="btn">
+      <PageHead section="scambi" title="Spedizioni" meta="pacchi in arrivo e in partenza">
+        <Link to={`/spedizioni/nuova?dir=${tab === 'out' ? 'out' : 'in'}`} className="btn small">
           <Plus />
           Nuova
         </Link>
-      </header>
+      </PageHead>
 
       <div className="tabs">
         <button className={`tab ${tab === 'in' ? 'active' : ''}`} onClick={() => setParams({ tab: 'in' })}>
@@ -55,8 +48,7 @@ export function Shipments() {
           <Package className="empty-icon" />
           <h2>{tab === 'in' ? 'Nessun pacco in arrivo' : tab === 'out' ? 'Niente da spedire' : 'Nessuna spedizione conclusa'}</h2>
           <p>
-            Segna qui gli acquisti e le vendite (Vinted, eBay, Cardmarket, scambi): con il numero di tracciamento apri la pagina
-            del corriere con un tocco e tieni d'occhio cosa manca.
+            Acquisti e vendite da Vinted, eBay, Cardmarket o scambi: con il numero di tracciamento segui il pacco con un tocco
           </p>
           {tab !== 'done' && (
             <Link to={`/spedizioni/nuova?dir=${tab}`} className="btn">

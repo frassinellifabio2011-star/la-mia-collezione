@@ -1,3 +1,4 @@
+import { ask } from './Ask'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronLeft, ChevronRight, Ghost, Layers, Move, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -175,9 +176,11 @@ export function BinderView({
       return
     }
     if (!b.manual) {
-      const ok = confirm(
-        'Per scegliere e spostare le carte una per una, questo raccoglitore diventa "sistemato a mano".\n\nLe carte restano dove sono adesso; le nuove carte dei set però non entreranno più da sole: le aggiungi tu. Continuo?',
-      )
+      const ok = await ask({
+        title: 'Sistemare il raccoglitore a mano?',
+        text: 'Per spostare le carte una per una, il raccoglitore diventa "sistemato a mano". Le carte restano dove sono; le nuove carte dei set però non entreranno più da sole: le aggiungi tu.',
+        ok: 'Sistema a mano',
+      })
       if (!ok) return
       await saveBinder({ ...b, manual: true, slots: slotsFromLayout(layout) })
     }

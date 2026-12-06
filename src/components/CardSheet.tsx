@@ -1,3 +1,4 @@
+import { ask } from './Ask'
 import { spotText, spotsFor, useBinderLayouts } from '../lib/binders'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BookOpen, Brush, Camera, ChevronLeft, ChevronRight, ExternalLink, Heart, Minus, Pencil, Plus, RefreshCw, Scale, Trash2 } from 'lucide-react'
@@ -102,7 +103,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                   setEditing(false)
                 }}
                 onDelete={async () => {
-                  if (confirm(`Eliminare "${card.name}" dal set?`)) {
+                  if (await ask({ title: `Eliminare "${card.name}" dal set?`, ok: 'Elimina', danger: true })) {
                     await deleteCustomCard(card)
                     close()
                   }

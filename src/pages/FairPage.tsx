@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, Check, ChevronLeft, ExternalLink, Heart, Loader2, MapPin, ScanBarcode, Search, ShoppingBag, X } from 'lucide-react'
+import { Camera, Check, ChevronLeft, ExternalLink, Heart, Loader2, MapPin, ScanBarcode, Search, ShoppingBag, Wifi, WifiOff, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { loadFairList, pullFairList, saveFairList } from './FairListPage'
@@ -109,27 +109,32 @@ export function FairPage() {
 
   return (
     <div className="page-pad narrow-page fair">
-      <header className="set-head" style={{ marginBottom: 14 }}>
-        <button className="btn ghost icon" onClick={() => navigate(-1)} aria-label="Indietro">
+      <header className="pg-head">
+        <button className="pg-back" onClick={() => navigate(-1)} aria-label="Indietro">
           <ChevronLeft />
         </button>
         <div>
-          <div className="eyebrow">Negozi e fiere</div>
-          <h1>Modalità fiera</h1>
+          <h1>Fiera</h1>
+          <p className="pg-meta">al banco, anche senza rete</p>
         </div>
       </header>
 
       <FairPrepBox />
-      <FairListPanel />
 
       <div className="fair-actions">
         <button className="fair-btn" onClick={() => camRef.current?.click()} disabled={!!busy}>
           <Camera />
-          <span>Foto carta</span>
+          <span>
+            <b>Foto carta</b>
+            <small>ce l'hai? quanto vale?</small>
+          </span>
         </button>
         <button className="fair-btn" onClick={() => setScan(true)} disabled={!!busy}>
           <ScanBarcode />
-          <span>Codice Blu-ray</span>
+          <span>
+            <b>Codice Blu-ray</b>
+            <small>scansiona il retro</small>
+          </span>
         </button>
       </div>
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
@@ -142,21 +147,14 @@ export function FairPage() {
       >
         <label className="search-wrap">
           <Search />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="…oppure cerca per nome" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca per nome o numero" aria-label="Cerca per nome o numero" />
         </label>
         <button className="btn" disabled={!!busy || q.trim().length < 2}>
           Cerca
         </button>
       </form>
 
-      {!found && !busy && !picked && (
-        <div className="fair-empty">
-          <p>
-            Al banco di una fiera: fotografa la carta o scansiona il codice del Blu-ray. Ti dico subito se ce l'hai già, quanto vale
-            e se il prezzo richiesto è buono.
-          </p>
-        </div>
-      )}
+      {!found && !busy && !picked && <FairListPanel />}
 
       {busy && (
         <p className="fair-busy">
@@ -381,8 +379,12 @@ function FairListPanel() {
   }, [])
   if (!list?.items.length)
     return (
-      <Link to="/fiera/lista" className="fl-cta">
-        <ShoppingBag /> Prepara la lista per la fiera, con il tuo budget
+      <Link to="/fiera/lista" className="lp lp-row fl-cta-row">
+        <ShoppingBag />
+        <span className="lp-t">
+          <b>Prepara la lista per la fiera</b>
+          <small>dai un budget: scelgo io cosa cercare e quanto pagarlo al massimo</small>
+        </span>
       </Link>
     )
   const toggle = (key: string) => {
@@ -392,38 +394,45 @@ function FairListPanel() {
   }
   const left = list.items.filter((i) => !i.done)
   const spent = list.items.filter((i) => i.done).reduce((a, i) => a + i.max, 0)
+  const share = list.budget ? Math.min(1, spent / list.budget) : 0
+  const C = 2 * Math.PI * 27
   return (
-    <section className="fl-panel" aria-label="La tua lista">
-      <button className="fl-panel-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span>
-          <b>La tua lista</b>
-          <span className="muted small">
-            {left.length ? `${left.length} da trovare` : 'tutto trovato'} · budget {euro(list.budget)}
-            {spent ? ` · presi ${euro(spent)}` : ''}
+    <section className="pg-sec fl-sec" aria-label="La tua lista">
+      <div className="pg-sec-h">
+        <h2>Lista per la fiera</h2>
+        <Link to="/fiera/lista">Modifica</Link>
+      </div>
+      <div className="lp">
+        <button className="lp-row fl-ring-row" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true" className="fl-ring">
+            <circle cx="32" cy="32" r="27" className="fl-ring-track" />
+            <circle cx="32" cy="32" r="27" className="fl-ring-fill" strokeDasharray={C} style={{ strokeDashoffset: C * (1 - share) }} />
+          </svg>
+          <span className="lp-t">
+            <small>Speso finora</small>
+            <span className="fl-spent num">{euro(spent)}</span>
+            <small className="num">
+              budget {euro(list.budget)} · {left.length ? `${left.length} da trovare` : 'tutto trovato'}
+            </small>
           </span>
-        </span>
-        <Link to="/fiera/lista" className="small" onClick={(e) => e.stopPropagation()}>
-          Modifica
-        </Link>
-      </button>
-      {open && (
-        <ul>
-          {list.items.map((i) => (
-            <li key={i.key} className={i.done ? 'done' : ''}>
-              <label>
-                <input type="checkbox" checked={!!i.done} onChange={() => toggle(i.key)} />
-                <span className="fl-item">
+        </button>
+        {open &&
+          list.items.map((i) => {
+            const over = !i.done && i.max > list.budget - spent
+            return (
+              <label key={i.key} className={`lp-row fl-row ${i.done ? 'done' : ''}`}>
+                <input type="checkbox" checked={!!i.done} onChange={() => toggle(i.key)} aria-label={`Preso: ${i.name}`} />
+                <span className="lp-t">
                   <b>{i.name}</b>
-                  <span className="muted small">
-                    {i.setName} · {i.num} · {i.why}
-                  </span>
+                  <small className="num">
+                    {i.setName} · {i.num} · al massimo {euro(i.max)}
+                  </small>
                 </span>
-                <span className="num fl-item-max">max {euro(i.max)}</span>
+                <span className={`pill ${i.done ? 'good' : over ? 'wait' : 'calm'}`}>{i.done ? 'Preso' : over ? 'Sopra budget' : 'Da cercare'}</span>
               </label>
-            </li>
-          ))}
-        </ul>
-      )}
+            )
+          })}
+      </div>
     </section>
   )
 }
@@ -443,29 +452,35 @@ function FairPrepBox() {
     setStep(undefined)
   }
   const old = ready && Date.now() - ready.at > 3 * 86400000
+  const ok = !!ready && !old
   return (
-    <section className={`fair-prep ${ready && !old ? 'ok' : ''}`} aria-label="Fiera senza rete">
+    <section className="lp fair-prep-row" aria-label="Fiera senza rete">
       {step ? (
-        <>
-          <span className="small">{step.text}</span>
-          <span className="fl-bar" role="progressbar" aria-valuenow={Math.round(step.pct * 100)} aria-valuemin={0} aria-valuemax={100}>
-            <span style={{ width: `${step.pct * 100}%` }} />
-          </span>
-        </>
-      ) : (
-        <>
-          <span className="fp-text">
-            <b>{ready ? (old ? 'Preparata, ma da aggiornare' : 'Pronta anche senza rete') : 'Fiera senza rete'}</b>
-            <span className="muted small">
-              {ready
-                ? `${timeAgo(ready.at)} · ${ready.sets} set, ${ready.cards.toLocaleString('it-IT')} carte, prezzi di ${ready.prices}`
-                : 'Scarica prima set, prezzi, immagini e riconoscimento: in un capannone senza segnale funziona tutto.'}
+        <div className="lp-row">
+          <Loader2 className="spin" />
+          <span className="lp-t">
+            <b>Preparo la fiera…</b>
+            <small>{step.text}</small>
+            <span className="fl-bar" role="progressbar" aria-valuenow={Math.round(step.pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+              <span style={{ width: `${step.pct * 100}%` }} />
             </span>
           </span>
-          <button className="btn small" onClick={run}>
+        </div>
+      ) : (
+        <div className="lp-row">
+          <span className={`stamp ${ok ? 'good' : 'wait'}`}>{ok ? <Wifi /> : <WifiOff />}</span>
+          <span className="lp-t">
+            <b>{ready ? (old ? 'Da aggiornare prima di partire' : 'Pronta senza rete') : 'Non ancora pronta senza rete'}</b>
+            <small>
+              {ready
+                ? `${ready.sets} set, prezzi di ${ready.prices}, preparata ${timeAgo(ready.at)}`
+                : 'scarica set, prezzi e immagini prima di partire'}
+            </small>
+          </span>
+          <button className="btn ghost small" onClick={run}>
             {ready ? 'Aggiorna' : 'Prepara'}
           </button>
-        </>
+        </div>
       )}
     </section>
   )

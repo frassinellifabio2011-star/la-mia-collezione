@@ -125,8 +125,8 @@ export function ForecastChart({ o, past }: { o: CardOracle; past: { d: string; p
             </text>
           </>
         )}
-        <text x={x(0) - 14} y={182} className="oc-label oc-strong">
-          OGGI
+        <text x={x(0) - 12} y={182} className="oc-label oc-strong">
+          oggi
         </text>
         <text x={x(91) - 20} y={182} className="oc-label">
           +3 mesi
@@ -159,7 +159,7 @@ export function Confidence({ o, days }: { o: CardOracle; days: number }) {
   return (
     <div className="oracle-conf">
       <div>
-        <span className="mono-label">FIDUCIA</span>
+        <span className="mono-label">Fiducia</span>
         <span className="conf-bars" role="img" aria-label={`Fiducia ${o.f.confidence}: ${lvl} su 3`}>
           {[1, 2, 3].map((i) => (
             <i key={i} className={i <= lvl ? 'on' : ''} />
@@ -199,7 +199,7 @@ export function OraclePanel({ card }: { card: CardRec }) {
       <div className="oracle-head">
         <span className="mono-label oracle-eyebrow">
           <OracleIcon />
-          ORACOLO
+          Oracolo
         </span>
         <span className="muted small">prossimi 6 mesi</span>
       </div>

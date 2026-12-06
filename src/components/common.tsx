@@ -45,7 +45,7 @@ export function SetIcon({ set }: { set: SetRec }) {
 export function Progress({ value, total }: { value: number; total: number }) {
   const pct = total > 0 ? Math.min(100, (value / total) * 100) : 0
   return (
-    <div className={`progress ${pct >= 100 ? 'done' : ''}`} aria-label={`${Math.round(pct)}%`}>
+    <div className={`progress ${pct >= 100 ? 'done' : pct >= 90 ? 'near' : ''}`} aria-label={`${Math.round(pct)}%`}>
       <div style={{ width: `${pct}%` }} />
     </div>
   )

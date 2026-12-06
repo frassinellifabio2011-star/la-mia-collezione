@@ -1,3 +1,4 @@
+import { ask } from './Ask'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight, ExternalLink, Pencil, Scale, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -146,7 +147,7 @@ export function MovieSheet({ movieKey, onClose, onNav }: { movieKey: string; onC
               <button
                 className="btn danger small"
                 onClick={async () => {
-                  if (!confirm(`Eliminare "${m.title}"?`)) return
+                  if (!(await ask({ title: `Eliminare "${m.title}"?`, ok: 'Elimina', danger: true }))) return
                   await deleteMovie(m.key)
                   showToast('Blu-ray eliminato')
                   close()

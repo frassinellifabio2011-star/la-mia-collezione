@@ -1,4 +1,6 @@
 // Collezioni a tema: "tutti i Charizard", "Eevee ed evoluzioni", "un illustratore"… attraverso tutti i set.
+import { ask } from '../components/Ask'
+import { PageSkeleton } from '../components/Skeleton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, Heart, Loader2, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -193,7 +195,7 @@ function ThemeDetail({ id }: { id: string }) {
     }
   }, [cards, local]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!theme) return <div className="page-pad" />
+  if (!theme) return <PageSkeleton kind="grid" />
   const all = cards ?? []
   const have = all.filter((c) => (local?.owned.get(cardKeyOf(c)) ?? 0) > 0)
   const missing = all.filter((c) => !(local?.owned.get(cardKeyOf(c)) ?? 0))
@@ -311,7 +313,7 @@ function ThemeDetail({ id }: { id: string }) {
         className="btn ghost danger-text"
         style={{ marginTop: 18 }}
         onClick={async () => {
-          if (!confirm(`Eliminare il tema “${theme.title}”? Le carte restano nella collezione.`)) return
+          if (!(await ask({ title: `Eliminare il tema “${theme.title}”?`, text: 'Le carte restano nella collezione.', ok: 'Elimina', danger: true }))) return
           await deleteTheme(theme.id)
           navigate('/temi', { replace: true })
         }}

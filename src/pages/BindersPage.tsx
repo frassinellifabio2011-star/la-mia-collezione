@@ -1,10 +1,11 @@
+import { ask } from '../components/Ask'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowUp, Check, ChevronRight, Heart, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronRight, Heart, Plus, Search, Trash2, X, Library } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db, type BinderRec, type SetRec } from '../db'
 import { BinderView } from '../components/BinderView'
-import { SectionNav } from '../components/SectionNav'
+import { PageHead } from '../components/SectionNav'
 import { Sheet } from '../components/Sheet'
 import { COLS, COVERS, coverColor, deleteBinder, saveBinder, useBinderLayouts, type Layout } from '../lib/binders'
 import { useWide } from '../components/common'
@@ -41,19 +42,16 @@ export function BindersPage() {
   const shown = data?.layouts.find((l) => l.binder.key === preview) ?? data?.layouts[0]
   return (
     <div className={`page-pad binders-page ${wide ? 'binders-wide' : 'narrow-page'}`}>
-      <SectionNav section="collezione" />
-      <header className="set-head" style={{ marginBottom: 12 }}>
-        <div>
-          <div className="eyebrow">Collezione fisica</div>
-          <h1>Raccoglitori</h1>
-        </div>
-      </header>
-      <p className="muted small">
-        Dimmi come sono fatti i tuoi raccoglitori e quali set contengono: li sfogli come quelli veri e sai in che pagina e tasca va ogni carta. Lo vedi anche nella scheda di ogni carta.
-      </p>
+      <PageHead section="collezione" title="Raccoglitori" meta="sfogliali come quelli veri" />
       {data && data.layouts.length === 0 && (
-        <div className="empty-state">
-          <p>Nessun raccoglitore ancora.</p>
+        <div className="lp empty-lp">
+          <div className="lp-row">
+            <Library />
+            <span className="lp-t">
+              <b>Nessun raccoglitore ancora</b>
+              <small>dimmi quante pagine e tasche ha e quali set contiene: saprai in che pagina e tasca va ogni carta, anche dalla sua scheda</small>
+            </span>
+          </div>
         </div>
       )}
       <div className="binder-list">
@@ -300,7 +298,7 @@ function BinderForm({ binder, onClose }: { binder?: BinderRec; onClose: () => vo
               <button
                 className="btn ghost danger"
                 onClick={async () => {
-                  if (!confirm(`Eliminare il raccoglitore "${binder.name}"? Le carte restano nella collezione.`)) return
+                  if (!(await ask({ title: `Eliminare il raccoglitore "${binder.name}"?`, text: 'Le carte restano nella collezione.', ok: 'Elimina', danger: true }))) return
                   await deleteBinder(binder.key)
                   onClose()
                 }}

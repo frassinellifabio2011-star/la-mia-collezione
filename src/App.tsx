@@ -1,6 +1,8 @@
+import { AskHost } from './components/Ask'
+import { FeaturesPage } from './components/FeatureMap'
 import { ArrowLeftRight, CircleUser, House, Library, Plus, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
-import { HashRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AddSheet } from './components/AddSheet'
 import { BrandMark, ToastHost, useWide } from './components/common'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -59,7 +61,7 @@ const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m
 // Navigazione per attività: Home · Collezione · ＋ · Scambi · Profilo
 type NavItem = { to: string; label: string; Icon: typeof House; match: (p: string) => boolean; add?: boolean }
 const NAV: NavItem[] = [
-  { to: '/', label: 'Home', Icon: House, match: (p) => p === '/' },
+  { to: '/', label: 'Home', Icon: House, match: (p) => p === '/' || /^\/(statistiche|fiera)/.test(p) },
   {
     to: '/collezione',
     label: 'Collezione',
@@ -68,7 +70,7 @@ const NAV: NavItem[] = [
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
   { to: '/scambi', label: 'Scambi', Icon: ArrowLeftRight, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia)/.test(p) },
-  { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|altro|statistiche|esporta|report)/.test(p) },
+  { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|altro|esporta|report)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -178,7 +180,7 @@ function Shell() {
               <Route path="/carte" element={<MyCards />} />
               <Route path="/scambi" element={<TradeHub />} />
               <Route path="/profilo" element={<Settings />} />
-              <Route path="/altro" element={<Navigate to="/profilo" replace />} />
+              <Route path="/altro" element={<FeaturesPage />} />
               <Route path="/fiera" element={<FairPage />} />
               <Route path="/esporta" element={<ExportPage />} />
               <Route path="/report" element={<ReportPage />} />
@@ -209,6 +211,7 @@ function Shell() {
       </main>
       {adding && <AddSheet onClose={() => setAdding(false)} />}
       <ToastHost />
+      <AskHost />
       <LocationsDatalist />
     </div>
   )

@@ -182,6 +182,7 @@ export async function refreshAllPrices(onProgress?: (done: number, tot: number) 
     ...pokeKeys.map((k) => () => refreshCard(k, true)),
   ]
   await runPool(jobs, 4, (j) => j(), onProgress)
+  await setMeta('pricesAllAt', Date.now())
 }
 
 async function runPool<T>(items: T[], size: number, fn: (x: T) => Promise<unknown>, onProgress?: (d: number, t: number) => void) {

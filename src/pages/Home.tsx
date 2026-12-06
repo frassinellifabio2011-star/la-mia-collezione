@@ -1,8 +1,8 @@
+import { PageSkeleton } from '../components/Skeleton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   ArrowDownRight,
   ArrowUpRight,
-  BarChart3,
   Brush,
   Camera,
   ChevronRight,
@@ -80,7 +80,7 @@ export function Home() {
     if (sum) recordSnapshot(sum.value, sum.copies)
   }, [sum])
 
-  if (!sum) return <div className="page-pad" />
+  if (!sum) return <PageSkeleton kind="hero" />
 
   const deals = wishes?.filter((w) => w.below) ?? []
   const incoming = sum.shipments.filter((s) => s.direction === 'in' && !isDone(s)).length
@@ -100,20 +100,17 @@ export function Home() {
   const last = recentSets[0]
 
   const today = new Date()
-  const dateLabel = `${today.toLocaleDateString('it-IT', { weekday: 'long' })} ${today.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, ' · ')}`
+  const dateLabel = today.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
   const rings = recentSets.slice(0, 6)
 
   return (
     <div className="page-pad home">
-      <header className="home-head">
-        <span className="mono-label">{dateLabel}</span>
-        <h1>
-          La mia
-          <br />
-          collezione
-        </h1>
-        <span className="home-rule" aria-hidden="true" />
-        <Link to="/cerca" className="btn ghost icon home-search" aria-label="Cerca" title="Cerca">
+      <header className="pg-head home-top">
+        <div>
+          <h1>La mia collezione</h1>
+          <p className="pg-meta">{dateLabel}</p>
+        </div>
+        <Link to="/cerca" className="pg-back" aria-label="Cerca" title="Cerca">
           <Search />
         </Link>
       </header>
@@ -129,24 +126,24 @@ export function Home() {
             </svg>
             <span className="porthole-planet" aria-hidden="true" />
             <span className="porthole-read">
-              <span className="mono-label">Valore</span>
+              <span className="porthole-label">valore oggi</span>
               <HeroValue value={sum.value} />
               <span className="porthole-sub num">{sum.copies.toLocaleString('it-IT')} carte</span>
             </span>
           </span>
         </Link>
-        <div className="porthole-meta">
+        <p className="porthole-meta">
           {delta != null && Math.abs(delta) >= 0.01 ? (
             <span className={`delta mono ${delta >= 0 ? 'up' : 'down'}`}>
               {delta >= 0 ? <ArrowUpRight /> : <ArrowDownRight />}
               {delta >= 0 ? '+' : '−'}
-              {euro(Math.abs(delta))} · 30 giorni
+              {euro(Math.abs(delta))} in 30 giorni
             </span>
           ) : null}
-          <Link to="/statistiche" className="link-more">
-            <BarChart3 /> Statistiche
+          <Link to="/statistiche" className="home-trend">
+            vedi l'andamento
           </Link>
-        </div>
+        </p>
       </section>
 
       {wide && <PcDashboard onOpen={setOpenCard} />}
@@ -251,7 +248,7 @@ export function Home() {
       {empty && (
         <div className="empty-state big-empty welcome">
           <h2>Benvenuto nella tua collezione</h2>
-          <p>Inizia da dove preferisci: tocca il ＋ in basso in qualsiasi momento per aggiungere qualcosa.</p>
+          <p>Inizia da dove preferisci: tocca il pulsante <b>Aggiungi</b> in basso in qualsiasi momento per aggiungere qualcosa.</p>
           <div className="row gap wrap center">
             <Link to="/esplora/pokemon" className="btn">
               <Layers />
@@ -265,34 +262,25 @@ export function Home() {
         </div>
       )}
 
-      {/* set in corso: quadranti */}
+      {/* set in corso: schede con la barra che si riempie */}
       {rings.length > 0 && (
-        <section className="section dial-panel">
-          <div className="section-head">
+        <section className="pg-sec" aria-label="Set in corso" style={{ '--d': 1 } as CSSProperties}>
+          <div className="pg-sec-h">
             <h2>Set in corso</h2>
-            <Link to="/carte" className="link-more">
-              Tutti <ChevronRight />
-            </Link>
+            <Link to="/carte">Tutti</Link>
           </div>
-          <div className="dials">
+          <div className="home-sets">
             {rings.map((s, i) => {
-              const pct = s.set.total ? Math.min(100, Math.round((s.unique / s.set.total) * 100)) : 0
+              const pct = s.set.total ? Math.min(100, Math.floor((s.unique / s.set.total) * 100)) : 0
               return (
-                <Link key={s.set.key} to={setUrl(s.set.key)} className={`dial ${pct >= 100 ? 'done' : ''}`} style={idx(i)}>
-                  <span className="dial-code mono">{s.set.code ?? s.set.id.toUpperCase().slice(0, 6)}</span>
-                  <svg viewBox="0 0 80 52" aria-hidden="true">
-                    <circle className="dial-track" cx="40" cy="26" r="22" pathLength="100" />
-                    <circle className="dial-fill" cx="40" cy="26" r="22" pathLength="100" style={{ '--pct': pct } as CSSProperties} />
-                    <g className="dial-sweep">
-                      <line x1="40" y1="6" x2="40" y2="11" />
-                    </g>
-                    <text x="40" y="30" textAnchor="middle">
-                      {pct}%
-                    </text>
-                  </svg>
-                  <span className="dial-name">{s.set.name}</span>
-                  <span className="dial-count mono">
-                    {s.unique}/{s.set.total}
+                <Link key={s.set.key} to={setUrl(s.set.key)} className={`home-set ${pct >= 90 ? 'near' : ''}`} style={idx(i)}>
+                  {s.set.logo ? <img src={s.set.logo} alt="" loading="lazy" /> : <span className="home-set-code mono">{s.set.code ?? s.set.id.toUpperCase().slice(0, 6)}</span>}
+                  <b>{s.set.name}</b>
+                  <span className="home-bar" aria-hidden="true">
+                    <span style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className="num home-set-n">
+                    {s.unique}/{s.set.total} · {pct}%
                   </span>
                 </Link>
               )
@@ -303,44 +291,60 @@ export function Home() {
 
       {/* ultime aggiunte */}
       {lastCards && lastCards.length > 0 && (
-        <section className="section home-recent">
-          <div className="section-head">
-            <h2>Ultime aggiunte</h2>
+        <section className="pg-sec" aria-label="Ultime arrivate" style={{ '--d': 2 } as CSSProperties}>
+          <div className="pg-sec-h">
+            <h2>Ultime arrivate</h2>
+            <Link to="/carte">Tutte</Link>
           </div>
-          <div className="rail cards-rail">
-            {lastCards.map((c, i) => (
-              <button key={c.key} className="rail-card" style={idx(i)} onClick={() => setOpenCard(c.key)} title={`${c.num} ${c.name}`}>
-                <CardImage card={c} />
-              </button>
-            ))}
+          <div className="home-recent-grid">
+            {lastCards.slice(0, 8).map((c, i) => {
+              const p = priceFor(c)
+              return (
+                <button key={c.key} className="home-dealt" style={idx(i)} onClick={() => setOpenCard(c.key)} title={`${c.num} ${c.name}`}>
+                  <CardImage card={c} />
+                  <span className="num">{p != null ? euro(p) : c.num}</span>
+                </button>
+              )
+            })}
           </div>
         </section>
       )}
 
       {/* le tre collezioni */}
       {!empty && (
-        <section className="section">
-          <div className="section-head">
+        <section className="pg-sec" aria-label="La tua collezione" style={{ '--d': 3 } as CSSProperties}>
+          <div className="pg-sec-h">
             <h2>La tua collezione</h2>
           </div>
-          <div className="coll-tiles">
-            <Link to="/carte" className="coll-tile t-cards">
+          <div className="lp">
+            <Link to="/carte" className="lp-row">
               <Layers />
-              <b>Carte</b>
-              <span className="num">{sum.copies.toLocaleString('it-IT')}</span>
-              <small className="gold-text num">{euro(cardsValue)}</small>
+              <span className="lp-t">
+                <b>Carte</b>
+                <small>
+                  {sum.copies.toLocaleString('it-IT')} {sum.copies === 1 ? 'carta' : 'carte'} in {sum.sets.filter((x) => x.unique > 0).length} set
+                </small>
+              </span>
+              <span className="num lp-val">{euro(cardsValue)}</span>
+              <ChevronRight className="chev" />
             </Link>
-            <Link to="/bluray" className="coll-tile t-movies">
+            <Link to="/bluray" className="lp-row">
               <Clapperboard />
-              <b>Blu-ray</b>
-              <span className="num">{sum.movies.length}</span>
-              <small className="gold-text num">{euro(sum.moviesValue)}</small>
+              <span className="lp-t">
+                <b>Blu-ray</b>
+                <small>{sum.movies.length ? `${sum.movies.length} ${sum.movies.length === 1 ? 'film' : 'film'}` : 'film, 4K e DVD'}</small>
+              </span>
+              <span className={`num lp-val ${sum.moviesValue ? '' : 'none'}`}>{sum.moviesValue ? euro(sum.moviesValue) : '—'}</span>
+              <ChevronRight className="chev" />
             </Link>
-            <Link to="/unici" className="coll-tile t-uniques">
+            <Link to="/unici" className="lp-row">
               <Brush />
-              <b>Unici</b>
-              <span className="num">{sum.uniques.length}</span>
-              <small className="gold-text num">{euro(sum.uniquesValue)}</small>
+              <span className="lp-t">
+                <b>Pezzi unici</b>
+                <small>{sum.uniques.length ? `${sum.uniques.length} ${sum.uniques.length === 1 ? 'pezzo' : 'pezzi'}` : 'sketch, custom, artist proof'}</small>
+              </span>
+              <span className={`num lp-val ${sum.uniquesValue ? '' : 'none'}`}>{sum.uniquesValue ? euro(sum.uniquesValue) : '—'}</span>
+              <ChevronRight className="chev" />
             </Link>
           </div>
         </section>

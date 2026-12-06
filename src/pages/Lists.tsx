@@ -10,7 +10,7 @@ import { CardSheet } from '../components/CardSheet'
 import { idx, setUrl } from '../components/common'
 import { WishlistView } from '../components/WishlistView'
 import { euro, priceFor } from '../lib/value'
-import { SectionNav } from '../components/SectionNav'
+import { PageHead } from '../components/SectionNav'
 
 interface Group {
   set: SetRec
@@ -26,8 +26,11 @@ export function Lists() {
   const tab: Tab = p === 'doppie' || p === 'desideri' ? p : 'mancanti'
   return (
     <div className="page-pad">
-      <SectionNav section="scambi" />
-      <h1 className="page-title">{tab === 'desideri' ? 'Desideri' : tab === 'doppie' ? 'Doppie' : 'Mancolista'}</h1>
+      <PageHead
+        section="scambi"
+        title={tab === 'desideri' ? 'Desideri' : tab === 'doppie' ? 'Doppie' : 'Mancolista'}
+        meta={tab === 'desideri' ? 'le carte che vuoi, al tuo prezzo' : tab === 'doppie' ? 'le copie in più, da scambiare o vendere' : 'le carte che mancano nei set che hai iniziato'}
+      />
       {tab === 'desideri' ? <WishlistView /> : <SetLists tab={tab} key={tab} />}
     </div>
   )

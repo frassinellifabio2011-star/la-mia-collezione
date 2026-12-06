@@ -1,3 +1,4 @@
+import { ask } from './Ask'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight, Pencil, Trash2, Nfc } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -34,7 +35,7 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
   const diff = u.value != null && u.paid != null ? u.value - u.paid : undefined
 
   const remove = async (close: () => void) => {
-    if (!confirm(`Eliminare "${u.title}" e le sue foto?`)) return
+    if (!(await ask({ title: `Eliminare "${u.title}" e le sue foto?`, ok: 'Elimina', danger: true }))) return
     await deleteUnique(u.key)
     showToast('Pezzo eliminato')
     close()

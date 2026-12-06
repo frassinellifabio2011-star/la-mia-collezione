@@ -1,8 +1,9 @@
+import { ask } from '../components/Ask'
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Scale, Search, Share2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { db, type CardRec } from '../db'
 import { CardImage } from '../components/CardImage'
-import { SectionNav } from '../components/SectionNav'
+import { PageHead } from '../components/SectionNav'
 import { changeQty } from '../lib/catalog'
 import { showToast } from '../lib/toast'
 import { euro } from '../lib/value'
@@ -82,7 +83,7 @@ export function TradePage() {
   const conclude = async () => {
     const lines = [...d.give.filter((i) => i.card).map((i) => `- ${i.qty} ${i.label}`), ...d.get.filter((i) => i.card).map((i) => `+ ${i.qty} ${i.label}`)]
     if (!lines.length) return showToast('Nessuna carta da aggiornare nella collezione')
-    if (!confirm(`Aggiorno la collezione?\n\n${lines.join('\n')}`)) return
+    if (!(await ask({ title: 'Aggiorno la collezione?', text: lines.join('\n'), ok: 'Aggiorna' }))) return
     for (const i of d.give) {
       const c = i.card && (await db.cards.get(i.card.key))
       if (c) await changeQty(c as CardRec, 'normal', -Math.min(i.qty, (await db.owned.get(c.key))?.total ?? 0))
@@ -156,14 +157,7 @@ export function TradePage() {
 
   return (
     <div className="page-pad narrow-page trade-page">
-      <SectionNav section="scambi" />
-      <header className="set-head" style={{ marginBottom: 14 }}>
-        <div>
-          <div className="eyebrow">Prima di accettare</div>
-          <h1>Bilancia degli scambi</h1>
-        </div>
-      </header>
-      <p className="muted small">Metti le carte che dai e quelle che ricevi: sommo i valori di tendenza Cardmarket. Puoi correggere ogni valore a mano.</p>
+      <PageHead section="scambi" title="Bilancia" meta="lo scambio è equo? sommo i valori Cardmarket, li puoi correggere" />
 
       {verdict && (
         <section className={`card-box trade-verdict v-${verdict.cls}`}>
@@ -217,7 +211,7 @@ export function TradePage() {
           <Check /> Scambio fatto: aggiorna la collezione
         </button>
         {(d.give.length > 0 || d.get.length > 0) && (
-          <button className="btn ghost" onClick={() => confirm('Svuotare la bilancia?') && setD(empty)}>
+          <button className="btn ghost" onClick={async () => (await ask({ title: 'Svuotare la bilancia?', ok: 'Svuota', danger: true })) && setD(empty)}>
             <Trash2 /> Svuota
           </button>
         )}

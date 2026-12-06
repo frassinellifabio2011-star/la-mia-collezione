@@ -12,6 +12,12 @@ const page = await ctx.newPage()
 const pageErrors = []
 page.on('pageerror', (e) => pageErrors.push(e.message))
 page.on('dialog', (d) => d.accept())
+// le conferme sono finestre dell'app: se ce n'è una aperta, premi il pulsante principale
+const acceptAsk = async () => {
+  const b = page.locator('.ask .ask-actions .btn:not(.ghost)')
+  if (await b.waitFor({ timeout: 1500 }).then(() => true, () => false)) await b.click()
+  await page.waitForTimeout(250)
+}
 
 let passed = 0
 const failures = []
@@ -91,8 +97,8 @@ await step('Scorciatoia "Inserimento rapido" apre l’ultimo set', async () => {
 })
 
 await step('Prezzi a mano per le tue serie', async () => {
-  await page.click('summary[aria-label="Altre azioni"]')
-  await page.click('button:has-text("Scrivi i prezzi a mano")')
+  await page.click('button[aria-label="Altre azioni"]')
+  await page.click('.dmenu-item:has-text("Scrivi i prezzi a mano")')
   await page.locator('.price-input input').first().fill('2,50')
   await page.locator('.price-input input').nth(1).click()
   await page.waitForTimeout(1500) // il valore sale con un'animazione
@@ -149,6 +155,7 @@ await step('Raccoglitore a mano: aggiungo carte singole', async () => {
   await page.click('.binder-card:has-text("A mano")')
   await page.waitForTimeout(900)
   await page.click('button[aria-label="Sistema le carte a mano"]')
+  await acceptAsk()
   await page.click('.binder-edit button:has-text("Aggiungi carte")')
   await expectVisible('.bpicker-card')
   for (const n of ['Tre', 'Uno', 'Quattro']) {
@@ -202,6 +209,7 @@ await step('Raccoglitore a mano: aggiungo un pezzo unico', async () => {
   await page.click('.binder-card:has-text("A mano")')
   await page.waitForTimeout(900)
   await page.click('button[aria-label="Sistema le carte a mano"]')
+  await acceptAsk()
   await page.click('.binder-edit button:has-text("Aggiungi carte")')
   await page.click('.bpicker-tabs button:has-text("Pezzi unici")')
   await page.locator('.bpicker-card:has-text("Sketch"):not(.inside)').first().click()
@@ -263,14 +271,14 @@ await step('Carte in salita: avviso in Home e sezione in Statistiche', async () 
   await expectVisible('text=/Carta in salita è salita del \\d+%/')
   await go('/statistiche')
   await expectVisible('#in-salita')
-  await expectVisible('text=buon momento per venderla')
+  await expectVisible('text=/buon momento per vend/')
 })
 
 await step('Profilo: tema Spazio e copie di sicurezza', async () => {
   await go('/profilo')
-  await page.click('.theme-option.t-dark')
+  await page.click('.tseg button:has-text("Spazio")')
   if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') throw new Error('tema non applicato')
-  await page.click('.theme-option.t-auto')
+  await page.click('.tseg button:has-text("Auto")')
   await expectVisible('.safety')
 })
 
@@ -279,32 +287,35 @@ await step('Copia di sicurezza e ripristino', async () => {
   await page.reload()
   await page.waitForTimeout(9500)
   await go('/profilo')
-  await expectVisible('.safety-list li')
+  await expectVisible('.safety > .lp-row b:has-text("Copia di")')
   const before = await owned()
   await page.goto(setUrl)
   await page.waitForTimeout(800)
-  await page.click('summary[aria-label="Altre azioni"]')
-  await page.click('button:has-text("Svuota la collezione")')
+  await page.click('button[aria-label="Altre azioni"]')
+  await page.click('.dmenu-item:has-text("Svuota la collezione")')
+  await acceptAsk()
   await page.waitForTimeout(600)
   if ((await owned()) >= before) throw new Error('lo svuota non ha funzionato')
   await go('/profilo')
   // la copia del giorno è stata fatta all'apertura: torna il numero di carte scritto accanto
-  const row = page.locator('.safety-list li').last()
+  // l'ultima copia è in vista, in cima alle copie di sicurezza
+  const row = page.locator('.safety > .lp-row').first()
   const expected = Number((await row.locator('small').textContent()).match(/[\d.]+/)[0].replace(/\./g, ''))
   await row.locator('button:has-text("Ripristina")').click()
+  await acceptAsk()
   await page.waitForTimeout(2000)
   if ((await owned()) !== expected) throw new Error(`dopo il ripristino ${await owned()} copie invece di ${expected}`)
 })
 
 // tutte le altre schermate si aprono senza errori
 for (const [hash, sel] of [
-  ['/collezione', '.hub-grid'],
-  ['/carte', '.browse-row'],
-  ['/scambi', '.hub-grid'],
-  ['/liste', '.page-title'],
-  ['/spedizioni', '.back-crumb'],
-  ['/bilancia', '.back-crumb'],
-  ['/conviene', '.back-crumb'],
+  ['/collezione', '.coll-hub'],
+  ['/carte', '.cards-page'],
+  ['/scambi', '.pg-head'],
+  ['/liste', '.pg-head h1'],
+  ['/spedizioni', '.pg-head'],
+  ['/bilancia', '.pg-head'],
+  ['/conviene', '.pg-head'],
   ['/statistiche', 'h1'],
   ['/oracolo', '.oracle-page'],
   ['/vendi', '.sell-page'],
@@ -356,6 +367,7 @@ await step('Pezzi unici: sistemo una foto (ritaglio a forma di carta)', async ()
   await page.locator('.pe-slider input').first().fill('5')
   await page.click('.pe-done')
   await page.waitForSelector('.photo-editor', { state: 'detached' })
+  await page.waitForSelector('.photo-thumb img')
   const [w, h] = await page.evaluate(async () => {
     const img = document.querySelector('.photo-thumb img')
     await img.decode()
@@ -377,8 +389,8 @@ await step('Fiera: la lista preparata compare con le spunte', async () => {
     localStorage.setItem('fair-list', JSON.stringify({ at: Date.now(), budget: 50, items: [{ key: 'pokemon:x-1', name: 'Carta da cercare', num: '1', setName: 'Prova', max: 4.5, why: 'chiude Prova', kind: 'chiude' }] })),
   )
   await go('/fiera')
-  await expectVisible('.fl-panel:has-text("Carta da cercare")')
-  await page.click('.fl-panel input[type=checkbox]')
+  await expectVisible('.fl-sec:has-text("Carta da cercare")')
+  await page.click('.fl-sec input[type=checkbox]')
   const done = await page.evaluate(() => JSON.parse(localStorage.getItem('fair-list')).items[0].done)
   if (!done) throw new Error('la spunta non è stata salvata')
 })
@@ -429,7 +441,7 @@ await step('Versione per PC: cruscotto, scheda agganciata, tabella', async () =>
   await page.waitForTimeout(400)
   if ((await page.locator('.sg-card.sel').count()) !== 1) throw new Error('la freccia non ha scelto la carta dopo')
   await go('/carte')
-  await page.click('.cards-title button:has-text("Tabella")')
+  await page.click('.pg-head button:has-text("Tabella")')
   await expectVisible('table.ct tbody tr')
   await page.locator('table.ct tbody tr').first().click()
   await expectVisible('.ct-split .sheet.docked')
@@ -453,7 +465,7 @@ await step('Fiera senza rete: trova anche le carte che non hai', async () => {
       }),
   )
   await go('/fiera')
-  await expectVisible('.fair-prep')
+  await expectVisible('.fair-prep-row')
   await ctx.setOffline(true)
   await page.fill('.fair-search input', 'zygarde')
   await page.click('.fair-search button')

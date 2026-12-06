@@ -45,8 +45,42 @@ export interface StatsData {
   near: { set: SetRec; have: number; total: number; missing: number; missingCost: number }[]
 }
 
-export function useStats() {
-  return useLiveQuery(async (): Promise<StatsData> => {
+// L'ultimo calcolo resta in memoria (e sul telefono): la pagina compare subito, poi si aggiorna da sola
+const CACHE_KEY = 'stats-cache'
+let cached: StatsData | undefined
+function readCache() {
+  if (cached) return cached
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    if (raw) cached = JSON.parse(raw) as StatsData
+  } catch {
+    /* cache rovinata: si ricalcola */
+  }
+  return cached
+}
+
+export function useStats(): StatsData | undefined {
+  return useLiveQuery(computeStats, [], readCache())
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+async function computeStats(): Promise<StatsData> {
+  const data = await computeStatsNow()
+  cached = data
+  // si salva al massimo ogni 2 secondi, anche mentre i prezzi arrivano uno dopo l'altro
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data))
+    } catch {
+      /* spazio pieno: pazienza */
+    }
+  }, 2000)
+  return data
+}
+
+async function computeStatsNow(): Promise<StatsData> {
+  {
     const owned = (await db.owned.toArray()).filter((o) => o.total > 0)
     const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
     const sets = new Map((await db.sets.bulkGet([...new Set(owned.map((o) => o.setKey))])).filter(Boolean).map((s) => [s!.key, s!]))
@@ -94,26 +128,28 @@ export function useStats() {
       }
     }
 
-    // set più vicini al completamento
-    const near: StatsData['near'] = []
+    // set più vicini al completamento: prima si scelgono i 6 migliori, poi si leggono solo le loro carte (una lettura sola)
     const ownedKeys = new Set(owned.map((o) => o.cardKey))
-    for (const [setKey, have] of perSet) {
-      const set = sets.get(setKey)
-      if (!set || !set.total) continue
-      const missingCards = await db.cards
+    const best = [...perSet]
+      .map(([setKey, have]) => ({ set: sets.get(setKey), have }))
+      .filter((x): x is { set: SetRec; have: number } => !!x.set?.total)
+      .sort((a, b) => b.have / b.set.total - a.have / a.set.total)
+      .slice(0, 6)
+    const costBySet = new Map<string, number>()
+    if (best.length)
+      await db.cards
         .where('setKey')
-        .equals(setKey)
-        .filter((c) => !ownedKeys.has(c.key))
-        .toArray()
-      near.push({
-        set,
-        have,
-        total: set.total,
-        missing: Math.max(0, set.total - have),
-        missingCost: missingCards.reduce((a, c) => a + (priceFor(c) ?? 0), 0),
-      })
-    }
-    near.sort((a, b) => b.have / b.total - a.have / a.total)
+        .anyOf(best.map((b) => b.set.key))
+        .each((c) => {
+          if (!ownedKeys.has(c.key)) costBySet.set(c.setKey, (costBySet.get(c.setKey) ?? 0) + (priceFor(c) ?? 0))
+        })
+    const near: StatsData['near'] = best.map(({ set, have }) => ({
+      set,
+      have,
+      total: set.total,
+      missing: Math.max(0, set.total - have),
+      missingCost: costBySet.get(set.key) ?? 0,
+    }))
 
     return {
       value,
@@ -132,7 +168,7 @@ export function useStats() {
         .filter((g) => g.value > 0)
         .sort((a, b) => b.value - a.value),
       top: top.sort((a, b) => b.value - a.value).slice(0, 10),
-      near: near.slice(0, 6),
+      near,
     }
-  })
+  }
 }

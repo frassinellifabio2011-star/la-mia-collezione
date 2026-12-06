@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, Archive, BookOpen, Cloud, CloudOff, Layers, Loader2, Plus, Radar, Search, ShoppingBag, Tags } from 'lucide-react'
+import { AlertTriangle, Archive, BookOpen, Cloud, CloudOff, Layers, Loader2, Plus, Radar, Search, ShoppingBag, Tags, LayoutGrid } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { getMeta } from '../db'
 import { useCollectionSummary } from '../lib/summary'
@@ -31,6 +31,7 @@ const TOOLS: { to: string; label: string; Icon: typeof Search }[] = [
   { to: '/raccoglitori', label: 'Raccoglitori', Icon: BookOpen },
   { to: '/vendi', label: 'Vendi le doppie', Icon: Tags },
   { to: '/fiera/lista', label: 'Lista per la fiera', Icon: ShoppingBag },
+  { to: '/altro', label: 'Tutte le funzioni', Icon: LayoutGrid },
 ]
 
 /** Parte bassa della barra laterale (solo PC): strumenti, Aggiungi, sincronizzazione o backup */

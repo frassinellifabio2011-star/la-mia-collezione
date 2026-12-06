@@ -1,3 +1,4 @@
+import { FeatureMap } from '../components/FeatureMap'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight, Library, Loader2, Brush } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -171,9 +172,10 @@ export function SearchPage() {
       )}
 
       {q.length < 2 && (
-        <div className="empty-state">
-          <p>Scrivi il nome di una carta (es. “Pikachu”), di un film o di un raccoglitore, oppure quello che vuoi fare (es. “spedizioni”, “backup”, “tema scuro”).</p>
-        </div>
+        <>
+          <p className="muted small search-tip">Scrivi una carta, un film, un raccoglitore o quello che vuoi fare. Oppure scegli da qui:</p>
+          <FeatureMap compact />
+        </>
       )}
 
       {q.length >= 2 && local && mineCount > 0 && scope === 'all' && (

@@ -1,5 +1,8 @@
+import { DropdownMenu } from 'radix-ui'
+import { ask, askText } from '../components/Ask'
+import { PageSkeleton } from '../components/Skeleton'
 import { Camera, ChevronLeft, ClipboardCopy, Download, Eraser, Euro, FileSpreadsheet, ImageDown, MapPin, Minus, MoreHorizontal, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CardRec, OwnedRec, Variant } from '../db'
 import { CardImage } from '../components/CardImage'
@@ -83,9 +86,9 @@ export function SetPage() {
   const animUnique = useCountUp(unique, 600)
   const animValue = useCountUp(value, 700)
 
-  if (!data) return <div className="page-pad muted">Carico…</div>
+  if (!data) return <PageSkeleton kind="grid" />
   const { set, cards, owned } = data
-  if (!set) return <div className="page-pad">{status === 'loading' ? 'Carico il set…' : 'Set non trovato.'}</div>
+  if (!set) return status === 'loading' ? <PageSkeleton kind="grid" /> : <div className="page-pad">Set non trovato.</div>
 
   const copies = [...owned.values()].reduce((a, o) => a + o.total, 0)
   const total = Math.max(set.total, cards.length)
@@ -116,13 +119,11 @@ export function SetPage() {
   }
 
   const addCard = async () => {
-    const name = prompt('Nome della nuova carta?')
+    const name = (await askText({ title: 'Nuova carta', text: 'Come si chiama?', placeholder: 'es. Pikachu disegnato da me', ok: 'Avanti' }))?.trim()
     if (!name) return
-    const num = prompt('Numero della carta?', String(cards.length + 1)) ?? String(cards.length + 1)
+    const num = (await askText({ title: 'Numero della carta', initial: String(cards.length + 1), ok: 'Aggiungi' }))?.trim() || String(cards.length + 1)
     await addCustomCard(setKey, { num, name })
   }
-
-  const closeMenu = (e: MouseEvent) => (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open')
 
   return (
     <div className="page-pad set-page">
@@ -132,12 +133,10 @@ export function SetPage() {
         </button>
         <SetIcon set={set} />
         <div className="set-head-main">
-          <div className="eyebrow">
-            {[set.code, set.publisher, set.serieName !== set.name ? set.serieName : undefined, set.releaseDate?.slice(0, 4)]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
           <h1>{set.name}</h1>
+          <p className="pg-meta">
+            {[set.code, set.serieName !== set.name ? set.serieName : set.publisher, set.releaseDate?.slice(0, 4)].filter(Boolean).join(', ')}
+          </p>
         </div>
       </header>
 
@@ -155,7 +154,7 @@ export function SetPage() {
             <span className="mono-label">Valore</span>
             <span className="big-count gold-text num">{euro(animValue)}</span>
           </div>
-          <span className="muted small mono">{copies} copie</span>
+          <span className="muted small num">{copies} copie in tutto</span>
         </div>
       </section>
       <CompleteCost cards={cards} owned={owned} onOpen={setOpen} />
@@ -188,107 +187,89 @@ export function SetPage() {
               Carta
             </button>
           )}
-          <details className="menu">
-            <summary className="btn ghost small icon" aria-label="Altre azioni">
+          <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger className="btn ghost small icon" aria-label="Altre azioni">
               <MoreHorizontal />
-            </summary>
-            <div className="menu-pop">
-              <button
-                onClick={(e) => {
-                  closeMenu(e)
-                  copyMissing()
-                }}
-              >
-                <ClipboardCopy />
-                Copia la lista delle mancanti
-              </button>
-              <button
-                onClick={async (e) => {
-                  closeMenu(e)
-                  const loc = prompt('Dove tieni le carte di questo set? (es. Raccoglitore rosso)')
-                  if (loc == null) return
-                  await setSetLocation(setKey, loc)
-                  showToast(loc.trim() ? `Carte del set in: ${loc.trim()}` : 'Posizione tolta')
-                }}
-              >
-                <MapPin />
-                Dove tieni questo set
-              </button>
-              <button
-                onClick={async (e) => {
-                  closeMenu(e)
-                  const miss = cards.filter((c) => !(owned.get(c.key)?.total ?? 0))
-                  if (!miss.length) return showToast('Non ti manca nessuna carta!')
-                  showToast('Preparo l’immagine…')
-                  await shareAsImages(
-                    `Cerco: ${set.name}`,
-                    `${miss.length} carte mancanti${set.code ? ` · ${set.code}` : ''}`,
-                    miss.map((c) => ({ card: c, line1: `${c.num} ${c.name}`, line2: priceFor(c) != null ? euro(priceFor(c)) : undefined })),
-                  ).catch(() => showToast('Non riesco a creare l’immagine', { tone: 'error' }))
-                }}
-              >
-                <ImageDown />
-                Condividi le mancanti come immagine
-              </button>
-              {set.game === 'custom' && (
-                <button
-                  onClick={(e) => {
-                    closeMenu(e)
-                    setPriceMode((v) => !v)
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="dmenu" align="end" sideOffset={6} collisionPadding={12}>
+                <DropdownMenu.Item className="dmenu-item" onSelect={() => copyMissing()}>
+                  <ClipboardCopy />
+                  Copia la lista delle mancanti
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  className="dmenu-item"
+                  onSelect={async () => {
+                    const loc = await askText({ title: 'Dove tieni questo set?', placeholder: 'es. Raccoglitore rosso', initial: '', ok: 'Salva' })
+                    if (loc == null) return
+                    await setSetLocation(setKey, loc)
+                    showToast(loc.trim() ? `Carte del set in: ${loc.trim()}` : 'Posizione tolta')
                   }}
                 >
-                  <Euro />
-                  {priceMode ? 'Fine prezzi a mano' : 'Scrivi i prezzi a mano'}
-                </button>
-              )}
-              {set.game === 'custom' && (
-                <button
-                  onClick={(e) => {
-                    closeMenu(e)
-                    checklistRef.current?.click()
+                  <MapPin />
+                  Dove tieni questo set
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  className="dmenu-item"
+                  onSelect={async () => {
+                    const miss = cards.filter((c) => !(owned.get(c.key)?.total ?? 0))
+                    if (!miss.length) return showToast('Non ti manca nessuna carta!')
+                    showToast('Preparo l’immagine…')
+                    await shareAsImages(
+                      `Cerco: ${set.name}`,
+                      `${miss.length} carte mancanti${set.code ? ` · ${set.code}` : ''}`,
+                      miss.map((c) => ({ card: c, line1: `${c.num} ${c.name}`, line2: priceFor(c) != null ? euro(priceFor(c)) : undefined })),
+                    ).catch(() => showToast('Non riesco a creare l’immagine', { tone: 'error' }))
                   }}
                 >
-                  <FileSpreadsheet />
-                  Aggiorna dalla checklist (CSV o Excel)
-                </button>
-              )}
-              {set.game !== 'custom' && (
-                <button
-                  onClick={(e) => {
-                    closeMenu(e)
-                    loadSetCards(setKey, true).then(() => showToast('Set riscaricato'))
+                  <ImageDown />
+                  Condividi le mancanti come immagine
+                </DropdownMenu.Item>
+                {set.game === 'custom' && (
+                  <DropdownMenu.Item className="dmenu-item" onSelect={() => setPriceMode((v) => !v)}>
+                    <Euro />
+                    {priceMode ? 'Fine prezzi a mano' : 'Scrivi i prezzi a mano'}
+                  </DropdownMenu.Item>
+                )}
+                {set.game === 'custom' && (
+                  <DropdownMenu.Item className="dmenu-item" onSelect={() => checklistRef.current?.click()}>
+                    <FileSpreadsheet />
+                    Aggiorna dalla checklist (CSV o Excel)
+                  </DropdownMenu.Item>
+                )}
+                {set.game !== 'custom' && (
+                  <DropdownMenu.Item className="dmenu-item" onSelect={() => void loadSetCards(setKey, true).then(() => showToast('Set riscaricato'))}>
+                    <Download />
+                    Riscarica le carte del set
+                  </DropdownMenu.Item>
+                )}
+                <DropdownMenu.Separator className="dmenu-sep" />
+                <DropdownMenu.Item
+                  className="dmenu-item danger"
+                  onSelect={async () => {
+                    if (await ask({ title: `Togliere dalla collezione tutte le carte di "${set.name}"?`, text: 'Il set resta, tornano a zero le copie.', ok: 'Svuota', danger: true })) clearSetCollection(setKey)
                   }}
                 >
-                  <Download />
-                  Riscarica le carte del set
-                </button>
-              )}
-              <button
-                onClick={(e) => {
-                  closeMenu(e)
-                  if (confirm(`Togliere dalla collezione tutte le carte di "${set.name}"?`)) clearSetCollection(setKey)
-                }}
-              >
-                <Eraser />
-                Svuota la collezione di questo set
-              </button>
-              {set.game === 'custom' && (
-                <button
-                  className="danger"
-                  onClick={async (e) => {
-                    closeMenu(e)
-                    if (confirm(`Eliminare definitivamente il set "${set.name}" e le sue carte?`)) {
-                      await deleteCustomSet(setKey)
-                      navigate('/esplora/custom')
-                    }
-                  }}
-                >
-                  <Trash2 />
-                  Elimina il set
-                </button>
-              )}
-            </div>
-          </details>
+                  <Eraser />
+                  Svuota la collezione di questo set
+                </DropdownMenu.Item>
+                {set.game === 'custom' && (
+                  <DropdownMenu.Item
+                    className="dmenu-item danger"
+                    onSelect={async () => {
+                      if (await ask({ title: `Eliminare il set "${set.name}"?`, text: 'Spariscono per sempre il set e le sue carte.', ok: 'Elimina', danger: true })) {
+                        await deleteCustomSet(setKey)
+                        navigate('/esplora/custom')
+                      }
+                    }}
+                  >
+                    <Trash2 />
+                    Elimina il set
+                  </DropdownMenu.Item>
+                )}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
           <input
             ref={checklistRef}
             type="file"
@@ -302,8 +283,8 @@ export function SetPage() {
               try {
                 const { entries, hasOwned } = await readChecklistFiles(files)
                 const mine = entries.filter((x) => x.qty).length
-                if (!confirm(`Nel${files.length > 1 ? ` ${files.length} file` : ' file'} ci sono ${entries.length} carte. Aggiorno nomi, rarità e artisti e aggiungo quelle che mancano al set?`)) return
-                const owned = hasOwned && confirm(`Il file dice anche quali hai (${mine} carte). Segno le copie come nel file?`)
+                if (!(await ask({ title: `${entries.length} carte nel${files.length > 1 ? ` ${files.length} file` : ' file'}`, text: 'Aggiorno nomi, rarità e artisti e aggiungo quelle che mancano al set?', ok: 'Aggiorna il set' }))) return
+                const owned = hasOwned && (await ask({ title: 'Segno anche le copie?', text: `Il file dice anche quali hai (${mine} carte). Segno le copie come nel file?`, ok: 'Sì, segnale', cancel: 'No' }))
                 const r = await applyChecklist(setKey, entries, { owned })
                 showToast(`Checklist: ${r.added} carte aggiunte, ${r.renamed} aggiornate${owned ? `, ${r.qtyChanged} quantità cambiate` : ''}`)
               } catch (err) {

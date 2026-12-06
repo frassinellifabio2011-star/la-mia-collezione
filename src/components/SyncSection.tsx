@@ -1,3 +1,4 @@
+import { ask } from './Ask'
 import { Cloud, CloudOff, Link2, Loader2, RefreshCw, Unlink } from 'lucide-react'
 import { useState } from 'react'
 import { connect, disconnect, getClientId, setClientId, wasConnected } from '../sync/drive'
@@ -38,11 +39,15 @@ export function SyncSection() {
   }
 
   return (
-    <section className="card-box">
-      <h2>
-        <Cloud />
-        Sincronizzazione telefono ↔ PC
-      </h2>
+    <section className="lp sync-box">
+      <div className="lp-row">
+        <span className={`stamp ${connected && st.state === 'idle' ? 'good' : 'wait'}`}>{connected && st.state === 'idle' ? <Cloud /> : <CloudOff />}</span>
+        <span className="lp-t">
+          <b>{!connected ? 'Google Drive non collegato' : st.state === 'idle' ? `Telefono e PC allineati` : 'Google Drive'}</b>
+          <small>{!connected ? "serve per la copia settimanale e per usare l'app anche sul PC" : `ultima sincronizzazione ${timeAgo(st.lastSync)}`}</small>
+        </span>
+      </div>
+      <div className="lp-body">
 
       {!clientId ? (
         <>
@@ -61,11 +66,7 @@ export function SyncSection() {
         </>
       ) : !connected ? (
         <>
-          <p className="muted">
-            Collega il tuo account Google: la collezione si sincronizzerà da sola tra i dispositivi. Fallo su ognuno
-            (telefono e PC) con lo stesso account.
-          </p>
-          <button className="btn" data-reconnect onClick={doConnect} disabled={busy}>
+          <button className="btn wide" data-reconnect onClick={doConnect} disabled={busy}>
             {busy ? <Loader2 className="spin" /> : <Link2 />}
             Collega Google Drive
           </button>
@@ -98,8 +99,8 @@ export function SyncSection() {
             )}
             <button
               className="btn ghost"
-              onClick={() => {
-                if (!confirm('Scollegare Google Drive? I dati restano sia qui sia su Drive.')) return
+              onClick={async () => {
+                if (!(await ask({ title: 'Scollegare Google Drive?', text: 'I dati restano sia qui sia su Drive.', ok: 'Scollega' }))) return
                 disconnect()
                 showToast('Google Drive scollegato')
                 location.reload()
@@ -115,6 +116,7 @@ export function SyncSection() {
           </p>
         </>
       )}
+      </div>
     </section>
   )
 }

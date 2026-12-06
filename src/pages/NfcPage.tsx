@@ -135,7 +135,7 @@ export function NfcPage() {
 
       {!!data?.tags.length && (
         <section className="nfc-box" aria-label="Le tue etichette">
-          <span className="mono-label">LE TUE ETICHETTE</span>
+          <span className="mono-label">Le tue etichette</span>
           {data.tags.map((t) => {
             const Icon = ICON[t.kind]
             return (
@@ -192,7 +192,7 @@ export function NfcPage() {
       )}
 
       <section className="nfc-box" aria-label="Con NFC Tools PRO">
-        <span className="mono-label">CON NFC TOOLS PRO</span>
+        <span className="mono-label">Con nfc tools pro</span>
         <ol className="nfc-tips">
           <li>Per scrivere da iPhone o PC: copia l’indirizzo qui sopra e in NFC Tools PRO scegli Scrivi → Aggiungi un record → URL.</li>
           <li>Leggi o cancella un’etichetta già usata prima di riscriverla; “Blocca” la rende di sola lettura per sempre.</li>

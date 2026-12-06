@@ -1,3 +1,4 @@
+import { ask } from '../components/Ask'
 import { Check, ChevronLeft, FileSpreadsheet, Images, Loader2, Undo2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -271,7 +272,7 @@ export function ImportPage() {
             <button
               className="btn danger"
               onClick={async () => {
-                if (!confirm('Annullare l’importazione? Le quantità tornano com’erano prima.')) return
+                if (!(await ask({ title: 'Annullare l’importazione?', text: 'Le quantità tornano com’erano prima.', ok: 'Annulla importazione', cancel: 'Tienila', danger: true }))) return
                 await undoImport(saved)
                 showToast('Importazione annullata')
                 setStep('file')

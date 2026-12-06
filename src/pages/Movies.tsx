@@ -11,7 +11,7 @@ import { findByEan, FORMAT_LABEL, movieValue } from '../lib/movies'
 import { matches } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { euro } from '../lib/value'
-import { SectionNav } from '../components/SectionNav'
+import { PageHead } from '../components/SectionNav'
 
 type Filter = 'all' | MovieFormat | 'steelbook'
 type Sort = 'recent' | 'title' | 'value'
@@ -64,22 +64,15 @@ export function Movies() {
 
   return (
     <div className="page-pad">
-      <SectionNav section="collezione" />
-      <header className="uniques-head">
-        <div>
-          <div className="eyebrow">Film e serie</div>
-          <h1>Blu-ray</h1>
-        </div>
-        <div className="row gap">
-          <button className="btn ghost icon" onClick={() => setScan(true)} aria-label="Scansiona codice a barre" title="Scansiona codice a barre">
-            <ScanBarcode />
-          </button>
-          <Link to="/bluray/nuovo" className="btn">
-            <Plus />
-            Aggiungi
-          </Link>
-        </div>
-      </header>
+      <PageHead section="collezione" title="Blu-ray" meta="film, 4K e DVD">
+        <button className="btn ghost icon" onClick={() => setScan(true)} aria-label="Scansiona codice a barre" title="Scansiona codice a barre">
+          <ScanBarcode />
+        </button>
+        <Link to="/bluray/nuovo" className="btn small">
+          <Plus />
+          Aggiungi
+        </Link>
+      </PageHead>
 
       {all && all.length > 0 && (
         <div className="stats uniques-stats">
@@ -103,8 +96,7 @@ export function Movies() {
           <Clapperboard className="empty-icon" />
           <h2>La tua videoteca</h2>
           <p>
-            Scansiona il codice a barre sul retro della custodia oppure cerca il titolo: copertina, anno e regia arrivano
-            da soli. In negozio, scansionando un Blu-ray scopri subito se ce l'hai già.
+            Scansiona il codice sul retro della custodia o cerca il titolo: copertina, anno e regia arrivano da soli
           </p>
           <div className="row gap wrap center">
             <button className="btn" onClick={() => setScan(true)}>

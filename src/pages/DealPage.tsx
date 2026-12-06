@@ -9,7 +9,7 @@ import { FORMAT_LABEL, movieValue } from '../lib/movies'
 import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { euro, priceFor } from '../lib/value'
-import { SectionNav } from '../components/SectionNav'
+import { PageHead } from '../components/SectionNav'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { CardRec } from '../db'
 import { cardOracle, useOracle, whenIn } from '../lib/oracleData'
@@ -108,13 +108,7 @@ export function DealPage() {
 
   return (
     <div className="page-pad narrow-page deal-page">
-      <SectionNav section="scambi" />
-      <header className="set-head" style={{ marginBottom: 18 }}>
-        <div>
-          <div className="eyebrow">Prima di comprare</div>
-          <h1>Mi conviene?</h1>
-        </div>
-      </header>
+      <PageHead section="scambi" title="Mi conviene?" meta="prima di comprare, confronta con il mercato" />
 
       {verdict && (
         <section className={`verdict v-${verdict.id}`} key={verdict.id}>

@@ -9,7 +9,7 @@ import { UniqueSheet } from '../components/UniqueSheet'
 import { matches } from '../lib/search'
 import { KIND_LABEL, uniqueValue } from '../lib/uniques'
 import { euro } from '../lib/value'
-import { SectionNav } from '../components/SectionNav'
+import { PageHead } from '../components/SectionNav'
 
 type Filter = 'all' | UniqueKind
 
@@ -49,17 +49,12 @@ export function Uniques() {
 
   return (
     <div className="page-pad">
-      <SectionNav section="collezione" />
-      <header className="uniques-head">
-        <div>
-          <div className="eyebrow">Esemplari irripetibili</div>
-          <h1>Pezzi unici</h1>
-        </div>
-        <Link to="/unici/nuovo" className="btn">
+      <PageHead section="collezione" title="Pezzi unici" meta="sketch, custom, artist proof">
+        <Link to="/unici/nuovo" className="btn small">
           <Plus />
           Aggiungi
         </Link>
-      </header>
+      </PageHead>
 
       {all && all.length > 0 && (
         <div className="stats uniques-stats">
