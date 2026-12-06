@@ -5,6 +5,9 @@ import { db, getMeta, setMeta, type CardRec, type SetRec } from '../db'
 import { forecastCard, rarityClass, type Forecast, type OracleModel, type RarityClass } from './oracle'
 import { fitVariant, priceFor } from './value'
 import { ownMomentum, type Point } from './forecast'
+import { loadModel2, loadSets2, onOracle2, splitId } from './oracle2Data'
+import { cardV2, type V2Info } from './oracle2Card'
+import { deckShareOf } from './decks'
 
 const URL = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati/oracolo/modello.json'
 // previsioni del modello che impara per le singole carte (solo quando è acceso)
@@ -44,16 +47,44 @@ export async function loadOracle(): Promise<OracleModel | undefined> {
   return m
 }
 
+let setsAsked = false
+/** Oracolo 2: modello e storico dei set che ti interessano (carte che hai, desideri) */
+async function loadMine2() {
+  await loadModel2()
+  if (setsAsked) return
+  setsAsked = true
+  const keys = new Set<string>()
+  await db.owned.where('game').equals('pokemon').each((o) => o.total > 0 && keys.add(o.cardKey))
+  for (const w of await db.wishlist.toArray()) keys.add(w.cardKey)
+  const cards = await db.cards.bulkGet([...keys])
+  const ids = new Set<string>()
+  for (const c of cards) if (c?.game === 'pokemon' && c.apiId) ids.add(splitId(c.apiId)?.set ?? '')
+  ids.delete('')
+  await loadSets2([...ids])
+}
+
 export function useOracle() {
   const [m, setM] = useState<OracleModel | undefined>(mem)
+  const [, setV] = useState(0)
   useEffect(() => {
     let alive = true
     loadOracle().then((x) => alive && setM(x))
+    loadMine2()
+    const off = onOracle2(() => alive && setV((v) => v + 1))
     return () => {
       alive = false
+      off()
     }
   }, [])
   return m
+}
+
+/** Per la scheda di una carta qualsiasi: chiede lo storico del suo set */
+export function useOracle2For(apiId?: string) {
+  useEffect(() => {
+    const id = apiId ? splitId(apiId) : undefined
+    if (id) loadModel2().then(() => loadSets2([id.set]))
+  }, [apiId])
 }
 
 export interface CardOracle {
@@ -61,6 +92,7 @@ export interface CardOracle {
   price: number
   age: number
   cls: RarityClass
+  v2?: V2Info // Oracolo 2 (storico vero): quando c'è, comanda lui
 }
 
 const DAY = 86400000
@@ -78,7 +110,36 @@ export function cardOracle(m: OracleModel | undefined, card: CardRec | undefined
   const mk = card.market
   const dev = mk?.avg7 && mk?.avg30 ? Math.log(mk.avg7 / mk.avg30) : undefined
   const spread = mk?.low && price ? Math.max(0, Math.log(price / mk.low)) : undefined
-  return { f: forecastCard(m, { price, age, cls, own, set: set.id, name: card.name, dev, spread, learned28: learnedMem?.[card.apiId] }), price, age, cls }
+  const f = forecastCard(m, { price, age, cls, own, set: set.id, name: card.name, dev, spread, learned28: learnedMem?.[card.apiId] })
+  const v2 = cardV2(card.apiId, price, deckShareOf(card.apiId))
+  if (!v2) return { f, price, age, cls }
+  return { f: fromV2(v2, price, f), price, age, cls, v2 }
+}
+
+/** La previsione dell'Oracolo 2 nella forma usata da tutte le schermate */
+function fromV2(v: V2Info, price: number, old: Forecast): Forecast {
+  let minE = price
+  let maxE = price
+  let maxT = 0
+  for (const c of v.curve) {
+    if (c.e < minE) minE = c.e
+    if (c.e > maxE) [maxE, maxT] = [c.e, c.t]
+  }
+  const end = v.curve[v.curve.length - 1].e / price - 1
+  const right = v.right ? v.right[0] / v.right[1] : 0
+  return {
+    ...old,
+    curve: v.curve,
+    verdict: v.verdict === 'fermo' ? 'stabile' : v.verdict,
+    sell: end <= -0.08 ? 'vendi' : maxE / price - 1 >= 0.1 && maxT >= 21 ? 'tieni' : 'stabile',
+    waitDays: v.verdict === 'aspetta' ? v.targetDays : undefined,
+    minPct: v.verdict === 'aspetta' ? v.target / price - 1 : minE / price - 1,
+    maxPct: maxE / price - 1,
+    maxDays: maxT || undefined,
+    pct90: end,
+    confidence: right >= 0.7 ? 'alta' : right >= 0.55 ? 'media' : 'bassa',
+    samples: v.right?.[1] ?? 0,
+  }
 }
 
 /** Data tra N giorni, a parole ("metà gennaio", "fine marzo") */

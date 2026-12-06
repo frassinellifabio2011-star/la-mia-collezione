@@ -473,6 +473,22 @@ await step('Fiera senza rete: trova anche le carte che non hai', async () => {
   await ctx.setOffline(false)
 })
 
+await step('Mazzi: elenco e scelta del gioco', async () => {
+  await go('/mazzi')
+  await expectVisible('.pg-head h1')
+  await expectVisible('.dk-seg')
+  await page.locator('.dk-seg button:has-text("Magic")').click()
+  await page.waitForTimeout(400)
+  if (!page.url().includes('gioco=magic')) throw new Error('il gioco non cambia')
+  await noCrash()
+})
+
+await step('Oracolo: la pagina si apre', async () => {
+  await go('/oracolo')
+  await expectVisible('.pg-head h1')
+  await noCrash()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

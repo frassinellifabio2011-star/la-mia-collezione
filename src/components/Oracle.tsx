@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { db, type CardRec } from '../db'
 import type { RarityClass } from '../lib/oracle'
-import { cardOracle, recentPrices, useOracle, whenIn, type CardOracle } from '../lib/oracleData'
+import { cardOracle, recentPrices, useOracle, useOracle2For, whenIn, type CardOracle } from '../lib/oracleData'
+import { Oracle2Panel } from './Oracle2'
 import { showToast } from '../lib/toast'
 import { euro } from '../lib/value'
 import { addWish, updateWish, useWish } from '../lib/wishlist'
@@ -74,7 +75,7 @@ export function verdictWords(o: CardOracle) {
 export function sellWords(o: CardOracle) {
   if (o.f.sell === 'vendi') return 'Vendi ora'
   if (o.f.sell === 'tieni') return `Tieni ~${weeks(o.f.maxDays ?? 21)} sett.`
-  return 'Nessuna fretta'
+  return 'Prezzo fermo'
 }
 
 /** Grafico: prezzo vero degli ultimi 30 giorni + previsione a 6 mesi con la fascia */
@@ -181,8 +182,10 @@ export function OraclePanel({ card }: { card: CardRec }) {
   const past = useLiveQuery(() => recentPrices(card.key), [card.key, card.priceAt]) ?? []
   const wish = useWish(card.key)
   const [busy, setBusy] = useState(false)
+  useOracle2For(card.apiId)
   const o = cardOracle(m, card, set, hist?.points)
   if (!m || !o) return null
+  if (o.v2) return <Oracle2Panel card={card} o={o as CardOracle & { v2: NonNullable<CardOracle['v2']> }} />
   const w = verdictWords(o)
   const min = Math.round(o.price * (1 + o.f.minPct) * 100) / 100
 

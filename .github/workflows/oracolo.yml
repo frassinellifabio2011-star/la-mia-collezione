@@ -1,6 +1,7 @@
 # Oracolo dei set: ogni mattina salva i prezzi delle carte dei set da Spada e Scudo in poi
 # e ricostruisce il modello delle curve di prezzo. I dati stanno nel ramo "dati" (un solo commit,
 # riscritto ogni giorno, così il repository non cresce); l'app legge oracolo/modello.json da lì.
+# Poi: storico settimanale TCGCSV (storico/), Oracolo 2 che impara da quello e i mazzi da costruire (mazzi/).
 name: Oracolo dei set
 
 on:
@@ -41,6 +42,17 @@ jobs:
           OUT: dati
           TUTTE: ${{ inputs.tutte && '1' || '' }}
         run: node --experimental-strip-types --no-warnings scripts/oracolo.mjs
+      - name: Storico settimanale dei prezzi (TCGCSV) e Oracolo 2
+        env:
+          OUT: dati
+        run: |
+          npm install --no-save --no-package-lock 7z-wasm@1.2.0
+          node scripts/storico.mjs || echo "Storico: oggi non aggiornato"
+          node --experimental-strip-types --no-warnings scripts/oracolo2.mjs || echo "Oracolo 2: oggi non aggiornato"
+      - name: Mazzi da torneo e Commander
+        env:
+          OUT: dati
+        run: node scripts/mazzi.mjs || echo "Mazzi: oggi non aggiornati"
       - name: Salva nel ramo dati
         run: |
           cd dati

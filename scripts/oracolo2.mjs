@@ -1,0 +1,195 @@
+// Oracolo 2 (GitHub Actions, dopo scripts/storico.mjs): impara dallo storico settimanale, si mette alla prova
+// sul passato (pagella) e scrive la previsione di ogni carta dentro il file del suo set.
+// Uso: OUT=cartella node --experimental-strip-types scripts/oracolo2.mjs
+import { readFile, writeFile, readdir } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { cls2, contrib2, feat2, fit2, HORIZONS, judge2, numKey, pred2, verdict2 } from '../src/lib/oracle2.ts'
+
+const DIR = (process.env.OUT || 'dati') + '/storico'
+const WEEK = 7 * 86400000
+const SAMPLE = Number(process.env.CAMPIONE || 0.35) // quota di esempi tenuti per imparare (memoria)
+const MIN_PRICE = 1 // sotto 1 $ i prezzi sono rumore
+
+const readJson = async (f, def) => (existsSync(f) ? JSON.parse(await readFile(f, 'utf8')) : def)
+const meta = await readJson(DIR + '/indice.json', undefined)
+if (!meta?.weeks?.length) {
+  console.log('Oracolo 2: storico vuoto')
+  process.exit(0)
+}
+const weeks = [...meta.weeks].sort()
+const W = weeks.length
+const wIdx = new Map(weeks.map((d, i) => [d, i]))
+const ms = (d) => new Date(d + 'T12:00:00Z').getTime()
+const rel = meta.map.rel ?? {}
+const releases = Object.values(rel).map(ms).sort((a, b) => a - b)
+const sinceNew = weeks.map((d) => {
+  const t = ms(d)
+  const last = releases.filter((r) => r <= t).pop()
+  return last ? (t - last) / WEEK : 52
+})
+
+// ---------- serie allineate alle settimane ----------
+const sets = []
+for (const f of await readdir(DIR + '/set')) {
+  const id = f.replace(/\.json$/, '')
+  const s = await readJson(`${DIR}/set/${f}`)
+  const cols = s.d.map((d) => wIdx.get(d))
+  const cards = []
+  for (const [num, arr] of Object.entries(s.c)) {
+    const p = new Array(W).fill(null)
+    arr.forEach((v, k) => cols[k] != null && v > 0 && (p[cols[k]] = v))
+    cards.push({ num, p, cls: cls2(s.r[num]) })
+  }
+  sets.push({ id, file: f, raw: s, cards, rel: rel[id] })
+}
+// andamento di ogni set, settimana per settimana: mediana delle variazioni a 4 settimane
+for (const s of sets) {
+  s.m = new Array(W).fill(0)
+  for (let w = 4; w < W; w++) {
+    const xs = []
+    for (const c of s.cards) if (c.p[w] >= MIN_PRICE && c.p[w - 4] > 0) xs.push(Math.log(c.p[w] / c.p[w - 4]))
+    xs.sort((a, b) => a - b)
+    s.m[w] = xs.length >= 5 ? xs[xs.length >> 1] : 0
+  }
+}
+const featAt = (s, c, w) => {
+  if (!(c.p[w] >= MIN_PRICE)) return undefined
+  const ageW = s.rel ? (ms(weeks[w]) - ms(s.rel)) / WEEK : 104
+  if (ageW < 0) return undefined
+  return feat2({ ageW, p: c.p.slice(Math.max(0, w - 14), w + 1), cls: c.cls, setM: s.m[w], month: new Date(ms(weeks[w])).getUTCMonth() + 1, sinceNewW: sinceNew[w] })
+}
+const near = (p, w) => p[w] ?? p[w - 1] ?? p[w + 1] ?? null
+
+// ---------- esempi: settimana → (caratteristiche, variazioni dopo 4/8/13 settimane) ----------
+let seed = 7
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+const ex = [] // { w, f, y: [y4,y8,y13], cls, s, c }
+for (const s of sets)
+  for (const c of s.cards)
+    for (let w = 13; w < W; w++) {
+      if (rnd() > SAMPLE) continue
+      const f = featAt(s, c, w)
+      if (!f) continue
+      const y = HORIZONS.map((h) => {
+        const v = w + h < W ? near(c.p, w + h) : null
+        return v > 0 ? Math.log(v / c.p[w]) : null
+      })
+      ex.push({ w, f, y, cls: c.cls, c })
+    }
+console.log(`Oracolo 2: ${W} settimane, ${sets.length} set, ${ex.length} esempi`)
+if (ex.length < 5000) {
+  console.log('Oracolo 2: troppi pochi esempi, salto')
+  process.exit(0)
+}
+const fitH = (rows, hi) => {
+  const r = rows.filter((e) => e.y[hi] != null && Math.abs(e.y[hi]) < 1.5)
+  return fit2(r.map((e) => e.f), r.map((e) => e.y[hi]))
+}
+
+// ---------- verifica a ritroso: allenato solo su quello che si sapeva, controllato dopo ----------
+const tests = [] // { e, raw: [p4,p8,p13], future: prezzi delle 13 settimane dopo }
+const first = Math.max(26, W - 13 - 78)
+for (let cut = first; cut <= W - 13; cut += 2) {
+  // per l'orizzonte h si usano solo esempi già "chiusi" prima della settimana di prova
+  const train = HORIZONS.map((h) => ex.filter((e) => e.w + h <= cut))
+  if (train[2].length < 2000) continue
+  const models = HORIZONS.map((h, hi) => fitH(train[hi], hi))
+  for (const e of ex) if (e.w === cut) tests.push({ e, raw: models.map((m) => pred2(m, e.f)), future: e.c.p.slice(cut, cut + 14) })
+}
+// taratura: quanto della previsione si è dimostrato vero (0 = niente, la previsione viene spenta)
+const r3 = (x) => Math.round(x * 1000) / 1000
+const cal = {}
+HORIZONS.forEach((h, hi) => {
+  const xs = tests.filter((t) => t.e.y[hi] != null)
+  const sxy = xs.reduce((a, t) => a + t.raw[hi] * t.e.y[hi], 0)
+  const sxx = xs.reduce((a, t) => a + t.raw[hi] ** 2, 0)
+  let b = sxx ? Math.max(0, Math.min(1, sxy / sxx)) : 0
+  // tenuta solo se migliora davvero l'errore rispetto a "resta uguale"
+  const err = xs.reduce((a, t) => a + Math.abs(t.e.y[hi] - b * t.raw[hi]), 0)
+  const err0 = xs.reduce((a, t) => a + Math.abs(t.e.y[hi]), 0)
+  if (!(err < err0 * 0.995)) b = 0
+  cal[h] = r3(b)
+})
+console.log(`Taratura (quanto vale la previsione): ${JSON.stringify(cal)} su ${tests.length} prove`)
+const calib = (raw) => raw.map((v, hi) => v * cal[HORIZONS[hi]])
+
+// fasce oneste, discese tipiche e pagella dei verdetti tarati
+const res = HORIZONS.map(() => ({}))
+const dips = {}
+const pag = {}
+for (const t of tests) {
+  const pr = calib(t.raw)
+  const { e } = t
+  pr.forEach((p, hi) => {
+    if (e.y[hi] == null) return
+    for (const k of [e.cls, 'all']) (res[hi][k] ??= []).push(e.y[hi] - p)
+  })
+  const after = t.future.slice(1).filter((x) => x > 0)
+  if (after.length >= 6) for (const k of [e.cls, 'all']) (dips[k] ??= []).push(Math.log(Math.min(...after) / t.future[0]) - Math.min(0, ...pr))
+  const { v } = verdict2(pr)
+  const ok = judge2(v, t.future)
+  if (ok == null || e.y[2] == null) continue
+  for (const k of [e.cls, 'all']) {
+    const p = (pag[k] ??= { n: 0, right: 0, e: 0, e0: 0, byVerdict: {} })
+    p.n++
+    if (ok) p.right++
+    p.e += Math.abs(e.y[2] - pr[2])
+    p.e0 += Math.abs(e.y[2])
+    const b = (p.byVerdict[v] ??= [0, 0])
+    b[1]++
+    if (ok) b[0]++
+  }
+}
+const q = (xs, p) => {
+  const i = (xs.length - 1) * p
+  return xs[Math.floor(i)] + (xs[Math.ceil(i)] - xs[Math.floor(i)]) * (i - Math.floor(i))
+}
+const band = {}
+HORIZONS.forEach((h, hi) => {
+  band[h] = {}
+  for (const [k, xs] of Object.entries(res[hi])) {
+    if (xs.length < 50) continue
+    xs.sort((a, b) => a - b)
+    band[h][k] = [0.1, 0.25, 0.75, 0.9].map((p) => r3(q(xs, p)))
+  }
+})
+// discesa che capita una volta su due (e una su tre) nelle 13 settimane dopo: il prezzo obiettivo realistico
+const dip = {}
+for (const [k, xs] of Object.entries(dips)) if (xs.length >= 50) {
+  xs.sort((a, b) => a - b)
+  dip[k] = [r3(q(xs, 0.33)), r3(q(xs, 0.5))]
+}
+const pagella = {}
+for (const [k, p] of Object.entries(pag)) pagella[k] = { n: p.n, right: p.right, skill: r3(1 - p.e / (p.e0 || 1)), byVerdict: p.byVerdict }
+const a = pagella.all
+console.log(`Pagella: ${a ? `${a.right} giusti su ${a.n} (${Math.round((a.right / a.n) * 100)}%), bravura ${a.skill}` : 'niente'}`)
+for (const [k, p] of Object.entries(pagella)) console.log(`  ${k}: ${Math.round((p.right / p.n) * 100)}% su ${p.n} · ${JSON.stringify(p.byVerdict)}`)
+
+// ---------- modello finale e previsioni di oggi, nel file di ogni set ----------
+const final = Object.fromEntries(HORIZONS.map((h, hi) => [h, fitH(ex, hi)]))
+const setM = {}
+let predicted = 0
+for (const s of sets) {
+  const w = W - 1
+  setM[s.id] = r3(s.m[w])
+  const f = {}
+  for (const c of s.cards) {
+    const ft = featAt(s, c, w) ?? (c.p[w - 1] ? featAt(s, { ...c, p: [...c.p.slice(0, w), c.p[w - 1]] }, w) : undefined)
+    if (!ft) continue
+    const pr = HORIZONS.map((h) => r3(pred2(final[h], ft) * cal[h]))
+    // i tre motivi più forti della previsione a 13 settimane: indice della caratteristica e peso
+    const top = contrib2(final[13], ft)
+      .map((v, j) => [j, r3(v)])
+      .filter(([, v]) => Math.abs(v) >= 0.01)
+      .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
+      .slice(0, 3)
+    f[numKey(c.num)] = [...pr, top.flat()]
+    predicted++
+  }
+  s.raw.f = f
+  s.raw.at = weeks[W - 1]
+  await writeFile(`${DIR}/set/${s.file}`, JSON.stringify(s.raw))
+}
+const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM }
+await writeFile(DIR + '/modello.json', JSON.stringify(model))
+console.log(`Oracolo 2: previsioni per ${predicted} carte`)

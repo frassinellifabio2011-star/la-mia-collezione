@@ -9,6 +9,7 @@ import { CardImage } from '../components/CardImage'
 import { idx } from '../components/common'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../components/Accordion'
 import { sellWords } from '../components/Oracle'
+import { OracleAlerts, OracleScore } from '../components/Oracle2'
 import { CLASS_LABEL, classSamples, typicalCurve, type RarityClass } from '../lib/oracle'
 import { cardOracle, useOracle, type CardOracle } from '../lib/oracleData'
 import { euro, ownedValue } from '../lib/value'
@@ -94,6 +95,8 @@ export function OraclePage() {
 
       {!m && <p className="muted">Scarico il modello dell’oracolo…</p>}
 
+      <OracleScore />
+      <OracleAlerts />
       {m && (
         <>
           <section className="pg-sec" aria-label="Le tue carte" style={{ '--d': 0 } as CSSProperties}>

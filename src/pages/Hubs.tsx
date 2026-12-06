@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Radar, Brush, Camera, ChevronRight, Clapperboard, FileSpreadsheet, Heart, Layers, Library, ListChecks, Package, Scale, Search, Tags, BarChart3 } from 'lucide-react'
+import { ArrowLeftRight, Radar, Brush, Camera, ChevronRight, Clapperboard, FileSpreadsheet, Heart, Layers, Library, ListChecks, Package, Scale, Search, Tags, BarChart3, Swords } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type React from 'react'
 import { CardSheet } from '../components/CardSheet'
@@ -41,6 +41,7 @@ export function CollectionHub() {
     { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, count: c?.movies, sub: 'film, 4K e DVD' },
     { to: '/unici', label: 'Pezzi unici', Icon: Brush, count: c?.uniques, sub: 'sketch, custom, artist proof' },
     { to: '/raccoglitori', label: 'Raccoglitori', Icon: Library, count: c?.binders, sub: 'sfoglia le tasche' },
+    { to: '/mazzi', label: 'Mazzi da costruire', Icon: Swords, count: undefined, sub: 'Pokémon e Magic, con le carte che hai' },
   ]
   const TOOLS = [
     { to: '/statistiche', label: 'Statistiche', Icon: BarChart3 },
