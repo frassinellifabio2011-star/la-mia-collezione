@@ -47,12 +47,13 @@ jobs:
           OUT: dati
         run: |
           npm install --no-save --no-package-lock 7z-wasm@1.2.0
-          node scripts/storico.mjs || echo "Storico: oggi non aggiornato"
-          node --experimental-strip-types --no-warnings scripts/oracolo2.mjs || echo "Oracolo 2: oggi non aggiornato"
+          node scripts/storico.mjs || echo "Storico oggi non aggiornato"
+          node --experimental-strip-types --no-warnings scripts/oracolo2.mjs || echo "Oracolo 2 oggi non aggiornato"
       - name: Mazzi da torneo e Commander
         env:
           OUT: dati
-        run: node scripts/mazzi.mjs || echo "Mazzi: oggi non aggiornati"
+        run: |
+          node scripts/mazzi.mjs || echo "Mazzi oggi non aggiornati"
       - name: Salva nel ramo dati
         run: |
           cd dati
