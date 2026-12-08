@@ -4,6 +4,7 @@
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { cls2, contrib2, feat2, fit2, HORIZONS, judge2, numKey, pred2, verdict2 } from '../src/lib/oracle2.ts'
+import { buyProb, buyStat, trainBuy } from '../src/lib/oracle2Buy.ts'
 
 const DIR = (process.env.OUT || 'dati') + '/storico'
 const WEEK = 7 * 86400000
@@ -165,6 +166,96 @@ const a = pagella.all
 console.log(`Pagella: ${a ? `${a.right} giusti su ${a.n} (${Math.round((a.right / a.n) * 100)}%), bravura ${a.skill}` : 'niente'}`)
 for (const [k, p] of Object.entries(pagella)) console.log(`  ${k}: ${Math.round((p.right / p.n) * 100)}% su ${p.n} · ${JSON.stringify(p.byVerdict)}`)
 
+// ---------- "compra adesso?": alberi di decisione con più indizi ----------
+// Misurato sullo storico (dicembre 2026): tra le carte che il modello indica di più, salgono davvero 8 su 10,
+// contro 5,5 su 10 a caso; per le illustration rare non trova segnale e quindi lì tace.
+const LOG = Math.log
+const SAMPLE_B = Number(process.env.CAMPIONE_COMPRA || 0.25)
+const BUY_THR = 0.65
+const CLS_ORDER = ['base', 'doppia', 'ultra', 'ir', 'sir', 'iper']
+for (const s of sets) {
+  s.med = new Array(W).fill(null)
+  s.m13 = new Array(W).fill(0)
+  s.priced = new Array(W).fill(0)
+  for (let w = 0; w < W; w++) {
+    const xs = s.cards.map((c) => c.p[w]).filter((v) => v >= MIN_PRICE).sort((a, b) => a - b)
+    s.priced[w] = xs.length
+    s.med[w] = xs.length >= 5 ? xs[xs.length >> 1] : null
+    if (w >= 13) {
+      const ch = []
+      for (const c of s.cards) if (c.p[w] >= MIN_PRICE && c.p[w - 13] > 0) ch.push(LOG(c.p[w] / c.p[w - 13]))
+      ch.sort((a, b) => a - b)
+      s.m13[w] = ch.length >= 5 ? ch[ch.length >> 1] : 0
+    }
+  }
+}
+/** Gli indizi del modello "compra": quelli dell'Oracolo più forma del grafico e posto della carta nel set */
+function featBuy(s, c, w) {
+  const base = featAt(s, c, w)
+  if (!base) return undefined
+  const p = c.p
+  const now = p[w]
+  const win = p.slice(Math.max(0, w - 13), w + 1).filter((v) => v > 0)
+  const mx = Math.max(...win)
+  const mn = Math.min(...win)
+  const p1 = p[w - 1] ?? p[w - 2]
+  const p26 = p[w - 26] ?? p[w - 27] ?? null
+  let peak = 0
+  for (let k = 0; k < win.length; k++) if (win[k] === mx) peak = win.length - 1 - k
+  const pts = []
+  for (let k = Math.max(0, w - 13); k <= w; k++) if (p[k] > 0) pts.push([k - w, LOG(p[k])])
+  const mxk = pts.reduce((a, q) => a + q[0], 0) / pts.length
+  const myk = pts.reduce((a, q) => a + q[1], 0) / pts.length
+  const slope = pts.reduce((a, q) => a + (q[0] - mxk) * (q[1] - myk), 0) / (pts.reduce((a, q) => a + (q[0] - mxk) ** 2, 0) || 1)
+  const med = s.med[w]
+  const rankIn = s.cards.filter((x) => x.p[w] > now).length / Math.max(1, s.priced[w])
+  return [
+    ...base,
+    p1 ? LOG(now / p1) : 0, // ultima settimana
+    LOG(now / mx), // quanto sotto il massimo dei 3 mesi
+    LOG(now / mn), // quanto sopra il minimo
+    peak, // settimane dal massimo
+    slope * 13, // pendenza dei 3 mesi
+    p26 ? Math.max(-2, Math.min(2, LOG(now / p26))) : 0, // 6 mesi
+    med ? LOG(now / med) : 0, // rispetto alla carta "media" del set
+    rankIn, // posto nel set (0 = la più cara)
+    LOG(1 + s.priced[w]), // carte del set con un prezzo
+    s.m13[w], // andamento del set in 3 mesi
+    CLS_ORDER.indexOf(c.cls),
+  ]
+}
+let seedB = 11
+const rndB = () => ((seedB = (seedB * 16807) % 2147483647) / 2147483647)
+const EXB = []
+for (const s of sets)
+  for (const c of s.cards)
+    for (let w = 13; w < W - 13; w++) {
+      if (rndB() > SAMPLE_B) continue
+      const f = featBuy(s, c, w)
+      if (!f) continue
+      const lab = judge2('compra', c.p.slice(w, w + 14))
+      if (lab == null) continue
+      EXB.push({ w, f, lab: lab ? 1 : 0, cls: c.cls })
+    }
+let buy
+let buyModel
+if (EXB.length >= 20000) {
+  // verifica a ritroso: allenato solo su quello che si sapeva, controllato sulle 8 settimane dopo
+  const resB = []
+  for (let cut = Math.max(26, W - 13 - 60); cut < W - 13; cut += 8) {
+    const train = EXB.filter((e) => e.w + 13 <= cut)
+    const test = EXB.filter((e) => e.w >= cut && e.w < cut + 8)
+    if (train.length < 5000 || !test.length) continue
+    const m = trainBuy(train)
+    for (const e of test) resB.push({ cls: e.cls, lab: e.lab, p: buyProb(m, e.f) })
+  }
+  const cls = { all: buyStat(resB, BUY_THR) }
+  for (const k of CLS_ORDER) cls[k] = buyStat(resB.filter((x) => x.cls === k), BUY_THR)
+  buy = { thr: BUY_THR, cls, weeks: Math.min(60, W - 13 - 26) }
+  for (const [k, b] of Object.entries(cls)) console.log(`  compra ${k}: ${b.on ? 'ATTIVO' : 'spento'}, giusto ${Math.round(b.prec * 100)}% su ${b.n} (a caso ${Math.round(b.base * 100)}%)`)
+  buyModel = trainBuy(EXB)
+}
+
 // ---------- modello finale e previsioni di oggi, nel file di ogni set ----------
 const final = Object.fromEntries(HORIZONS.map((h, hi) => [h, fitH(ex, hi)]))
 const setM = {}
@@ -183,13 +274,15 @@ for (const s of sets) {
       .filter(([, v]) => Math.abs(v) >= 0.01)
       .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
       .slice(0, 3)
-    f[numKey(c.num)] = [...pr, top.flat()]
+    // probabilità che comprare oggi sia giusto (solo dove il segnale ha superato la verifica)
+    const fb = buyModel && buy.cls[c.cls]?.on ? featBuy(s, c, w) : undefined
+    f[numKey(c.num)] = fb ? [...pr, top.flat(), r3(buyProb(buyModel, fb))] : [...pr, top.flat()]
     predicted++
   }
   s.raw.f = f
   s.raw.at = weeks[W - 1]
   await writeFile(`${DIR}/set/${s.file}`, JSON.stringify(s.raw))
 }
-const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM }
+const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM, ...(buy ? { buy } : {}) }
 await writeFile(DIR + '/modello.json', JSON.stringify(model))
 console.log(`Oracolo 2: previsioni per ${predicted} carte`)

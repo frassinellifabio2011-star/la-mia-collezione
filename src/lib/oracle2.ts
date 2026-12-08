@@ -7,6 +7,8 @@
 // 4, 8 e 13 settimane. Un modello lineare prudente (ridge) impara il legame; la verifica "a ritroso"
 // (allenato solo sul passato, controllato sulle settimane dopo) dice quante volte ci prende davvero.
 
+import type { BuyInfo } from './oracle2Buy.ts'
+
 export type Cls2 = 'base' | 'doppia' | 'ultra' | 'ir' | 'sir' | 'iper'
 export const HORIZONS = [4, 8, 13] as const // settimane
 
@@ -188,6 +190,7 @@ export interface Model2 {
   from?: string // prima settimana dello storico
   tests?: number
   setM: Record<string, number> // andamento recente di ogni set (per l'app)
+  buy?: BuyInfo // segnale "compra adesso" (alberi di decisione) e come è andato nella verifica, per famiglia
 }
 
 /** Previsione di una carta: variazioni del logaritmo a 4, 8, 13 settimane */

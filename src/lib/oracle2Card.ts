@@ -123,7 +123,18 @@ export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Inf
     const f = Math.min(1, t / (hz * 7))
     curve.push({ t, e: r2(eurNow * Math.exp(y)), lo: r2(eurNow * Math.exp(y + b[1] * f)), hi: r2(eurNow * Math.exp(y + b[2] * f)) })
   }
-  const { v, low, lowW } = verdict2(pred)
+  const vd = verdict2(pred)
+  const { low, lowW } = vd
+  let v = vd.v
+  // "compra": lo decidono gli alberi di decisione, e solo per le carte dove nella verifica hanno funzionato
+  const bs = m.buy?.cls[h.cls]
+  let buyRight: [number, number] | undefined
+  if (m.buy) {
+    const yes = !!bs?.on && (h.buy ?? 0) >= m.buy.thr
+    if (v === 'compra' && !yes) v = 'fermo'
+    if (yes && v !== 'aspetta') v = 'compra'
+    if (v === 'compra' && bs) buyRight = [Math.round(bs.prec * bs.n), bs.n]
+  }
   const dip = m.dip?.[h.cls] ?? m.dip?.all ?? [-0.15, -0.1]
   let target: number
   let targetDays: number
@@ -133,7 +144,8 @@ export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Inf
     targetDays = lowW * 7
     headline = `probabilmente sotto ${eur(target)} entro ${month(targetDays)}`
   } else if (v === 'compra') {
-    target = nice(eurNow * Math.exp(pred[2]))
+    // l'evento verificato è "sale almeno del 3% senza scendere più del 5%"
+    target = nice(eurNow * Math.exp(Math.max(pred[2], Math.log(1.03))))
     targetDays = 91
     headline = `probabilmente sopra ${eur(target)} entro ${month(91)}`
   } else {
@@ -151,7 +163,7 @@ export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Inf
     targetDays,
     headline,
     reasons: facts(h, eurNow, k, deckShare).slice(0, 3),
-    right: pg && pg.n >= 100 ? [pg.right, pg.n] : undefined,
+    right: buyRight ?? (pg && pg.n >= 100 ? [pg.right, pg.n] : undefined),
     weeks: m.weeks,
     active,
     cls: h.cls,

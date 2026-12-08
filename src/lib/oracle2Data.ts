@@ -10,7 +10,7 @@ export interface SetHist {
   d: string[] // settimane (domeniche)
   r: Record<string, string> // rarità TCGplayer
   c: Record<string, (number | null)[]> // prezzi in dollari, allineati alle settimane
-  f?: Record<string, [number, number, number, number[]]> // previsione a 4/8/13 settimane e motivi
+  f?: Record<string, [number, number, number, number[], number?]> // previsione a 4/8/13 settimane, motivi, probabilità che comprare oggi sia giusto
   at?: string
 }
 
@@ -103,6 +103,7 @@ export interface CardHist2 {
   cls: Cls2
   rarity?: string
   setId: string
+  buy?: number // probabilità che comprare oggi sia giusto (solo per le carte dove il segnale funziona)
   lastYear?: number // come si è mosso il set nello stesso periodo dell'anno scorso (13 settimane)
 }
 
@@ -138,7 +139,7 @@ export function cardHist2(apiId: string): CardHist2 | undefined {
   const why: [number, number][] = []
   for (let i = 0; i + 1 < f[3].length; i += 2) why.push([f[3][i], f[3][i + 1]])
   const r = s.r[key]
-  return { model, weeks: s.d, usd: s.c[key], pred: [f[0], f[1], f[2]], why, cls: cls2(r), rarity: r, setId: id.set, lastYear: lastYearOf(id.set, s) }
+  return { model, weeks: s.d, usd: s.c[key], pred: [f[0], f[1], f[2]], why, cls: cls2(r), rarity: r, setId: id.set, buy: typeof f[4] === 'number' ? f[4] : undefined, lastYear: lastYearOf(id.set, s) }
 }
 
 export const HORIZON_DAYS = HORIZONS.map((h) => h * 7)
