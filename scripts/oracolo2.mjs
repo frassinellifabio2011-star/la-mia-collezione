@@ -260,6 +260,28 @@ if (EXB.length >= 20000) {
 const final = Object.fromEntries(HORIZONS.map((h, hi) => [h, fitH(ex, hi)]))
 const setM = {}
 let predicted = 0
+const toBuy = [] // carte che oggi conviene comprare, da tutti i set (per la pagina "Da comprare ora")
+const pctW = (x) => Math.round(Math.abs(Math.expm1(x)) * 100)
+/** motivi in parole semplici, dai fatti dello storico */
+function whyBuy(s, c, w) {
+  const p = c.p
+  const now = p[w]
+  const win = p.slice(Math.max(0, w - 13), w + 1).filter((v) => v > 0)
+  const mx = Math.max(...win)
+  const mn = Math.min(...win)
+  const p26 = p[w - 26] ?? p[w - 27]
+  const out = []
+  if (now / mx < 0.85) out.push([1 - now / mx, `${pctW(LOG(now / mx))}% sotto il massimo di 3 mesi`])
+  if (s.m13[w] > 0.04) out.push([s.m13[w], 'tutto il set sta salendo'])
+  if (mx / mn < 1.12) out.push([0.08, 'prezzo fermo da 3 mesi'])
+  if (p26 && now / p26 > 1.1 && mx / mn < 1.3) out.push([LOG(now / p26) * 0.6, 'sale piano da mesi'])
+  if (!out.length) out.push([0, 'come carte salite in passato'])
+  return out
+    .sort((a, b) => b[0] - a[0])
+    .slice(0, 2)
+    .map((x) => x[1])
+    .join(', ')
+}
 for (const s of sets) {
   const w = W - 1
   setM[s.id] = r3(s.m[w])
@@ -276,7 +298,9 @@ for (const s of sets) {
       .slice(0, 3)
     // probabilità che comprare oggi sia giusto (solo dove il segnale ha superato la verifica)
     const fb = buyModel && buy.cls[c.cls]?.on ? featBuy(s, c, w) : undefined
-    f[numKey(c.num)] = fb ? [...pr, top.flat(), r3(buyProb(buyModel, fb))] : [...pr, top.flat()]
+    const pb = fb ? r3(buyProb(buyModel, fb)) : undefined
+    f[numKey(c.num)] = pb != null ? [...pr, top.flat(), pb] : [...pr, top.flat()]
+    if (pb != null && pb >= buy.thr && c.p[w] >= 5) toBuy.push({ set: s.id, num: numKey(c.num), p: pb, usd: c.p[w], p13: pr[2], why: whyBuy(s, c, w) })
     predicted++
   }
   s.raw.f = f
@@ -285,4 +309,51 @@ for (const s of sets) {
 }
 const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM, ...(buy ? { buy } : {}) }
 await writeFile(DIR + '/modello.json', JSON.stringify(model))
+
+// ---------- "Da comprare ora": le più probabili, con nome e immagine (TCGdex, prima in italiano) ----------
+toBuy.sort((a, b) => b.p - a.p || b.usd - a.usd)
+const best = toBuy.slice(0, 150)
+const cat = {}
+async function setCards(id) {
+  for (const lang of ['it', 'en'])
+    try {
+      const r = await fetch(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(id)}`)
+      if (!r.ok) continue
+      const j = await r.json()
+      if (!j?.cards?.length) continue
+      return { name: j.name, cards: new Map(j.cards.map((c) => [numKey(c.localId), c])) }
+    } catch {
+      /* riprova con l'inglese */
+    }
+  return undefined
+}
+for (const id of new Set(best.map((x) => x.set))) cat[id] = await setCards(id)
+// prezzo Cardmarket di oggi (versione normale, come nell'app): la tendenza, se non è saltata rispetto alla media del mese
+async function cmEur(id) {
+  try {
+    const r = await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(id)}`)
+    const cm = r.ok ? (await r.json())?.pricing?.cardmarket : undefined
+    if (!cm) return undefined
+    const ref = cm.avg30 ?? cm.avg7
+    const t = cm.trend
+    const v = t > 0 && (!ref || (t / ref > 0.6 && t / ref < 1.6)) ? t : (cm.avg7 ?? cm.avg30 ?? t)
+    return v > 0 ? Math.round(v * 100) / 100 : undefined
+  } catch {
+    return undefined
+  }
+}
+const rows = []
+for (const x of best) {
+  const s = cat[x.set]
+  const c = s?.cards.get(x.num)
+  if (c) rows.push([c.id, c.name, s.name, c.image ?? '', x.p, r3(x.usd), x.p13, x.why])
+}
+const eurs = []
+for (let i = 0; i < rows.length; i += 8) eurs.push(...(await Promise.all(rows.slice(i, i + 8).map((r) => cmEur(r[0])))))
+// sotto 2 € non vale la pena (spese di spedizione): restano fuori
+// collegamento a Cardmarket chiaramente sbagliato (prezzo lontanissimo da quello americano): meglio nessun prezzo
+const sane = (eur, usd) => (eur != null && eur < usd * 4 && eur > usd * 0.12 ? eur : null)
+const list = rows.map((r, i) => [...r, sane(eurs[i], r[5])]).filter((r) => r[8] == null || r[8] >= 2)
+await writeFile(DIR + '/compra.json', JSON.stringify({ at: weeks[W - 1], thr: buy?.thr, tot: toBuy.length, list }))
+console.log(`Oracolo 2: da comprare ora ${toBuy.length} carte (sopra 5 $), ${list.length} nella lista`)
 console.log(`Oracolo 2: previsioni per ${predicted} carte`)

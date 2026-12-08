@@ -49,6 +49,7 @@ const FairListPage = page(() => import('./pages/FairListPage').then((m) => ({ de
 const SellPage = page(() => import('./pages/SellPage').then((m) => ({ default: m.SellPage })))
 const DecksPage = page(() => import('./pages/DecksPage').then((m) => ({ default: m.DecksPage })))
 const DeckPage = page(() => import('./pages/DeckPage').then((m) => ({ default: m.DeckPage })))
+const BuyNowPage = page(() => import('./pages/BuyNowPage').then((m) => ({ default: m.BuyNowPage })))
 const OraclePage = page(() => import('./pages/OraclePage').then((m) => ({ default: m.OraclePage })))
 const MyCards = page(() => import('./pages/MyCards').then((m) => ({ default: m.MyCards })))
 const FairPage = page(() => import('./pages/FairPage').then((m) => ({ default: m.FairPage })))
@@ -188,6 +189,7 @@ function Shell() {
               <Route path="/report" element={<ReportPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
               <Route path="/oracolo" element={<OraclePage />} />
+              <Route path="/oracolo/compra" element={<BuyNowPage />} />
               <Route path="/mazzi" element={<DecksPage />} />
               <Route path="/mazzi/:game/:id" element={<DeckPage />} />
               <Route path="/vendi" element={<SellPage />} />

@@ -489,6 +489,12 @@ await step('Oracolo: la pagina si apre', async () => {
   await noCrash()
 })
 
+await step('Oracolo: da comprare ora si apre', async () => {
+  await go('/oracolo/compra')
+  await expectVisible('.pg-head h1')
+  await noCrash()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

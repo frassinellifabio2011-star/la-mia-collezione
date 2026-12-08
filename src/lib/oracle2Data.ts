@@ -143,3 +143,35 @@ export function cardHist2(apiId: string): CardHist2 | undefined {
 }
 
 export const HORIZON_DAYS = HORIZONS.map((h) => h * 7)
+
+/** "Da comprare ora": le carte più probabili di tutti i set (le prepara GitHub ogni notte) */
+export interface BuyList {
+  at: string
+  thr?: number
+  tot: number // carte sopra la soglia (sopra 5 $)
+  list: [apiId: string, name: string, setName: string, image: string, p: number, usd: number, p13: number, why: string, eur: number | null][]
+}
+let buyList: BuyList | undefined
+let loadingBuy: Promise<BuyList | undefined> | undefined
+export function loadBuyList() {
+  loadingBuy ??= (async () => {
+    const saved = await getMeta<{ at: number; b: BuyList }>('o2:compra')
+    if (saved?.b) buyList = saved.b
+    if (navigator.onLine && (!saved || Date.now() - saved.at > FRESH)) {
+      try {
+        const r = await fetch(`${BASE}/compra.json`, { cache: 'no-cache' })
+        if (r.ok) {
+          const b = (await r.json()) as BuyList
+          if (Array.isArray(b?.list)) {
+            buyList = b
+            await setMeta('o2:compra', { at: Date.now(), b })
+          }
+        }
+      } catch {
+        /* offline: va bene quella salvata */
+      }
+    }
+    return buyList
+  })()
+  return loadingBuy
+}

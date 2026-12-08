@@ -13007,3 +13007,102 @@ button.lp-row:active {
 .o2-r .num {
   color: var(--o2-mute);
 }
+
+/* --- Oracolo: da comprare ora --- */
+.bn-link {
+  margin-bottom: 16px;
+}
+.bn-proof {
+  margin-bottom: 16px;
+}
+.bn-count {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bn-count b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--o2-acc);
+}
+.bn-count span {
+  font-size: 0.82rem;
+  color: var(--o2-mute);
+  text-align: right;
+  max-width: 62%;
+  line-height: 1.35;
+}
+.bn-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.bn-text b {
+  color: var(--o2-acc);
+  font-weight: 500;
+}
+.bn-off {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--o2-mute);
+}
+.bn-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.bn-tabs .chip {
+  min-height: 40px;
+  padding: 0 14px;
+}
+.bn-row {
+  align-items: center;
+}
+.bn-row:disabled {
+  opacity: 0.55;
+}
+.bn-thumb {
+  width: 44px;
+  flex: none;
+  border-radius: 4px;
+  box-shadow: 0 4px 8px -5px rgba(0, 0, 0, 0.55);
+}
+.bn-row .lp-t {
+  min-width: 0;
+}
+.bn-chance {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: var(--ok);
+}
+.bn-chance svg {
+  width: 14px;
+  height: 14px;
+}
+.bn-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex: none;
+}
+.bn-price b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.bn-price small {
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.bn-foot {
+  margin-top: 14px;
+  line-height: 1.45;
+}

@@ -26,12 +26,12 @@ export interface V2Info {
 
 const eur = (n: number) => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', minimumFractionDigits: n < 100 ? 2 : 0, maximumFractionDigits: n < 100 ? 2 : 0 })
 const pctTxt = (x: number) => `${Math.abs(Math.round(x * 100))}%`
-function month(days: number) {
+export function month(days: number) {
   return new Date(Date.now() + days * DAY).toLocaleDateString('it-IT', { month: 'long' })
 }
 const r2 = (x: number) => Math.round(x * 100) / 100
 /** prezzo "comodo" per un obiettivo: 6,47 → 6,50; 23,4 → 23; 148 → 145 */
-function nice(x: number) {
+export function nice(x: number) {
   if (x < 2) return Math.round(x * 20) / 20
   if (x < 20) return Math.round(x * 2) / 2
   if (x < 100) return Math.round(x)

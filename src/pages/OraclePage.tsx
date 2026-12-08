@@ -1,6 +1,6 @@
 // Pagina "Oracolo": come si muovono di solito i prezzi dei set, il mercato di oggi e cosa fare con le tue carte.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, Info } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Info, TrendingUp } from 'lucide-react'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db, type CardRec, type SetRec } from '../db'
@@ -10,6 +10,7 @@ import { idx } from '../components/common'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../components/Accordion'
 import { sellWords } from '../components/Oracle'
 import { OracleAlerts, OracleScore } from '../components/Oracle2'
+import { getModel2 } from '../lib/oracle2Data'
 import { CLASS_LABEL, classSamples, typicalCurve, type RarityClass } from '../lib/oracle'
 import { cardOracle, useOracle, type CardOracle } from '../lib/oracleData'
 import { euro, ownedValue } from '../lib/value'
@@ -95,6 +96,18 @@ export function OraclePage() {
 
       {!m && <p className="muted">Scarico il modello dell’oracolo…</p>}
 
+      {getModel2()?.buy && (
+        <div className="lp bn-link pg-sec">
+          <button className="lp-row" onClick={() => navigate('/oracolo/compra')}>
+            <TrendingUp />
+            <span className="lp-t">
+              <b>Da comprare ora</b>
+              <small>le carte che probabilmente salgono nei prossimi 3 mesi</small>
+            </span>
+            <ChevronRight className="chev" />
+          </button>
+        </div>
+      )}
       <OracleScore />
       <OracleAlerts />
       {m && (
