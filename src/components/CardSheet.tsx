@@ -206,7 +206,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
               </div>
               {card.game !== 'custom' && (
                 <p className="muted small" style={{ marginTop: 6 }}>
-                  {card.priceSrc === 'tcgplayer' ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : 'Tendenza Cardmarket'} · aggiornato {timeAgo(card.priceAt)}
+                  {card.priceSrc === 'tcgplayer' ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : card.priceNote === 'salto' ? 'Media delle vendite Cardmarket (la tendenza era fuori misura)' : 'Tendenza Cardmarket'} · aggiornato {timeAgo(card.priceAt)}
                   {card.manualPrice != null ? ' · stai usando il prezzo manuale' : ''}
                 </p>
               )}

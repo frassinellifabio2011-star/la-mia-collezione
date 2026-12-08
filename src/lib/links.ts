@@ -1,4 +1,5 @@
 import type { CardRec, SetRec } from '../db'
+import { cmCode } from './cmCore'
 
 export interface MarketLink {
   label: string
@@ -14,9 +15,13 @@ export function marketLinks(card: CardRec, set?: SetRec): MarketLink[] {
     links.push({ label: 'Cardmarket', url: card.marketUrl })
   } else if (card.game !== 'custom') {
     const game = card.game === 'pokemon' ? 'Pokemon' : 'Magic'
+    // sigla del set + numero ("MEW199"): Cardmarket apre direttamente la pagina della carta;
+    // altrimenti il nome inglese del prodotto, o il nome della carta
+    const code = card.game === 'pokemon' ? cmCode(set?.code, card.num, set?.serieId) : undefined
+    const q = code ?? card.cmName ?? card.name
     links.push({
       label: 'Cardmarket',
-      url: `https://www.cardmarket.com/it/${game}/Products/Search?searchString=${encodeURIComponent(card.name)}`,
+      url: `https://www.cardmarket.com/it/${game}/Products/Search?searchString=${encodeURIComponent(q)}`,
     })
   }
   links.push({ label: 'eBay', url: `https://www.ebay.it/sch/i.html?_nkw=${q}` })

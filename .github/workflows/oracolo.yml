@@ -54,6 +54,10 @@ jobs:
           OUT: dati
         run: |
           node scripts/mazzi.mjs || echo "Mazzi oggi non aggiornati"
+      - name: Listino prezzi Cardmarket (per prezzi e collegamenti precisi)
+        env:
+          OUT: dati
+        run: node scripts/cardmarket.mjs || echo "Listino Cardmarket oggi non aggiornato"
       - name: Salva nel ramo dati
         run: |
           cd dati

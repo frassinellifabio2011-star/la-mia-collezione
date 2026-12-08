@@ -207,16 +207,19 @@ function findCard(bmp: ImageBitmap): CardBox | undefined {
  * La carta trovata nella foto, raddrizzata: tutta e la fascia in basso (dove sono numero e sigla del set),
  * in grigio e con più contrasto, pronte per la lettura del testo. Vuoto se la carta non si trova.
  */
-export async function cardTextRegions(file: Blob): Promise<HTMLCanvasElement[]> {
+export async function cardTextRegions(
+  file: Blob,
+  bands: [number, number][] = [
+    [0.84, 1],
+    [0, 1],
+  ],
+): Promise<HTMLCanvasElement[]> {
   const bmp = await createImageBitmap(file)
   const box = findCard(bmp)
   const out: HTMLCanvasElement[] = []
   if (box) {
     const scale = Math.min(3, 1400 / box.w) // circa 1400 px di larghezza: il testo piccolo si legge
-    for (const [y0, y1] of [
-      [0.84, 1],
-      [0, 1],
-    ]) {
+    for (const [y0, y1] of bands) {
       const c = document.createElement('canvas')
       c.width = Math.round(box.w * scale)
       c.height = Math.round(box.h * (y1 - y0) * scale)
@@ -235,7 +238,14 @@ export async function cardTextRegions(file: Blob): Promise<HTMLCanvasElement[]> 
 }
 
 /** Impronte della foto: la carta trovata (con piccoli spostamenti e scale) più tre ritagli centrali di riserva */
-export async function photoPrints(file: Blob): Promise<Print[]> {
+const photoMemo = new WeakMap<Blob, Promise<Print[]>>()
+/** Impronte della foto, calcolate una volta sola per foto */
+export function photoPrints(file: Blob): Promise<Print[]> {
+  let p = photoMemo.get(file)
+  if (!p) photoMemo.set(file, (p = computePhotoPrints(file)))
+  return p
+}
+async function computePhotoPrints(file: Blob): Promise<Print[]> {
   const bmp = await createImageBitmap(file)
   const W = bmp.width
   const H = bmp.height
@@ -318,6 +328,23 @@ async function cardPrint(card: CardLike): Promise<Print | undefined> {
   }
 }
 
+// Impronte imparate dalle tue foto: quando confermi una carta riconosciuta, la tua foto diventa
+// un riferimento in più per quella carta (la volta dopo la trova anche con la tua luce e il tuo tavolo).
+const USER_KEY = 'visualUser'
+let learned: Record<string, Print[]> | undefined
+async function getLearned() {
+  learned ??= (await getMeta<Record<string, Print[]>>(USER_KEY)) ?? {}
+  return learned
+}
+/** Ricorda la foto come esempio di questa carta (al massimo 3 esempi per carta) */
+export async function rememberLook(file: Blob, cardKey: string) {
+  const prints = await photoPrints(file)
+  if (!prints.length) return
+  const l = await getLearned()
+  l[cardKey] = [prints[0], ...(l[cardKey] ?? [])].slice(0, 3)
+  await setMeta(USER_KEY, l)
+}
+
 /** Ordina le carte dalla più simile alla foto. Restituisce anche la distanza (più bassa = più simile) */
 export async function rankByLook<T extends CardLike>(
   file: Blob,
@@ -325,6 +352,7 @@ export async function rankByLook<T extends CardLike>(
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ card: T; d: number }[]> {
   const photo = await photoPrints(file)
+  const mine = await getLearned()
   const out: { card: T; d: number }[] = []
   let done = 0
   // a gruppi di 8, per non intasare la rete
@@ -333,7 +361,8 @@ export async function rankByLook<T extends CardLike>(
     const prints = await Promise.all(batch.map((c) => cardPrint(c)))
     batch.forEach((card, j) => {
       const p = prints[j]
-      if (p) out.push({ card, d: Math.min(...photo.map((ph) => distance(ph, p))) })
+      const refs = [...(p ? [p] : []), ...(mine[card.key] ?? [])]
+      if (refs.length) out.push({ card, d: Math.min(...refs.flatMap((r) => photo.map((ph) => distance(ph, r)))) })
     })
     done += batch.length
     onProgress?.(done, cards.length)

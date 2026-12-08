@@ -62,6 +62,9 @@ export interface CardRec {
   priceSrc?: 'tcgplayer' // prezzo preso da TCGplayer perché Cardmarket è collegato alla carta sbagliata
   marketUrl?: string // link diretto a Cardmarket se disponibile
   market?: { low?: number; avg1?: number; avg7?: number; avg30?: number } // dati Cardmarket (Pokémon)
+  cmFixed?: boolean // il collegamento a Cardmarket di TCGdex era sbagliato: corretto da noi (listino ufficiale)
+  cmName?: string // nome del prodotto su Cardmarket (inglese), per cercarlo
+  priceNote?: 'salto' | 'poche' // salto = tendenza saltata, usata la media delle vendite; poche = poche vendite
   manualPrice?: number // prezzo inserito a mano (ha la precedenza)
   hasPhoto?: boolean // vecchie foto: chiave = chiave della carta
   photoKey?: string // foto caricata dall'utente (tabella images)

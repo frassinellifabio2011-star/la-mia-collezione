@@ -1,6 +1,7 @@
 // Pokémon: dati in italiano da TCGdex (https://tcgdex.dev), gratuito.
 // I prezzi arrivano da Cardmarket (in €) tramite TCGdex.
 import type { CardRec, PrintRec, SetRec, Variant } from '../db'
+import { stablePrice, type CardForLink, type CmFields, type PriceNote } from '../lib/cmCore.ts'
 
 const API = 'https://api.tcgdex.net/v2'
 const ASSETS = 'https://assets.tcgdex.net'
@@ -145,6 +146,9 @@ export async function fetchPokemonSetCards(set: SetRec): Promise<{ set: Partial<
 }
 
 interface TCardFull {
+  name?: string
+  attacks?: { name?: string }[]
+  abilities?: { name?: string }[]
   rarity?: string
   variants?: { normal?: boolean; reverse?: boolean; holo?: boolean }
   variants_detailed?: { type?: string; subtype?: string; size?: string; stamp?: string[]; variantId?: string; pricing?: { cardmarket?: Record<string, number | null> | null } }[]
@@ -156,7 +160,7 @@ interface TCardFull {
 }
 
 /** Sale quando cambia il modo di calcolare i prezzi: le carte già scaricate vengono riaggiornate */
-export const PRICE_V = 3 // 3: anche le stampe speciali
+export const PRICE_V = 4 // 3: anche le stampe speciali · 4: listino Cardmarket ufficiale, collegamenti controllati, prezzo stabile
 
 const STAMP_LABEL: Record<string, string> = {
   '1a edizione': '1ª edizione',
@@ -181,7 +185,7 @@ export function printsOf(list: TCardFull['variants_detailed']): PrintRec[] {
     if (seen.has(label)) continue
     seen.add(label)
     const cm = v.pricing?.cardmarket ?? undefined
-    const price = cm ? (num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)) : undefined
+    const price = cm ? stablePrice(cm).price : undefined
     const type = (v.type ?? '').toLowerCase()
     out.push({
       id: v.variantId ?? label,
@@ -253,31 +257,49 @@ export const rarityIt = (r?: string) => (r ? (RARITY_IT[r.toLowerCase()] ?? r) :
 
 const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined)
 
-/** Scarica rarità e prezzi Cardmarket di una singola carta */
-export async function fetchPokemonCardDetails(card: CardRec, rate = 0.92): Promise<Partial<CardRec>> {
-  const path = `/cards/${encodeURIComponent(card.apiId)}`
-  // carte che in italiano non ci sono: dettagli dal catalogo inglese
-  const c = card.lang === 'en' ? await get<TCardFull>(path, 'en') : ((await getOrNull<TCardFull>(path, 'it')) ?? (await get<TCardFull>(path, 'en')))
-  const cm = c.pricing?.cardmarket
-  // versioni stampate davvero (vuoto = TCGdex non lo sa)
-  const variants = (['normal', 'reverse', 'holo'] as const).filter((v) => c.variants?.[v])
+/**
+ * Prezzi per versione dai campi Cardmarket (di TCGdex o del listino ufficiale):
+ * il prezzo "base" è quello della carta così com'è stampata (holo se è una holo);
+ * i campi "-holo" sono quelli della versione reverse
+ */
+export function pricesFromCm(cm: CmFields | undefined, variants: Variant[]): { prices: Partial<Record<Variant, number>>; note?: PriceNote } {
   const known = variants.length > 0
   const prices: Partial<Record<Variant, number>> = {}
-  if (cm) {
-    // su Cardmarket il prezzo "base" è quello della carta così com'è stampata (holo se è una holo);
-    // i campi "-holo" sono quelli della versione reverse
-    const base = num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)
-    const rev = num(cm['trend-holo']) ?? num(cm['avg30-holo']) ?? num(cm['avg-holo'])
-    if (base && (!known || variants.includes('normal'))) prices.normal = base
-    if (base && (!known || variants.includes('holo'))) prices.holo = known ? base : (rev ?? base)
-    if ((rev ?? base) && (!known || variants.includes('reverse'))) prices.reverse = rev ?? base
-  }
-  const usd = usdOf(c.pricing?.tcgplayer)
+  if (!cm) return { prices }
+  const b = stablePrice(cm)
+  const r = stablePrice(cm, true)
+  const base = b.price
+  const rev = r.price
+  if (base && (!known || variants.includes('normal'))) prices.normal = base
+  if (base && (!known || variants.includes('holo'))) prices.holo = known ? base : (rev ?? base)
+  if ((rev ?? base) && (!known || variants.includes('reverse'))) prices.reverse = rev ?? base
+  return { prices, note: b.note }
+}
+
+export const marketOf = (cm: CmFields | undefined) => (cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined)
+
+export type PokemonDetails = Partial<CardRec> & {
+  link: CardForLink // nome e attacchi in inglese, per controllare il prodotto Cardmarket
+}
+
+/** Scarica rarità e prezzi Cardmarket di una singola carta */
+export async function fetchPokemonCardDetails(card: CardRec, rate = 0.92): Promise<PokemonDetails> {
+  const path = `/cards/${encodeURIComponent(card.apiId)}`
+  // carte che in italiano non ci sono: dettagli dal catalogo inglese.
+  // Il catalogo inglese serve comunque: nomi e attacchi come li scrive Cardmarket
+  const enP = getOrNull<TCardFull>(path, 'en').catch(() => null)
+  const c = card.lang === 'en' ? await get<TCardFull>(path, 'en') : ((await getOrNull<TCardFull>(path, 'it')) ?? (await get<TCardFull>(path, 'en')))
+  const en = (await enP) ?? c
+  const link: CardForLink = { name: en.name ?? card.name, attacks: [...(en.attacks ?? []), ...(en.abilities ?? [])].map((a) => a.name ?? '').filter(Boolean) }
+  const cm = c.pricing?.cardmarket ?? en.pricing?.cardmarket
+  // versioni stampate davvero (vuoto = TCGdex non lo sa)
+  const variants = (['normal', 'reverse', 'holo'] as const).filter((v) => c.variants?.[v])
+  const { prices, note } = pricesFromCm(cm, variants)
+  const usd = usdOf(c.pricing?.tcgplayer ?? en.pricing?.tcgplayer)
   const cmId = num(cm?.idProduct)
-  const base = cm ? (num(cm.trend) ?? num(cm.avg30) ?? num(cm.avg)) : undefined
-  if (cardmarketLooksWrong(base, usd, rate)) {
-    return { rarity: rarityIt(c.rarity), variants, prints: printsOf(c.variants_detailed), prices: usdPrices(variants, usd!, rate), market: undefined, cmId, usd, priceSrc: 'tcgplayer', priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  const extra = { rarity: rarityIt(c.rarity), variants, prints: printsOf(c.variants_detailed), cmId, usd, priceV: PRICE_V, priceAt: Date.now(), link, ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  if (cardmarketLooksWrong(stablePrice(cm).price, usd, rate)) {
+    return { ...extra, prices: usdPrices(variants, usd!, rate), market: undefined, priceSrc: 'tcgplayer', priceNote: undefined }
   }
-  const market = cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined
-  return { rarity: rarityIt(c.rarity), variants, prints: printsOf(c.variants_detailed), prices, market, cmId, usd, priceSrc: undefined, priceV: PRICE_V, priceAt: Date.now(), ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  return { ...extra, prices, market: marketOf(cm), priceSrc: undefined, priceNote: note }
 }

@@ -3,7 +3,8 @@ import { addTombstones, db, getMeta, setMeta, type CardRec, type CopyLot, type G
 import { showToast, haptic } from './toast'
 import { fitVariant, VARIANT_LABEL, VARIANTS } from './value'
 import { fetchMagicCardDetails, fetchMagicSetCards, fetchMagicSets } from '../sources/magic'
-import { CARDS_V, fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets, isPocketSetId, PRICE_V, usdPrices } from '../sources/pokemon'
+import { CARDS_V, fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets, isPocketSetId, marketOf, PRICE_V, pricesFromCm, usdPrices } from '../sources/pokemon'
+import { cardmarketFor } from './cardmarket'
 
 const WEEK = 7 * 24 * 3600 * 1000
 const DAY = 24 * 3600 * 1000
@@ -118,18 +119,30 @@ export async function usdRate(): Promise<number> {
 async function cardDetails(card: CardRec): Promise<Partial<CardRec>> {
   if (card.game === 'pokemon') {
     const rate = await usdRate()
-    const upd = await fetchPokemonCardDetails(card, rate)
-    // un'altra carta dello stesso set (più comune) usa già lo stesso prodotto Cardmarket:
-    // il prezzo è il suo, non di questa carta → usiamo TCGplayer
+    const { link, ...upd } = await fetchPokemonCardDetails(card, rate)
+    // listino Cardmarket ufficiale di stanotte: controlla che la carta sia collegata al suo prodotto
+    const cm = await cardmarketFor(card, upd.cmId, link, upd.usd ? upd.usd * rate : undefined, PRICE_V).catch(() => undefined)
+    if (cm?.id && !cm.wrong && cm.fields) {
+      const { prices, note } = pricesFromCm(cm.fields, upd.variants ?? [])
+      if (Object.keys(prices).length)
+        return { ...upd, cmId: cm.id, cmFixed: cm.fixed || undefined, cmName: cm.name ? baseCmName(cm.name) : undefined, prices, market: marketOf(cm.fields), priceSrc: undefined, priceNote: note }
+    }
+    if (cm?.wrong && upd.usd) return { ...upd, prices: usdPrices(upd.variants, upd.usd, rate), market: undefined, priceSrc: 'tcgplayer', priceNote: undefined }
+    if (cm) return upd
+    // listino non disponibile: un'altra carta dello stesso set (più comune) usa già lo stesso prodotto
+    // Cardmarket: il prezzo è il suo, non di questa carta → usiamo TCGplayer
     if (upd.cmId && upd.usd && upd.priceSrc !== 'tcgplayer') {
       const twin = (await db.cards.where('setKey').equals(card.setKey).toArray()).some((c) => c.key !== card.key && c.cmId === upd.cmId && c.idx < card.idx)
-      if (twin) return { ...upd, prices: usdPrices(upd.variants, upd.usd, rate), market: undefined, priceSrc: 'tcgplayer' }
+      if (twin) return { ...upd, prices: usdPrices(upd.variants, upd.usd, rate), market: undefined, priceSrc: 'tcgplayer', priceNote: undefined }
     }
     return upd
   }
   if (card.game === 'magic') return fetchMagicCardDetails(card)
   return {}
 }
+
+/** "Charizard ex [Brave Wing | Explosive Vortex]" → "Charizard ex" (per cercarlo su Cardmarket) */
+const baseCmName = (n: string) => n.replace(/\s*\[.*$/, '').trim()
 
 /** Aggiorna prezzo e dettagli di una carta (se più vecchi di un giorno, o se forzato) */
 export async function refreshCard(cardKey: string, force = false, maxAge = DAY) {
@@ -138,7 +151,8 @@ export async function refreshCard(cardKey: string, force = false, maxAge = DAY) 
   if (!force && card.priceAt && card.variants && (card.game !== 'pokemon' || (card.priceV ?? 0) >= PRICE_V) && Date.now() - card.priceAt < maxAge) return
   const upd = await cardDetails(card)
   // cambia la fonte del prezzo: lo storico vecchio era di un'altra carta, si ricomincia
-  if (card.game === 'pokemon' && card.priceAt && (card.priceSrc ?? '') !== (upd.priceSrc ?? '')) await db.prices.delete(cardKey)
+  // (anche quando il collegamento a Cardmarket è stato corretto: lo storico era del prodotto sbagliato)
+  if (card.game === 'pokemon' && card.priceAt && ((card.priceSrc ?? '') !== (upd.priceSrc ?? '') || (!!card.cmId && !!upd.cmId && card.cmId !== upd.cmId))) await db.prices.delete(cardKey)
   await db.cards.update(cardKey, upd)
   if (upd.variants) await fixOwnedVariants({ ...card, ...upd })
   const p = upd.prices?.normal ?? Object.values(upd.prices ?? {}).find((x) => x != null)

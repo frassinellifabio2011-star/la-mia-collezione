@@ -3,16 +3,15 @@ import { Camera, Check, ChevronLeft, ExternalLink, Heart, Loader2, MapPin, ScanB
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { loadFairList, pullFairList, saveFairList } from './FairListPage'
-import { db, type CardRec, type MovieRec } from '../db'
+import { db, type MovieRec } from '../db'
 import { BarcodeScanner } from '../components/BarcodeScanner'
 import { CardImage, type CardLike } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { Photo } from '../components/Photo'
 import { changeQty, refreshCard, updateOwnedInfo } from '../lib/catalog'
 import { findByEan, FORMAT_LABEL, movieLinks, movieValue } from '../lib/movies'
-import { findCandidates, readCard } from '../lib/recognize'
+import { identifyPhoto } from '../lib/recognize'
 import { prepareHit, searchCatalogLocal, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
-import { rankByLook } from '../lib/visual'
 import { loadFairReady, prepareFair } from '../lib/fairPrep'
 import { timeAgo } from '../lib/value'
 import { haptic, showToast } from '../lib/toast'
@@ -45,23 +44,10 @@ export function FairPage() {
     setPicked(undefined)
     setBusy('Leggo la carta…')
     try {
-      const r = await readCard(f, (p) => setBusy(`Leggo la carta… ${Math.round(p * 100)}%`))
-      const c = r.num ? (setBusy('Cerco la carta…'), await findCandidates(r)) : []
-      if (c.length === 1) {
-        await fromHits(c.map((x) => ({ ...x.card, setName: x.set.name })), true)
-      } else {
-        // più carte possibili, o numero illeggibile: decide il disegno (funziona anche senza rete, se hai preparato la fiera)
-        setBusy('Confronto il disegno…')
-        let pool: (CardRec & { setName?: string })[] = c.map((x) => ({ ...x.card, setName: x.set.name }))
-        if (!pool.length) {
-          const sets = new Map((await db.sets.toArray()).map((x) => [x.key, x.name]))
-          const keys = [...new Set((await db.owned.toArray()).filter((o) => o.total > 0).map((o) => o.setKey))]
-          pool = (keys.length ? await db.cards.where('setKey').anyOf(keys).toArray() : []).slice(0, 4000).map((x) => ({ ...x, setName: sets.get(x.setKey) }))
-        }
-        const ranked = pool.length ? await rankByLook(f, pool) : []
-        if (!ranked.length) showToast('Non riesco a riconoscerla: prova con più luce o cerca per nome', { tone: 'error' })
-        else await fromHits(ranked.slice(0, 6).map((x) => x.card as SearchHit), ranked.length === 1 || ranked[0].d < 0.75)
-      }
+      // solo numeri e set che esistono, poi nome e disegno (funziona anche senza rete, se hai preparato la fiera)
+      const r = await identifyPhoto(f, ['pokemon', 'magic'], setBusy)
+      if (!r.cands.length) showToast('Non riesco a riconoscerla: prova con più luce o cerca per nome', { tone: 'error' })
+      else await fromHits(r.cands.slice(0, 6).map((x) => ({ ...x.card, setName: x.set.name })), r.sure || r.cands.length === 1)
     } catch {
       showToast('Lettura non riuscita: serve internet la prima volta', { tone: 'error' })
     }

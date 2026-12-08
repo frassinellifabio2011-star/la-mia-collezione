@@ -6,8 +6,8 @@ import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
 import { quickAdd } from '../lib/catalog'
-import { findCandidates, lookPool, readCard, recognizeCustomCard, type Candidate } from '../lib/recognize'
-import { rankByLook } from '../lib/visual'
+import { findCandidates, identifyPhoto, lookPool, recognizeCustomCard, type Candidate } from '../lib/recognize'
+import { rankByLook, rememberLook } from '../lib/visual'
 import { showToast } from '../lib/toast'
 import { euro, priceFor } from '../lib/value'
 
@@ -34,6 +34,7 @@ export function RecognizePage() {
   const [open, setOpen] = useState<string>()
   const [file, setFile] = useState<File>()
   const [byLook, setByLook] = useState<string>() // carta scelta confrontando le immagini
+  const [sure, setSure] = useState(false)
 
   useEffect(
     () => () => {
@@ -106,6 +107,7 @@ export function RecognizePage() {
     setCands(undefined)
     setReading(undefined)
     setByLook(undefined)
+    setSure(false)
     setBusy('Leggo la carta… (la prima volta scarico il lettore)')
     try {
       if (game === 'custom') {
@@ -120,19 +122,21 @@ export function RecognizePage() {
         setBusy(undefined)
         return
       }
-      const r = await readCard(f, (p) => setBusy(`Leggo la carta… ${Math.round(p * 100)}%`))
-      setReading(r.text.replace(/\s+/g, ' ').trim().slice(0, 120))
-      setNum(r.num ?? '')
-      setTotal(r.total ?? '')
-      setCode(r.codes.slice(0, 3).join(' '))
-      let found: Candidate[] = []
-      if (r.num) {
-        setBusy('Cerco la carta…')
-        found = await findCandidates({ num: r.num, total: r.total, codes: r.codes }, games())
-        setCands(found)
+      // solo numeri e set che esistono, poi nome e disegno per decidere
+      const r = await identifyPhoto(f, games(), setBusy)
+      setReading(r.read || 'nessun numero valido, cerco dal disegno')
+      const first = r.cands[0]
+      if (first) {
+        const [n, t] = first.card.num.includes('/') ? first.card.num.split('/') : [first.card.num, first.set.official ? String(first.set.official) : '']
+        setNum(n)
+        setTotal(t ?? '')
+        setCode(first.set.code ?? '')
       }
-      // il disegno decide tra più carte possibili, trova la carta se il numero non c'è, e verifica quella letta
-      await lookSearch(f, found)
+      setCands(r.cands)
+      setSure(r.sure)
+      const closest = [...r.cands].filter((c) => c.d != null).sort((a, b) => a.d! - b.d!)[0]
+      if (closest) setByLook(closest.card.key)
+      setBusy(undefined)
     } catch {
       setBusy(undefined)
       showToast('Lettura non riuscita: sei offline? La prima volta serve internet', { tone: 'error' })
@@ -227,7 +231,7 @@ export function RecognizePage() {
       {cands && (
         <section className="section">
           <div className="section-head">
-            <h2>{cands.length ? (cands.length === 1 ? 'Trovata!' : 'È una di queste?') : 'Nessuna carta trovata'}</h2>
+            <h2>{cands.length ? (cands.length === 1 || sure ? 'Trovata!' : 'È una di queste?') : 'Nessuna carta trovata'}</h2>
           </div>
           {cands.length === 0 && (
             <p className="muted">Controlla numero, totale e sigla (la sigla aiuta molto quando più set hanno lo stesso totale).</p>
@@ -247,6 +251,7 @@ export function RecognizePage() {
                 <div className="recog-info">
                   {byLook === c.card.key && <span className="look-tag mono">Più somigliante</span>}
                   <b>{c.card.name}</b>
+                  {!!c.why?.length && <span className="muted small">Corrisponde: {c.why.join(' · ')}</span>}
                   <span className="muted small">
                     {c.set.name} · {c.card.num}
                     {priceFor(c.card) != null ? ` · ${euro(priceFor(c.card))}` : ''}
@@ -255,6 +260,8 @@ export function RecognizePage() {
                     className="btn small"
                     onClick={async () => {
                       await quickAdd(c.card)
+                      // la tua foto diventa un esempio in più di questa carta: la prossima volta la riconosce meglio
+                      if (file && game !== 'custom') rememberLook(file, c.card.key).catch(() => undefined)
                     }}
                   >
                     <Plus />

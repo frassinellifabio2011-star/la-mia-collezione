@@ -3,6 +3,7 @@
 // La lettura avviene sul dispositivo: la foto non viene inviata a nessun server.
 import { db, type CardRec, type Game, type SetRec } from '../db'
 import { ensureSetList, loadSetCards, normNum } from './catalog'
+import { hintedSets, hypotheses, nameMatch, type SetInfo } from './identifyCore'
 
 export interface Reading {
   num?: string // numero della carta (es. "25", "TG05")
@@ -111,6 +112,8 @@ export interface Candidate {
   card: CardRec
   set: SetRec
   score: number // più alto = più probabile
+  why?: string[] // perché la proponiamo: numero, sigla, nome, disegno
+  d?: number // distanza del disegno dalla foto (più bassa = più simile)
 }
 
 /** Carte che corrispondono a quanto letto (o scritto a mano) */
@@ -244,4 +247,154 @@ export async function lookPool(games: Game[], max = 900): Promise<{ cards: CardR
     cards.push(...list.filter((c) => c.img || c.imgAlt || c.hasPhoto || c.photoKey))
   }
   return { cards: cards.slice(0, max), sets }
+}
+
+// ——— Riconoscimento completo da foto ———
+// 1. legge il testo nella fascia in basso (carta raddrizzata e foto), poi se serve tutta la carta
+// 2. tiene solo le combinazioni numero/totale/sigla che esistono nel catalogo (identifyCore)
+// 3. controlla che la carta esista davvero nell'elenco del set
+// 4. se restano più carte, legge il nome in alto e confronta il disegno
+// 5. se il testo non basta, confronta il disegno con le carte dei set suggeriti (sigla o totale letti) e con le tue
+
+export interface Identified {
+  cands: Candidate[]
+  read: string // cosa abbiamo letto di utile, es. "025/198 · SVI"
+  sure: boolean // una sola carta convincente
+  text: string // testo grezzo, per controllo
+}
+
+const UNSURE_LOOK = 0.85 // sopra questa distanza il disegno non conferma (misurato su tests/bench-visual.mjs)
+
+/** Legge il testo di un'immagine; con `names` accetta anche minuscole e accenti (per il nome della carta) */
+async function ocr(img: HTMLCanvasElement, names = false): Promise<string> {
+  const worker = await getWorker()
+  if (!names) return (await worker.recognize(img)).data.text
+  await worker.setParameters({ tessedit_char_whitelist: '' })
+  try {
+    return (await worker.recognize(img)).data.text
+  } finally {
+    await worker.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#★ ' })
+  }
+}
+
+async function setInfos(games: Game[]): Promise<{ infos: SetInfo[]; sets: Map<string, SetRec> }> {
+  for (const g of games) if (g !== 'custom') await ensureSetList(g).catch(() => undefined)
+  if (games.includes('pokemon')) await ensurePokemonCodes()
+  const list = (await db.sets.toArray()).filter((s) => games.includes(s.game))
+  return {
+    infos: list.map((s) => ({ key: s.key, game: s.game, official: s.official, total: s.total, code: s.code ?? (s.game === 'magic' ? s.id.toUpperCase() : undefined) })),
+    sets: new Map(list.map((s) => [s.key, s])),
+  }
+}
+
+async function cardsOf(setKey: string): Promise<CardRec[]> {
+  try {
+    await loadSetCards(setKey)
+  } catch {
+    /* offline: usiamo quello che c'è già */
+  }
+  return db.cards.where('setKey').equals(setKey).toArray()
+}
+
+export async function identifyPhoto(file: Blob, games: Game[], step: (s: string) => void = () => undefined): Promise<Identified> {
+  const { infos, sets } = await setInfos(games)
+  const { cardTextRegions, rankByLook } = await import('./visual')
+  step('Leggo numero e sigla…')
+  const [cardBottom = undefined, cardTop = undefined] = await cardTextRegions(file, [
+    [0.82, 1],
+    [0.02, 0.13],
+  ]).catch(() => [])
+  const [photoBottom, photoFull] = await prepare(file)
+  const texts: { text: string; bottom?: boolean }[] = []
+  const strong = () => (hypotheses(texts, infos)[0]?.score ?? 0) >= 15 // numero, totale e sigla d'accordo
+  for (const img of [cardBottom, photoBottom]) {
+    if (!img) continue
+    texts.push({ text: await ocr(img), bottom: true })
+    if (strong()) break
+  }
+  if (!strong()) {
+    step('Leggo tutta la carta…')
+    const [, cardFull] = await cardTextRegions(file).catch(() => [])
+    for (const img of [cardFull, photoFull]) if (img) texts.push({ text: await ocr(img) })
+  }
+  const hyps = hypotheses(texts, infos).slice(0, 12)
+
+  // le carte vere dietro le ipotesi (al massimo 8 set da controllare)
+  step('Cerco la carta nel catalogo…')
+  const cands: Candidate[] = []
+  const bySet = new Map<string, CardRec[]>()
+  for (const h of hyps) {
+    if (!bySet.has(h.setKey)) {
+      if (bySet.size >= 8) continue
+      bySet.set(h.setKey, await cardsOf(h.setKey))
+    }
+    const card = bySet.get(h.setKey)!.find((c) => normNum(c.num) === normNum(h.num))
+    const set = sets.get(h.setKey)
+    if (card && set && !cands.some((c) => c.card.key === card.key)) cands.push({ card, set, score: h.score, why: [...h.why] })
+  }
+
+  // il nome in alto: decide tra più carte, o aiuta quando il numero manca
+  let nameText = ''
+  if (cardTop && cands.length !== 1) {
+    step('Leggo il nome…')
+    nameText = await ocr(cardTop, true).catch(() => '')
+  }
+  const addName = (c: Candidate) => {
+    const m = nameText ? nameMatch(c.card.name, nameText) : 0
+    if (m >= 0.5) {
+      c.score += 6 * m
+      c.why = [...(c.why ?? []), 'nome']
+    }
+  }
+  cands.forEach(addName)
+
+  // il disegno: conferma la carta letta o la trova tra i set suggeriti e le tue carte
+  const looked = async (list: Candidate[]) => {
+    const ranked = await rankByLook(file, list.map((c) => ({ ...c.card, _c: c })))
+    for (const r of ranked) {
+      const c = r.card._c
+      c.d = r.d
+      const bonus = Math.max(0, Math.min(6, (1.1 - r.d) * 12))
+      c.score += bonus
+      if (r.d <= UNSURE_LOOK) c.why = [...(c.why ?? []), 'disegno']
+    }
+  }
+  if (cands.length) {
+    step('Confronto il disegno…')
+    await looked(cands)
+  }
+  const bestLook = Math.min(...cands.map((c) => c.d ?? Infinity))
+  if (!cands.length || bestLook > UNSURE_LOOK) {
+    // set indicati dalla sigla o dal totale letti, anche se non li collezioni, più i set che collezioni
+    const hinted = hintedSets(texts, infos).slice(0, 4)
+    const pool = new Map<string, Candidate>()
+    for (const k of hinted) {
+      const set = sets.get(k)
+      if (set) for (const card of await cardsOf(k)) if (card.img || card.imgAlt) pool.set(card.key, { card, set, score: 2, why: [set.code ? `sigla o totale del set` : 'totale del set'] })
+    }
+    const mine = await lookPool(games)
+    for (const card of mine.cards) if (!pool.has(card.key) && mine.sets.get(card.setKey)) pool.set(card.key, { card, set: mine.sets.get(card.setKey)!, score: 0, why: [] })
+    const extra = [...pool.values()].filter((c) => !cands.some((x) => x.card.key === c.card.key))
+    if (extra.length) {
+      step(`Confronto il disegno con ${extra.length} carte…`)
+      if (!nameText && cardTop) nameText = await ocr(cardTop, true).catch(() => '')
+      extra.forEach(addName)
+      await looked(extra)
+      // tra quelle trovate a vista teniamo solo le più somiglianti
+      const best = extra.sort((a, b) => (a.d ?? 9) - (b.d ?? 9)).slice(0, 6)
+      const hadText = cands.length > 0
+      for (const c of best.filter((c) => (c.d ?? 9) < bestLook - 0.15 || !hadText)) {
+        // il numero letto non somiglia alla foto e questa sì, chiaramente: vince il disegno
+        if (hadText) c.score += 8
+        cands.push(c)
+      }
+    }
+  }
+
+  cands.sort((a, b) => b.score - a.score)
+  const [a, b] = cands
+  const sure = !!a && (a.why?.length ?? 0) >= 2 && (!b || a.score - b.score >= 4) && (a.d == null || a.d <= UNSURE_LOOK)
+  const h0 = hyps[0]
+  const read = h0 ? h0.why.map((w) => w.replace(/^numero |^sigla /, '')).join(' · ') : ''
+  return { cands: cands.slice(0, 8), read, sure, text: texts.map((t) => t.text).join(' ').replace(/\s+/g, ' ').trim() }
 }
