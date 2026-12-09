@@ -1,12 +1,14 @@
-import { Camera, ChevronLeft, ImagePlus, Loader2, Plus, ScanSearch, Search } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, Plus, ScanSearch, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { dinoChoice, dinoInfo, dinoSupported, downloadDino, learnedCards, refreshIndexIfOld, rememberDino, setDinoOn, simPercent } from '../lib/dino'
 import { db, type Game } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
 import { quickAdd, setCardLocation } from '../lib/catalog'
-import { findCandidates, identifyPhoto, lookPool, recognizeCustomCard, type Candidate } from '../lib/recognize'
+import { findCandidates, identifyPhoto, lookPool, recognizeCustomCard, SIM_SURE, type Candidate } from '../lib/recognize'
 import { rankByLook, rememberLook } from '../lib/visual'
 import { showToast } from '../lib/toast'
 import { euro, priceFor } from '../lib/value'
@@ -37,6 +39,11 @@ export function RecognizePage() {
   const [file, setFile] = useState<File>()
   const [byLook, setByLook] = useState<string>() // carta scelta confrontando le immagini
   const [sure, setSure] = useState(false)
+  const [dinoTick, setDinoTick] = useState(0)
+  const dino = useLiveQuery(async () => (dinoSupported() ? { ...(await dinoInfo()), choice: dinoChoice(), learned: (await learnedCards()).length } : undefined), [dinoTick])
+  useEffect(() => {
+    void refreshIndexIfOld()
+  }, [])
 
   useEffect(
     () => () => {
@@ -162,6 +169,16 @@ export function RecognizePage() {
         </p>
       )}
 
+      {dino && !dino.ready && dino.choice !== 'off' && (
+        <DinoDownload
+          onDone={() => setDinoTick((t) => t + 1)}
+          onNo={() => {
+            setDinoOn(false)
+            setDinoTick((t) => t + 1)
+          }}
+        />
+      )}
+
       <section className="card-box recog-box">
         <p className="muted" style={{ marginTop: 0 }}>
           Fotografa la carta dritta, con buona luce e che riempia la foto: leggo il <b>numero</b> e la <b>sigla del set</b>, e
@@ -205,6 +222,14 @@ export function RecognizePage() {
         )}
         {reading && <p className="muted small">Letto: “{reading}”</p>}
       </section>
+      {dino && (
+        <Link to="/riconoscimento" className="dn-line">
+          <span className={`dn-dot ${dino.ready && dino.choice === 'on' ? 'on' : ''}`} aria-hidden="true" />
+          {dino.ready && dino.choice === 'on' ? 'Riconoscimento nuovo attivo' : 'Riconoscimento di prima'}
+          {dino.learned > 0 ? ` · ha imparato da ${dino.learned} ${dino.learned === 1 ? 'tua foto' : 'tue foto'}` : ''}
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      )}
 
       <section className="card-box">
         <h2 className="box-title">{photo ? 'Controlla cosa ho letto' : 'Oppure scrivi tu'}</h2>
@@ -257,7 +282,16 @@ export function RecognizePage() {
                 </button>
                 <div className="recog-info">
                   {byLook === c.card.key && <span className="look-tag mono">Più somigliante</span>}
+                  {c.byArt && <span className="dn-tag">trovata dal disegno</span>}
                   <b>{c.card.name}</b>
+                  {c.sim != null && (
+                    <span className={`dn-sim ${c.sim >= SIM_SURE && c.why?.includes('disegno') ? 'hi' : ''}`} aria-label={`Somiglianza del disegno ${simPercent(c.sim)} per cento`}>
+                      <span className="dn-track">
+                        <i style={{ width: `${simPercent(c.sim)}%` }} />
+                      </span>
+                      <b>{simPercent(c.sim)}%</b>
+                    </span>
+                  )}
                   {!!c.why?.length && <span className="muted small">Corrisponde: {c.why.join(' · ')}</span>}
                   <span className="muted small">
                     {c.set.name} · {c.card.num}
@@ -273,7 +307,10 @@ export function RecognizePage() {
                         showToast(`${c.card.name} in «${box}»`)
                       } else await quickAdd(c.card)
                       // la tua foto diventa un esempio in più di questa carta: la prossima volta la riconosce meglio
-                      if (file && game !== 'custom') rememberLook(file, c.card.key).catch(() => undefined)
+                      if (file && game !== 'custom') {
+                        rememberLook(file, c.card.key).catch(() => undefined)
+                        if (c.card.game === 'pokemon' && dino?.ready && dino.choice === 'on') rememberDino(file, c.card.key).catch(() => undefined)
+                      }
                     }}
                   >
                     <Plus />
@@ -288,5 +325,65 @@ export function RecognizePage() {
 
       {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
     </div>
+  )
+}
+
+/** Invito a scaricare il riconoscimento nuovo, con la barra di avanzamento */
+export function DinoDownload({ onDone, onNo }: { onDone: () => void; onNo?: () => void }) {
+  const [prog, setProg] = useState<[number, number]>()
+  const [err, setErr] = useState('')
+  const mb = (b: number) => Math.round(b / 1e6)
+  return (
+    <section className="dn-box" aria-label="Riconoscimento nuovo">
+      <div className="dn-h">
+        <b>Riconoscimento nuovo</b>
+        <span className="dn-rec">consigliato</span>
+      </div>
+      <p>Guarda il disegno come lo guardi tu: trova la carta anche storta, nella bustina, olografica o con il numero illeggibile. Lavora sul telefono, la foto non esce.</p>
+      {prog ? (
+        <>
+          <div className="dn-kv">
+            <span>Scaricamento, una volta sola</span>
+            <span>
+              {mb(prog[0])} su {mb(prog[1])} MB
+            </span>
+          </div>
+          <div className="dn-bar" role="progressbar" aria-valuemin={0} aria-valuemax={prog[1]} aria-valuenow={prog[0]}>
+            <i style={{ width: `${(prog[0] / prog[1]) * 100}%` }} />
+          </div>
+          <p className="dn-s">Dopo funziona anche senza rete, in fiera.</p>
+        </>
+      ) : (
+        <>
+          {err && <p className="dn-err">{err}</p>}
+          <div className="row gap wrap">
+            <button
+              className="btn gold"
+              onClick={async () => {
+                setErr('')
+                setProg([0, 43e6])
+                try {
+                  await downloadDino((g, t) => setProg([g, t]))
+                  setDinoOn(true)
+                  showToast('Riconoscimento nuovo pronto')
+                  onDone()
+                } catch {
+                  setProg(undefined)
+                  setErr('Scaricamento non riuscito: controlla la rete e riprova.')
+                }
+              }}
+            >
+              Scarica (circa 43 MB)
+            </button>
+            {onNo && (
+              <button className="btn ghost dn-no" onClick={onNo}>
+                No, grazie
+              </button>
+            )}
+          </div>
+          <p className="dn-s">{onNo ? 'Meglio con il Wi-Fi. Se dici di no resta il riconoscimento di prima; lo trovi comunque in Riconoscimento.' : 'Meglio con il Wi-Fi.'}</p>
+        </>
+      )}
+    </section>
   )
 }

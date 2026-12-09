@@ -22,7 +22,10 @@ import {
   Store,
   Tags,
   Zap,
-  type LucideIcon, Swords } from 'lucide-react'
+  type LucideIcon,
+  Swords,
+  ScanSearch,
+} from 'lucide-react'
 import { parseQuery, scoreText } from './fuzzy'
 
 export type PlaceGroup = 'add' | 'coll' | 'buy' | 'sell' | 'data'
@@ -61,6 +64,7 @@ export const PLACES: Place[] = [
   { group: 'add', label: 'Importa da file', to: '/importa', Icon: FileSpreadsheet, hint: 'CSV, Excel, Cardmarket, Kyub', words: 'importa csv excel cardmarket kyub' },
   { group: 'data', label: 'Esporta e report', to: '/esporta', Icon: FileDown, hint: 'Excel, CSV, PDF per assicurazione', words: 'esporta pdf report assicurazione stampa' },
   { group: 'coll', label: 'Illustratori', to: '/illustratori', Icon: Brush, hint: 'Cerca per artista', words: 'artista illustratore disegnatore' },
+  { group: 'data', label: 'Riconoscimento', to: '/riconoscimento', Icon: ScanSearch, hint: 'Riconoscimento nuovo e foto imparate', words: 'riconoscimento foto modello imparate impronte disegno scarica' },
   { group: 'data', label: 'Copie di sicurezza', to: '/profilo#copie', Icon: History, hint: 'Ripristina la collezione', words: 'backup ripristina copia sicurezza' },
   { group: 'data', label: 'Sincronizzazione', to: '/profilo', Icon: Cloud, hint: 'Telefono e PC con Google Drive', words: 'drive google sincronizza pc' },
   { group: 'data', label: 'Aspetto', to: '/profilo', Icon: Moon, hint: 'Chiaro, Spazio o automatico', words: 'tema scuro chiaro spazio notte colori' },

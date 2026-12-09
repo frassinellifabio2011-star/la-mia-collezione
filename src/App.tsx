@@ -42,6 +42,7 @@ const ShipmentForm = page(() => import('./pages/ShipmentForm').then((m) => ({ de
 const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m.DealPage })))
 const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
+const RecognizeSettingsPage = page(() => import('./pages/RecognizeSettingsPage').then((m) => ({ default: m.RecognizeSettingsPage })))
 const StatsPage = page(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
 const NfcPage = page(() => import('./pages/NfcPage').then((m) => ({ default: m.NfcPage })))
 const ThemesPage = page(() => import('./pages/ThemesPage').then((m) => ({ default: m.ThemesPage })))
@@ -233,6 +234,7 @@ function Shell() {
               <Route path="/illustratori" element={<ArtistPage />} />
               <Route path="/importa" element={<ImportPage />} />
               <Route path="/riconosci" element={<RecognizePage />} />
+              <Route path="/riconoscimento" element={<RecognizeSettingsPage />} />
               <Route path="*" element={<Home />} />
             </Routes>
           </Suspense>

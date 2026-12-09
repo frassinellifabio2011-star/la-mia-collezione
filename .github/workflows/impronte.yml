@@ -1,0 +1,51 @@
+# Impronte delle carte per il riconoscimento dalla foto: ogni notte aggiunge le carte nuove del catalogo
+# (la prima volta ci vogliono alcune notti, a pezzi). Salva nel ramo "dati", in impronte/v1/.
+# Usa lo stesso gruppo dell'Oracolo, così i due lavori non scrivono il ramo "dati" nello stesso momento.
+name: Impronte delle carte
+
+on:
+  schedule:
+    - cron: '20 1 * * *' # 2:20 / 3:20 ora italiana
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oracolo
+  cancel-in-progress: false
+
+jobs:
+  impronte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dati dei giorni prima
+        run: |
+          mkdir -p dati
+          if git ls-remote --exit-code --heads origin dati; then
+            git fetch --depth 1 origin dati
+            git --work-tree=dati checkout origin/dati -- .
+            git reset -q
+          fi
+      - name: Impronte delle carte nuove
+        env:
+          OUT: dati
+          MINUTES: '290'
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+        run: |
+          npm install --no-save --no-package-lock onnxruntime-node@1.22.0 sharp@0.34.3
+          node scripts/impronte.mjs
+      - name: Salva nel ramo dati
+        run: |
+          cd dati
+          git init -q -b dati
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Impronte $(date +%F)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dati

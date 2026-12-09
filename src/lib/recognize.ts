@@ -114,6 +114,8 @@ export interface Candidate {
   score: number // più alto = più probabile
   why?: string[] // perché la proponiamo: numero, sigla, nome, disegno
   d?: number // distanza del disegno dalla foto (più bassa = più simile)
+  sim?: number // somiglianza del disegno con il riconoscimento nuovo (0–1, più alta = più simile)
+  byArt?: boolean // trovata solo dal disegno (numero non letto o diverso)
 }
 
 /** Carte che corrispondono a quanto letto (o scritto a mano) */
@@ -264,6 +266,12 @@ export interface Identified {
 }
 
 const UNSURE_LOOK = 0.85 // sopra questa distanza il disegno non conferma (misurato su tests/bench-visual.mjs)
+// riconoscimento nuovo: soglie misurate su 218 foto simulate (storte, riflessi, luce calda/fredda, sfocate, JPEG)
+// di 437 carte (Fiamme Ossidiana + 151): la carta giusta ha di solito 0,72–0,85 (mediana 0,80); quando la prima
+// arriva ad almeno 0,72 e stacca la seconda di 0,05 era giusta 157 volte su 157. Prima al primo colpo: 94 su 100.
+export const SIM_WEAK = 0.55 // sotto: non somiglia
+export const SIM_OK = 0.68 // sopra: il disegno conferma
+export const SIM_SURE = 0.72 // sopra (e staccata dalla seconda di 0,05): è lei
 
 /** Legge il testo di un'immagine; con `names` accetta anche minuscole e accenti (per il nome della carta) */
 async function ocr(img: HTMLCanvasElement, names = false): Promise<string> {
@@ -359,11 +367,57 @@ export async function identifyPhoto(file: Blob, games: Game[], step: (s: string)
       if (r.d <= UNSURE_LOOK) c.why = [...(c.why ?? []), 'disegno']
     }
   }
-  if (cands.length) {
+  // riconoscimento nuovo (Pokémon): impronta del disegno confrontata con tutto il catalogo
+  const dino = games.includes('pokemon') ? await import('./dino') : undefined
+  const useDino = !!dino && (await dino.dinoReady().catch(() => false))
+  if (useDino && dino) {
+    step('Guardo il disegno…')
+    try {
+      const sims = await dino.simFor(file, cands.map((c) => c.card.key))
+      for (const c of cands) {
+        const sm = sims.get(c.card.key)
+        if (sm == null) continue
+        c.sim = sm
+        c.score += Math.max(0, Math.min(8, (sm - SIM_WEAK) * 40))
+        if (sm >= SIM_OK) c.why = [...(c.why ?? []), 'disegno']
+      }
+      // quelle senza impronta (Magic, carte con foto tua) col confronto di prima
+      const rest = cands.filter((c) => c.sim == null)
+      if (rest.length) await looked(rest)
+      const bestSim = Math.max(-1, ...cands.map((c) => c.sim ?? -1))
+      const { hits } = await dino.nearest(file, 8)
+      const top = hits[0]
+      // il disegno indica un'altra carta, chiaramente, o il numero non ha trovato niente di convincente
+      if (top && (!cands.length || bestSim < SIM_OK || top.sim > bestSim + 0.06)) {
+        step('Cerco la carta dal disegno…')
+        const hadText = cands.length > 0
+        const setsToOpen = [...new Set(hits.filter((h) => h.sim >= SIM_WEAK).map((h) => h.setKey))].slice(0, 4)
+        for (const sk of setsToOpen) {
+          if (!bySet.has(sk)) bySet.set(sk, await cardsOf(sk).catch(() => []))
+        }
+        for (const h of hits) {
+          // le altre proposte solo se vicine alla prima
+          if (h.sim < SIM_WEAK || h.sim < top.sim - 0.12 || cands.some((c) => c.card.key === h.key)) continue
+          const card = bySet.get(h.setKey)?.find((c) => c.key === h.key)
+          const set = sets.get(h.setKey)
+          if (!card || !set) continue
+          // "corrisponde: disegno" solo per la più somigliante, se lo è davvero
+          const why = h === top && h.sim >= SIM_SURE ? ['disegno'] : []
+          const c: Candidate = { card, set, score: 2 + Math.max(0, Math.min(8, (h.sim - SIM_WEAK) * 40)), why, sim: h.sim, byArt: true }
+          if (hadText && h.sim > bestSim + 0.06) c.score += 8
+          addName(c)
+          cands.push(c)
+        }
+      }
+    } catch {
+      // modello non caricabile: si va col confronto di prima
+      if (cands.length) await looked(cands)
+    }
+  } else if (cands.length) {
     step('Confronto il disegno…')
     await looked(cands)
   }
-  const bestLook = Math.min(...cands.map((c) => c.d ?? Infinity))
+  const bestLook = useDino ? (cands.some((c) => (c.sim ?? 0) >= SIM_WEAK) ? 0 : Infinity) : Math.min(...cands.map((c) => c.d ?? Infinity))
   if (!cands.length || bestLook > UNSURE_LOOK) {
     // set indicati dalla sigla o dal totale letti, anche se non li collezioni, più i set che collezioni
     const hinted = hintedSets(texts, infos).slice(0, 4)
@@ -393,7 +447,12 @@ export async function identifyPhoto(file: Blob, games: Game[], step: (s: string)
 
   cands.sort((a, b) => b.score - a.score)
   const [a, b] = cands
-  const sure = !!a && (a.why?.length ?? 0) >= 2 && (!b || a.score - b.score >= 4) && (a.d == null || a.d <= UNSURE_LOOK)
+  const sure =
+    !!a &&
+    (a.sim != null
+      ? // riconoscimento nuovo: disegno molto simile e staccato dalla seconda, oppure disegno e numero d'accordo
+        (a.sim >= SIM_SURE && (!b || (b.sim ?? 0) < a.sim - 0.05)) || ((a.why?.length ?? 0) >= 2 && a.sim >= SIM_OK && (!b || a.score - b.score >= 4))
+      : (a.why?.length ?? 0) >= 2 && (!b || a.score - b.score >= 4) && (a.d == null || a.d <= UNSURE_LOOK))
   const h0 = hyps[0]
   const read = h0 ? h0.why.map((w) => w.replace(/^numero |^sigla /, '')).join(' · ') : ''
   return { cands: cands.slice(0, 8), read, sure, text: texts.map((t) => t.text).join(' ').replace(/\s+/g, ' ').trim() }

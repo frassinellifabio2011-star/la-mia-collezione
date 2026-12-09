@@ -14324,3 +14324,243 @@ html[data-solo] .complete-sum {
 .md-search:focus-within {
   border-color: var(--text);
 }
+
+/* ---------- Ricerca che capisce ---------- */
+.sq-sug {
+  display: flex;
+  flex-direction: column;
+  margin: -2px 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+  animation: sq-in 0.18s var(--ease);
+}
+@keyframes sq-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.sq-sug button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.95rem;
+  text-align: left;
+}
+.sq-sug button:first-child {
+  border-top: 0;
+}
+.sq-sug button:active {
+  background: var(--surface-2);
+}
+.sq-sug b {
+  font-weight: 700;
+}
+.sq-sug em {
+  flex: none;
+  font-style: normal;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.sq-k {
+  color: var(--muted);
+}
+.sq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.sq-chip {
+  gap: 6px;
+}
+.sq-chip svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-sug {
+    animation: none;
+  }
+}
+
+/* ---------- Riconoscimento nuovo ---------- */
+.dn-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--screen);
+  color: #ecece8;
+}
+.dn-box p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #b5b9bf;
+}
+.dn-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.dn-h b {
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+.dn-rec {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #1f3a2a;
+  color: #8fd19e;
+  font-size: 0.75rem;
+}
+.dn-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.dn-bar {
+  height: 6px;
+  border-radius: 9px;
+  background: #2a2d33;
+  overflow: hidden;
+}
+.dn-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: #e9b02a;
+  transition: width 0.25s var(--ease);
+}
+.dn-box p.dn-s {
+  font-size: 0.8rem;
+  color: #8d9198;
+}
+.dn-box p.dn-err {
+  color: #f2b56b;
+}
+.btn.gold {
+  background: #e9b02a;
+  color: #0b0c0e;
+}
+.dn-box .dn-no {
+  background: transparent;
+  color: #ecece8;
+  border-color: #3a3d44;
+}
+.dn-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 16px;
+  padding: 4px 2px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+.dn-line svg {
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+}
+.dn-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.dn-dot.on {
+  background: var(--ok);
+}
+.dn-tag {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.dn-sim {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: stretch;
+  max-width: 220px;
+}
+.dn-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.dn-track i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--faint);
+}
+.dn-sim.hi .dn-track i {
+  background: var(--ok);
+}
+.dn-sim b {
+  flex: none;
+  min-width: 36px;
+  text-align: right;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.dn-sim.hi b {
+  color: var(--ok);
+}
+.rs-list {
+  margin-bottom: 18px;
+}
+.rs-list .tag.ok {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+  font-size: 0.75rem;
+}
+.rs-p {
+  margin: 0 0 10px;
+}
+.rs-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 420px) {
+  .rs-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.rs-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.rs-actions {
+  margin-top: 12px;
+}

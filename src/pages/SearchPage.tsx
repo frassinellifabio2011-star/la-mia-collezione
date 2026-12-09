@@ -1,18 +1,19 @@
 import { FeatureMap } from '../components/FeatureMap'
 import { cameoSearch, useCameo } from '../lib/cameo'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, ChevronRight, Library, Loader2, Brush, ScanSearch } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, Library, Loader2, Brush, ScanSearch, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { db, type CardRec } from '../db'
 import { CardImage, type CardLike } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx, SearchInput } from '../components/common'
 import { Photo } from '../components/Photo'
+import { applySuggestion, parseSmart, suggest, withoutPart } from '../lib/smartQuery'
 import { UniqueSheet } from '../components/UniqueSheet'
 import { MovieSheet } from '../components/MovieSheet'
 import { FORMAT_LABEL } from '../lib/movies'
-import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
+import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit, searchSmart, nameStats, knownArtists } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { KIND_LABEL } from '../lib/uniques'
 import { findPlaces } from '../lib/places'
@@ -42,16 +43,27 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams()
   const [text, setText] = useState(params.get('q') ?? '')
   const [scope, setScope] = useState<Scope>('all')
-  const q = useDebounced(text.trim())
+  // filtri capiti dal testo ("chari rev sotto 5"): il resto è il nome da cercare
+  const smart = useMemo(() => parseSmart(text), [text])
+  const full = useDebounced(text.trim())
+  const q = useDebounced(smart.name.trim())
+  const artistPart = smart.parts.find((p) => p.f.kind === 'artist')
+  const cardParts = smart.parts.filter((p) => p.f.kind !== 'artist')
+  const filtered = cardParts.length > 0
+  const partsKey = cardParts.map((p) => p.label).join('|')
+  const stats = useLiveQuery(() => nameStats(), [])
+  const sugg = useMemo(() => (stats ? suggest(text, stats, knownArtists()) : []), [text, stats])
   const [online, setOnline] = useState<Online>({ q: '' })
   const [openCard, setOpenCard] = useState<string>()
   const [openUnique, setOpenUnique] = useState<string>()
   const [openMovie, setOpenMovie] = useState<string>()
   const [opening, setOpening] = useState<string>()
 
-  useEffect(() => setParams(q ? { q } : {}, { replace: true }), [q, setParams])
+  useEffect(() => setParams(full ? { q: full } : {}, { replace: true }), [full, setParams])
 
-  const local = useLiveQuery(() => (q.length >= 2 ? searchLocal(q) : undefined), [q])
+  const local = useLiveQuery(() => (q.length >= 2 && !filtered ? searchLocal(q) : undefined), [q, filtered])
+  // con i filtri: carte tue e carte dei set sul telefono (che hanno il prezzo)
+  const smartRes = useLiveQuery(() => (filtered ? searchSmart(q, cardParts) : undefined), [q, partsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const places = findPlaces(q)
   const binders = useLiveQuery(
     async () => (q.length >= 2 ? (await db.binders.toArray()).filter((b) => b.name.toLowerCase().includes(q.toLowerCase())) : []),
@@ -62,7 +74,7 @@ export function SearchPage() {
 
   // ricerca online (Pokémon in italiano + Magic), in parallelo
   useEffect(() => {
-    if (q.length < 3) return
+    if (q.length < 3 || filtered) return
     let alive = true
     Promise.allSettled([searchPokemon(q), searchMagic(q)]).then(([p, m]) => {
       if (!alive) return
@@ -76,8 +88,8 @@ export function SearchPage() {
     return () => {
       alive = false
     }
-  }, [q])
-  const loadingOnline = q.length >= 3 && online.q !== q
+  }, [q, filtered])
+  const loadingOnline = q.length >= 3 && !filtered && online.q !== q
 
   const openHit = async (hit: SearchHit) => {
     setOpening(hit.key)
@@ -117,8 +129,12 @@ export function SearchPage() {
     )
   }
 
-  const pokemon = online.q === q ? online.pokemon ?? [] : []
-  const magic = online.q === q ? online.magic ?? [] : []
+  const pokemon = online.q === q && !filtered ? (online.pokemon ?? []) : []
+  const magic = online.q === q && !filtered ? (online.magic ?? []) : []
+  const pick = (t: string) => {
+    setText(t)
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.search-head input')?.focus())
+  }
   const cameo = useCameo()
   const cameoHit = cameoSearch(cameo, text)
   const mineCount = (local?.mine.length ?? 0) + (local?.uniques.length ?? 0) + (local?.movies.length ?? 0)
@@ -131,9 +147,40 @@ export function SearchPage() {
         </button>
         <SearchInput value={text} onChange={setText} placeholder="Cerca carte, film, raccoglitori, funzioni…" autoFocus />
       </div>
-      <Link className="artist-link" to={text.trim().length > 1 ? `/illustratori?nome=${encodeURIComponent(text.trim())}` : '/illustratori'} style={{ margin: '0 0 10px' }}>
-        <Brush /> Cerca per illustratore{text.trim().length > 1 ? `: "${text.trim()}"` : ''}
-      </Link>
+      {sugg.length > 0 && (
+        <div className="sq-sug" role="listbox" aria-label="Suggerimenti">
+          {sugg.map((g) => (
+            <button key={g.kind + g.text} role="option" aria-selected="false" onClick={() => pick(applySuggestion(text, g))}>
+              <span>
+                {g.kind === 'artist' && <span className="sq-k">illustratore </span>}
+                <b>{g.text.slice(0, g.head)}</b>
+                {g.text.slice(g.head)}
+              </span>
+              <em>{g.kind === 'artist' ? 'illustratore' : `${g.n} ${g.n === 1 ? 'carta' : 'carte'}${g.mine ? ` · ${g.mine} tue` : ''}`}</em>
+            </button>
+          ))}
+        </div>
+      )}
+      {smart.parts.length > 0 && (
+        <div className="sq-chips" aria-label="Filtri capiti dal testo">
+          <span className="muted small">Ho capito:</span>
+          {smart.parts.map((p) => (
+            <button key={p.label} className="chip active sq-chip" onClick={() => pick(withoutPart(smart, p))} aria-label={`Togli il filtro ${p.label}`}>
+              {p.label}
+              <X aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
+      {artistPart ? (
+        <Link className="artist-link" to={`/illustratori?nome=${encodeURIComponent((artistPart.f as { name: string }).name)}`} style={{ margin: '0 0 10px' }}>
+          <Brush /> Apri le carte di {(artistPart.f as { name: string }).name}
+        </Link>
+      ) : (
+        <Link className="artist-link" to={text.trim().length > 1 ? `/illustratori?nome=${encodeURIComponent(text.trim())}` : '/illustratori'} style={{ margin: '0 0 10px' }}>
+          <Brush /> Cerca per illustratore{text.trim().length > 1 ? `: "${text.trim()}"` : ''}
+        </Link>
+      )}
 
       {cameoHit && (
         <Link className="artist-link" to={`/compare/${cameoHit.dex}`} style={{ margin: '0 0 10px' }}>
@@ -180,7 +227,36 @@ export function SearchPage() {
         </nav>
       )}
 
-      {q.length < 2 && (
+      {filtered && smartRes && (
+        <>
+          {smartRes.mine.length > 0 && (
+            <section className="section">
+              <div className="section-head">
+                <h2>Nella tua collezione</h2>
+                <span className="muted small num">{smartRes.mine.length}</span>
+              </div>
+              <div className="mini-grid">
+                {smartRes.mine.map((c, i) => tile({ ...c, setName: smartRes.setNames.get(c.setKey) }, () => setOpenCard(c.key), priceFor(c, smartRes.variant), i))}
+              </div>
+            </section>
+          )}
+          {smartRes.others.length > 0 && (
+            <section className="section">
+              <div className="section-head">
+                <h2>Nei set sul telefono</h2>
+                <span className="muted small num">{smartRes.others.length}</span>
+              </div>
+              <div className="mini-grid">
+                {smartRes.others.map((c, i) => tile({ ...c, setName: smartRes.setNames.get(c.setKey) }, () => setOpenCard(c.key), priceFor(c, smartRes.variant), i))}
+              </div>
+            </section>
+          )}
+          {!smartRes.mine.length && !smartRes.others.length && <p className="muted center">Nessuna carta con questi filtri.</p>}
+          <p className="muted small search-tip">Con i filtri cerco tra le tue carte e nei set già scaricati sul telefono, perché lì ci sono i prezzi. Tocca un filtro per toglierlo.</p>
+        </>
+      )}
+
+      {q.length < 2 && !filtered && (
         <>
           <p className="muted small search-tip">Scrivi una carta, un film, un raccoglitore o quello che vuoi fare. Oppure scegli da qui:</p>
           <FeatureMap compact />
@@ -268,7 +344,7 @@ export function SearchPage() {
         </section>
       )}
 
-      {q.length >= 3 && !loadingOnline && !online.error && pokemon.length + magic.length + mineCount === 0 && (
+      {q.length >= 3 && !filtered && !loadingOnline && !online.error && pokemon.length + magic.length + mineCount === 0 && (
         <p className="muted center">Nessuna carta trovata per “{q}”.</p>
       )}
 

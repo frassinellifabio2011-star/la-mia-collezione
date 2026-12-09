@@ -39,15 +39,15 @@ interface CardBox {
 const ART = { x: 0.1, y: 0.11, w: 0.8, h: 0.42 }
 
 /** Disegna la zona del disegno della carta (anche inclinata) su una tela w×h */
-function artCanvas(src: CanvasImageSource, box: CardBox, w: number, h: number) {
+function artCanvas(src: CanvasImageSource, box: CardBox, w: number, h: number, art = ART) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   const ctx = c.getContext('2d', { willReadFrequently: true })!
   ctx.imageSmoothingQuality = 'high'
-  const ax = -box.w / 2 + ART.x * box.w
-  const ay = -box.h / 2 + ART.y * box.h
-  ctx.scale(w / (ART.w * box.w), h / (ART.h * box.h))
+  const ax = -box.w / 2 + art.x * box.w
+  const ay = -box.h / 2 + art.y * box.h
+  ctx.scale(w / (art.w * box.w), h / (art.h * box.h))
   ctx.translate(-ax, -ay)
   ctx.rotate(-box.a)
   ctx.translate(-box.cx, -box.cy)
@@ -237,6 +237,27 @@ export async function cardTextRegions(
   return out
 }
 
+/** Per il riconoscimento nuovo: il disegno della carta trovata nella foto (o, se non la trova, una carta 63:88 al centro) */
+export async function photoArt(file: Blob, art: { x: number; y: number; w: number; h: number }, w: number, h: number): Promise<{ px: Uint8ClampedArray; found: boolean }> {
+  const bmp = await createImageBitmap(file)
+  try {
+    const found = findCard(bmp)
+    let box = found
+    if (!box) {
+      let cw = bmp.width * 0.85
+      let ch = cw * (88 / 63)
+      if (ch > bmp.height * 0.85) {
+        ch = bmp.height * 0.85
+        cw = ch * (63 / 88)
+      }
+      box = { cx: bmp.width / 2, cy: bmp.height / 2, a: 0, w: cw, h: ch }
+    }
+    return { px: artCanvas(bmp, box, w, h, art), found: !!found }
+  } finally {
+    bmp.close()
+  }
+}
+
 /** Impronte della foto: la carta trovata (con piccoli spostamenti e scale) più tre ritagli centrali di riserva */
 const photoMemo = new WeakMap<Blob, Promise<Print[]>>()
 /** Impronte della foto, calcolate una volta sola per foto */
@@ -335,6 +356,10 @@ let learned: Record<string, Print[]> | undefined
 async function getLearned() {
   learned ??= (await getMeta<Record<string, Print[]>>(USER_KEY)) ?? {}
   return learned
+}
+/** Dopo aver tolto delle foto imparate: rilegge la prossima volta */
+export function resetLearned() {
+  learned = undefined
 }
 /** Ricorda la foto come esempio di questa carta (al massimo 3 esempi per carta) */
 export async function rememberLook(file: Blob, cardKey: string) {

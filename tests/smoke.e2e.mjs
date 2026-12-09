@@ -412,6 +412,40 @@ await step('Etichette NFC: lettore, conteggio degli usi e scatola', async () => 
   await noCrash()
 })
 
+await step('Riconoscimento nuovo: invito e impostazioni (senza scaricare)', async () => {
+  await page.goto(BASE + '#/riconosci')
+  await expectVisible('.dn-box:has-text("Riconoscimento nuovo")')
+  await expectVisible('.dn-box button:has-text("Scarica")')
+  await page.click('.dn-box button:has-text("No, grazie")')
+  await expectVisible('.dn-line:has-text("Riconoscimento di prima")')
+  await page.click('.dn-line')
+  await expectVisible('h1:has-text("Riconoscimento")')
+  await expectVisible('.rs-list:has-text("Impara dalle mie correzioni")')
+  await expectVisible('h2:has-text("Foto imparate")')
+  await noCrash()
+})
+
+await step('Ricerca: suggerisce il nome e capisce i filtri', async () => {
+  const name = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['owned', 'cards']); t.objectStore('owned').getAll().onsuccess = (e) => { const o = e.target.result.find((x) => x.total > 0); t.objectStore('cards').get(o.cardKey).onsuccess = (e2) => res(e2.target.result.name) } } }))
+  await go('/cerca')
+  const w0 = name.split(' ')[0]
+  const head = w0.slice(0, Math.max(2, Math.min(3, w0.length - 1)))
+  await page.fill('.search-head input', head)
+  await expectVisible('.sq-sug button')
+  await page.locator('.sq-sug button').first().click()
+  const v = await page.inputValue('.search-head input')
+  if (v.trim().length <= head.length) throw new Error('il suggerimento non completa: ' + v)
+  await page.fill('.search-head input', name + ' sotto 100000')
+  await expectVisible('.sq-chips:has-text("sotto")')
+  await expectVisible('.section:has-text("Nella tua collezione") .mini-card, p:has-text("Nessuna carta con questi filtri")')
+  await page.click('.sq-chip')
+  const after = await page.inputValue('.search-head input')
+  if (after.includes('sotto')) throw new Error('il filtro non si toglie')
+  await page.fill('.search-head input', 'doppie mi mancano')
+  await expectVisible('.sq-chips:has-text("mi mancano")')
+  await noCrash()
+})
+
 await step('Fiera: la lista preparata compare con le spunte', async () => {
   await page.evaluate(() =>
     localStorage.setItem('fair-list', JSON.stringify({ at: Date.now(), budget: 50, items: [{ key: 'pokemon:x-1', name: 'Carta da cercare', num: '1', setName: 'Prova', max: 4.5, why: 'chiude Prova', kind: 'chiude' }] })),

@@ -1,8 +1,10 @@
 // Ricerca di una carta in tutti i set: prima nella collezione, poi online.
-import { db, type CardRec, type Game, type OwnedRec, type UniqueRec } from '../db'
+import { db, type CardRec, type Game, type OwnedRec, type UniqueRec, type Variant } from '../db'
 import { ensureSetList, loadSetCards } from './catalog'
 import { fuzzyMatches, parseQuery, scoreText } from './fuzzy'
 import { isPocketSetId } from '../sources/pokemon'
+import { passes, type NameStat, type SmartPart } from './smartQuery'
+import { priceFor } from './value'
 
 export interface SearchHit {
   key: string // stessa chiave che avrà la carta nel database
@@ -135,6 +137,64 @@ export async function prepareHit(hit: SearchHit) {
 
 export async function ownedMap(): Promise<Map<string, OwnedRec>> {
   return new Map((await db.owned.toArray()).map((o) => [o.cardKey, o]))
+}
+
+/** Ricerca con i filtri capiti dal testo (prezzo, reverse, le mie, mi mancano, doppie): carte tue e carte dei set
+ *  già sul telefono, che hanno il prezzo. Il nome può mancare ("doppie sotto 1"): allora guarda tutte le tue. */
+export async function searchSmart(name: string, parts: SmartPart[], max = 120) {
+  const pq = parseQuery(name)
+  const hasName = pq.raw.length >= 2
+  const owned = new Map((await db.owned.toArray()).map((o) => [o.cardKey, o]))
+  const sets = new Map((await db.sets.toArray()).map((s) => [s.key, s]))
+  const variant = (parts.find((p) => p.f.kind === 'variant')?.f as { v: Variant } | undefined)?.v
+  const ok = (c: CardRec) => passes(parts, c, owned.get(c.key), (v) => priceFor(c, v as Variant))
+  const onlyMine = parts.some((p) => p.f.kind === 'mine' || p.f.kind === 'dupes')
+  const scored: { c: CardRec; s: number }[] = []
+  const look = (c: CardRec) => {
+    if (c.game === 'custom' && !owned.get(c.key)?.total) return
+    const set = sets.get(c.setKey)
+    const s = hasName ? Math.max(scoreText(pq, c.name, c.num, set?.official), scoreText(pq, `${c.name} ${set?.name ?? ''} ${set?.code ?? ''}`, c.num, set?.official) * 0.9) : 1
+    if (s > 0 && ok(c)) scored.push({ c, s })
+  }
+  if (!hasName || onlyMine) {
+    const mineCards = (await db.cards.bulkGet([...owned.values()].filter((o) => o.total > 0).map((o) => o.cardKey))).filter(Boolean) as CardRec[]
+    mineCards.forEach(look)
+  } else await db.cards.each(look)
+  // prima il nome, poi il prezzo (dal più alto se cerchi "sopra", dal più basso se cerchi "sotto")
+  const desc = parts.some((p) => p.f.kind === 'min')
+  const price = (c: CardRec) => priceFor(c, variant ?? 'normal') ?? 0
+  scored.sort((a, b) => b.s - a.s || (desc ? price(b.c) - price(a.c) : price(a.c) - price(b.c)))
+  const list = scored.map((r) => r.c)
+  const mine = list.filter((c) => (owned.get(c.key)?.total ?? 0) > 0).slice(0, max)
+  const others = onlyMine ? [] : list.filter((c) => !((owned.get(c.key)?.total ?? 0) > 0)).slice(0, max)
+  const setNames = new Map([...mine, ...others].map((c) => [c.setKey, sets.get(c.setKey)?.name ?? '']))
+  return { mine, others, setNames, variant }
+}
+
+/** Nomi delle carte sul telefono, con quante ne hai: per suggerire come finire la parola */
+let statsCache: { at: number; list: NameStat[] } | undefined
+export async function nameStats(): Promise<NameStat[]> {
+  if (statsCache && Date.now() - statsCache.at < 60_000) return statsCache.list
+  const owned = new Map((await db.owned.toArray()).map((o) => [o.cardKey, o.total]))
+  const m = new Map<string, NameStat>()
+  await db.cards.each((c) => {
+    const k = c.name.toLowerCase()
+    const s = m.get(k) ?? { name: c.name, n: 0, mine: 0 }
+    s.n++
+    if ((owned.get(c.key) ?? 0) > 0) s.mine++
+    m.set(k, s)
+  })
+  statsCache = { at: Date.now(), list: [...m.values()] }
+  return statsCache.list
+}
+
+/** Illustratori già scaricati dalla pagina Illustratori (se non ci sei mai stato, la lista è vuota) */
+export function knownArtists(): string[] {
+  try {
+    return (JSON.parse(localStorage.getItem('tcgdex-illustrators') ?? 'null') as { list: string[] } | null)?.list ?? []
+  } catch {
+    return []
+  }
 }
 
 /** Senza rete: cerca in tutte le carte dei set già scaricati sul telefono (non solo in quelle che hai) */

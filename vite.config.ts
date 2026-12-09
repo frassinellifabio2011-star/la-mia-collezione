@@ -37,7 +37,7 @@ export default defineConfig({
       workbox: {
         // notifiche ad app chiusa
         importScripts: ['push-sw.js'],
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,webmanifest,woff2}'],
         // dei font teniamo offline solo l'alfabeto latino (le altre lingue non servono)
         globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
         runtimeCaching: [
