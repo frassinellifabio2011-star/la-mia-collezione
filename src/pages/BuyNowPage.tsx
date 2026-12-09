@@ -55,7 +55,7 @@ function itemOf(c: CardRec, set: SetRec | undefined, rate: number): Item | undef
   if (!(eur > 0)) return undefined
   const v = cardV2(c.apiId, eur)
   if (v?.verdict !== 'compra') return undefined
-  return { key: c.key, card: c, setName: set?.name ?? '', why: v.reasons[0] ? cap(v.reasons[0].title) : '', p: h.buy, eur, approx: !own, target: v.target, inDb: true }
+  return { key: c.key, card: c, setName: set?.name ?? '', why: v.why?.up[0] ? cap(v.why.up[0].title) : v.reasons[0] ? cap(v.reasons[0].title) : '', p: h.buy, eur, approx: !own, target: v.target, inDb: true }
 }
 
 export function BuyNowPage() {

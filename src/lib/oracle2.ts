@@ -8,6 +8,7 @@
 // (allenato solo sul passato, controllato sulle settimane dopo) dice quante volte ci prende davvero.
 
 import type { BuyInfo } from './oracle2Buy.ts'
+import type { SigTable } from './oracle2Signals.ts'
 
 export type Cls2 = 'base' | 'doppia' | 'ultra' | 'ir' | 'sir' | 'iper'
 export const HORIZONS = [4, 8, 13] as const // settimane
@@ -190,6 +191,9 @@ export interface Model2 {
   from?: string // prima settimana dello storico
   tests?: number
   setM: Record<string, number> // andamento recente di ogni set (per l'app)
+  sig?: SigTable // motivi: quante carte nella stessa situazione sono poi salite o scese
+  sx?: Record<string, [m13: number, ageW: number]> // per ogni set: andamento a 3 mesi ed età (settimane)
+  sinceNewW?: number // settimane dall'uscita del set più recente
   buy?: BuyInfo // segnale "compra adesso" (alberi di decisione) e come è andato nella verifica, per famiglia
 }
 

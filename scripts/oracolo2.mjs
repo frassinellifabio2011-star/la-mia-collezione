@@ -5,6 +5,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { cls2, contrib2, feat2, fit2, HORIZONS, judge2, numKey, pred2, verdict2 } from '../src/lib/oracle2.ts'
 import { buyProb, buyStat, trainBuy } from '../src/lib/oracle2Buy.ts'
+import { SIG_DOWN, SIG_UP, signals } from '../src/lib/oracle2Signals.ts'
 
 const DIR = (process.env.OUT || 'dati') + '/storico'
 const WEEK = 7 * 86400000
@@ -189,6 +190,53 @@ for (const s of sets) {
     }
   }
 }
+// ---------- motivi: per ogni situazione, quante carte sono poi salite o scese (13 settimane dopo) ----------
+const ageOf = (s, w) => (s.rel ? (ms(weeks[w]) - ms(s.rel)) / WEEK : 104)
+const sigIn = (s, c, w) => {
+  const now = c.p[w]
+  return {
+    p: c.p.slice(Math.max(0, w - 55), w + 1),
+    ageW: ageOf(s, w),
+    setM13: s.m13[w],
+    sinceNewW: sinceNew[w],
+    rankIn: s.cards.filter((x) => x.p[w] > now).length / Math.max(1, s.priced[w]),
+  }
+}
+const sig = { base: {}, s: {} }
+{
+  let seedS = 5
+  const rndS = () => ((seedS = (seedS * 16807) % 2147483647) / 2147483647)
+  const SAMPLE_S = Number(process.env.CAMPIONE_MOTIVI || 0.3)
+  const add = (r, k, up, down) => {
+    const x = (r[k] ??= [0, 0, 0])
+    x[0]++
+    x[1] += up
+    x[2] += down
+  }
+  for (const s of sets)
+    for (const c of s.cards)
+      for (let w = 13; w < W - 13; w++) {
+        if (!(c.p[w] >= MIN_PRICE) || rndS() > SAMPLE_S || ageOf(s, w) < 0) continue
+        const v = near(c.p, w + 13)
+        if (!(v > 0)) continue
+        const up = v / c.p[w] >= SIG_UP ? 1 : 0
+        const down = v / c.p[w] <= SIG_DOWN ? 1 : 0
+        add(sig.base, 'all', up, down)
+        add(sig.base, c.cls, up, down)
+        for (const id of Object.keys(signals(sigIn(s, c, w)))) {
+          const r = (sig.s[id] ??= {})
+          add(r, 'all', up, down)
+          add(r, c.cls, up, down)
+        }
+      }
+  const b = sig.base.all
+  console.log(`Motivi: ${b[0]} casi, di solito salgono ${Math.round((b[1] / b[0]) * 100)}% e scendono ${Math.round((b[2] / b[0]) * 100)}%`)
+  for (const [id, r] of Object.entries(sig.s)) {
+    const x = r.all
+    console.log(`  ${id}: ${x[0]} casi, salite ${Math.round((x[1] / x[0]) * 100)}%, scese ${Math.round((x[2] / x[0]) * 100)}%`)
+  }
+}
+
 /** Gli indizi del modello "compra": quelli dell'Oracolo più forma del grafico e posto della carta nel set */
 function featBuy(s, c, w) {
   const base = featAt(s, c, w)
@@ -259,6 +307,7 @@ if (EXB.length >= 20000) {
 // ---------- modello finale e previsioni di oggi, nel file di ogni set ----------
 const final = Object.fromEntries(HORIZONS.map((h, hi) => [h, fitH(ex, hi)]))
 const setM = {}
+const sx = {} // per ogni set: andamento a 3 mesi ed età oggi (per i motivi nell'app)
 let predicted = 0
 const toBuy = [] // carte che oggi conviene comprare, da tutti i set (per la pagina "Da comprare ora")
 const pctW = (x) => Math.round(Math.abs(Math.expm1(x)) * 100)
@@ -285,6 +334,7 @@ function whyBuy(s, c, w) {
 for (const s of sets) {
   const w = W - 1
   setM[s.id] = r3(s.m[w])
+  sx[s.id] = [r3(s.m13[w]), Math.round(ageOf(s, w))]
   const f = {}
   for (const c of s.cards) {
     const ft = featAt(s, c, w) ?? (c.p[w - 1] ? featAt(s, { ...c, p: [...c.p.slice(0, w), c.p[w - 1]] }, w) : undefined)
@@ -307,32 +357,41 @@ for (const s of sets) {
   s.raw.at = weeks[W - 1]
   await writeFile(`${DIR}/set/${s.file}`, JSON.stringify(s.raw))
 }
-const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM, ...(buy ? { buy } : {}) }
+const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM, sig, sx, sinceNewW: Math.round(sinceNew[W - 1]), ...(buy ? { buy } : {}) }
 await writeFile(DIR + '/modello.json', JSON.stringify(model))
 
 // ---------- "Da comprare ora": le più probabili, con nome e immagine (TCGdex, prima in italiano) ----------
 toBuy.sort((a, b) => b.p - a.p || b.usd - a.usd)
 const best = toBuy.slice(0, 150)
 const cat = {}
-async function setCards(id) {
-  for (const lang of ['it', 'en'])
+/** JSON da TCGdex, con tre tentativi (di notte la rete a volte si blocca per qualche secondo) */
+async function tcgdex(path) {
+  for (let k = 0; k < 3; k++) {
     try {
-      const r = await fetch(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(id)}`)
-      if (!r.ok) continue
-      const j = await r.json()
-      if (!j?.cards?.length) continue
-      return { name: j.name, cards: new Map(j.cards.map((c) => [numKey(c.localId), c])) }
+      const r = await fetch(`https://api.tcgdex.net/v2/${path}`)
+      if (r.status === 404) return undefined
+      if (r.ok) return await r.json()
     } catch {
-      /* riprova con l'inglese */
+      /* riprova */
     }
+    await new Promise((ok) => setTimeout(ok, 2000 * (k + 1)))
+  }
+  return undefined
+}
+async function setCards(id) {
+  for (const lang of ['it', 'en']) {
+    const j = await tcgdex(`${lang}/sets/${encodeURIComponent(id)}`)
+    if (j?.cards?.length) return { name: j.name, cards: new Map(j.cards.map((c) => [numKey(c.localId), c])) }
+  }
   return undefined
 }
 for (const id of new Set(best.map((x) => x.set))) cat[id] = await setCards(id)
+const missing = Object.values(cat).filter((x) => !x).length
+if (missing) console.log(`Oracolo 2: ${missing} set senza nomi da TCGdex`)
 // prezzo Cardmarket di oggi (versione normale, come nell'app): la tendenza, se non è saltata rispetto alla media del mese
 async function cmEur(id) {
   try {
-    const r = await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(id)}`)
-    const cm = r.ok ? (await r.json())?.pricing?.cardmarket : undefined
+    const cm = (await tcgdex(`en/cards/${encodeURIComponent(id)}`))?.pricing?.cardmarket
     if (!cm) return undefined
     const ref = cm.avg30 ?? cm.avg7
     const t = cm.trend

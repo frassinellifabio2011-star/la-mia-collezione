@@ -13106,3 +13106,105 @@ button.lp-row:active {
   margin-top: 14px;
   line-height: 1.45;
 }
+
+/* --- Oracolo: motivi controllati sul passato --- */
+.o2w-g {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.o2w-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.o2w-h svg {
+  width: 18px;
+  height: 18px;
+}
+.o2w-su .o2w-h {
+  color: var(--ok);
+}
+.o2w-giu .o2w-h {
+  color: var(--signal);
+}
+.o2w-weak .o2w-h {
+  color: var(--muted);
+}
+.o2w-r {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.o2w-r:first-child {
+  border-top: 0;
+}
+.o2w-bars {
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr) 2em;
+  gap: 6px 8px;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.o2w-bars b {
+  font-weight: 600;
+  text-align: right;
+}
+.o2w-bars .num:last-child {
+  text-align: right;
+}
+.o2w-su .o2w-bars b {
+  color: var(--ok);
+}
+.o2w-giu .o2w-bars b {
+  color: var(--signal);
+}
+.o2w-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.o2w-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transform-origin: left;
+  animation: o2w-grow 0.7s var(--slow) both;
+}
+.o2w-su .o2w-bar i {
+  background: var(--ok);
+}
+.o2w-giu .o2w-bar i {
+  background: var(--signal);
+}
+.o2w-bar.u i {
+  background: var(--faint) !important;
+}
+.o2w-n {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.o2w-foot {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+@keyframes o2w-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .o2w-bar i {
+    animation: none;
+  }
+}

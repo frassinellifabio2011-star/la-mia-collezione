@@ -103,6 +103,7 @@ export interface CardHist2 {
   cls: Cls2
   rarity?: string
   setId: string
+  rankIn?: number // quota di carte del set (con un prezzo) più care di questa: 0 = la più cara
   buy?: number // probabilità che comprare oggi sia giusto (solo per le carte dove il segnale funziona)
   lastYear?: number // come si è mosso il set nello stesso periodo dell'anno scorso (13 settimane)
 }
@@ -139,7 +140,23 @@ export function cardHist2(apiId: string): CardHist2 | undefined {
   const why: [number, number][] = []
   for (let i = 0; i + 1 < f[3].length; i += 2) why.push([f[3][i], f[3][i + 1]])
   const r = s.r[key]
-  return { model, weeks: s.d, usd: s.c[key], pred: [f[0], f[1], f[2]], why, cls: cls2(r), rarity: r, setId: id.set, buy: typeof f[4] === 'number' ? f[4] : undefined, lastYear: lastYearOf(id.set, s) }
+  // posto della carta nel set, con gli ultimi prezzi (stesse regole del conto sul passato: carte da almeno 1 $)
+  const lastOf = (arr: (number | null)[]) => arr[arr.length - 1]
+  const now = lastOf(s.c[key])
+  let rankIn: number | undefined
+  if (now && now >= 1) {
+    let priced = 0
+    let above = 0
+    for (const arr of Object.values(s.c)) {
+      const v = lastOf(arr)
+      if (v && v >= 1) {
+        priced++
+        if (v > now) above++
+      }
+    }
+    rankIn = above / Math.max(1, priced)
+  }
+  return { model, weeks: s.d, usd: s.c[key], pred: [f[0], f[1], f[2]], why, cls: cls2(r), rarity: r, setId: id.set, rankIn, buy: typeof f[4] === 'number' ? f[4] : undefined, lastYear: lastYearOf(id.set, s) }
 }
 
 export const HORIZON_DAYS = HORIZONS.map((h) => h * 7)

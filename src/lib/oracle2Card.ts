@@ -2,6 +2,7 @@
 // grafico (passato + futuro), verdetto, prezzo obiettivo, tre motivi in parole semplici e la pagella.
 import { cardHist2, type CardHist2 } from './oracle2Data'
 import { HORIZONS, verdict2, type Cls2, type Verdict2 } from './oracle2'
+import { sigEffect, signals } from './oracle2Signals'
 
 const DAY = 86400000
 export interface Reason {
@@ -10,6 +11,23 @@ export interface Reason {
   text: string
   w: number // forza, per l'ordine
 }
+/** Un motivo controllato sul passato: quante carte nella stessa situazione sono salite (o scese) 3 mesi dopo */
+export interface SigReason {
+  id: string
+  title: string
+  text: string
+  share: number // salite (per i motivi "su") o scese (per i motivi "giù"), da 0 a 1
+  usual: number // lo stesso, di solito
+  n: number // casi veri contati
+  lift: number
+  other?: { share: number; usual: number } // l'altra direzione (scese per i motivi "su", salite per i "giù"), se cambia anche quella
+}
+export interface Why {
+  up: SigReason[]
+  down: SigReason[]
+  weak: { title: string; text: string }[] // motivi che sembrano contare ma in passato non hanno cambiato niente, o fatti non verificati
+}
+
 export interface V2Info {
   past: { d: string; p: number }[] // prezzo in euro dell'ultimo anno (una misura a settimana)
   curve: { t: number; e: number; lo: number; hi: number }[] // giorni da oggi
@@ -18,6 +36,7 @@ export interface V2Info {
   targetDays: number
   headline: string // "probabilmente sotto 6,50 € entro febbraio"
   reasons: Reason[]
+  why?: Why // motivi controllati sul passato (quando il modello ha il conteggio)
   right?: [number, number] // verdetti giusti nella verifica, per carte come questa
   weeks: number
   active: boolean // la previsione ha superato la verifica (altrimenti solo fatti e prezzo obiettivo)
@@ -96,6 +115,69 @@ function facts(h: CardHist2, eurNow: number, k: number, deckShare?: number): Rea
   return out.sort((a, b) => b.w - a.w)
 }
 
+const pctS = (x: number) => `${Math.round(Math.abs(x) * 100)}%`
+/** Titolo del motivo con i numeri della carta */
+function sigTitle(id: string, v: number): string | undefined {
+  switch (id) {
+    case 'su1m': return `Nell’ultimo mese è salita del ${pctS(v)}`
+    case 'giu1m': return `Nell’ultimo mese è scesa del ${pctS(v)}`
+    case 'su3m': return `Negli ultimi 3 mesi è salita del ${pctS(v)}`
+    case 'giu3m': return `Negli ultimi 3 mesi è scesa del ${pctS(v)}`
+    case 'sottoMax': return `È il ${pctS(v)} sotto il suo massimo di 3 mesi`
+    case 'fermo': return 'Prezzo fermo da 3 mesi'
+    case 'alMax': return 'È al prezzo più alto dell’anno'
+    case 'alMin': return 'È al prezzo più basso dell’anno'
+    case 'pianoSu': return `Sale piano da 6 mesi (+${pctS(v)})`
+    case 'setSu': return `Tutto il set sta salendo (+${pctS(v)} in 3 mesi)`
+    case 'setGiu': return `Tutto il set sta scendendo (−${pctS(v)} in 3 mesi)`
+    case 'nuovo': return 'Il set è uscito da meno di 3 mesi'
+    case 'giovane': return 'Il set è uscito meno di un anno fa'
+    case 'vecchio': return 'Il set ha più di 5 anni'
+    case 'eta1': return 'Il set ha tra 1 e 2 anni'
+    case 'eta2': return 'Il set ha tra 2 e 5 anni'
+    case 'instabile': return `Prezzo molto instabile (fino al ${pctS(v)} di differenza in 3 mesi)`
+    case 'economica': return 'Costa pochi euro'
+    case 'costosa': return 'È una carta costosa'
+    case 'nuovoSet': return 'È appena uscito un set nuovo'
+    case 'regina': return 'È tra le carte più care del set'
+  }
+  return undefined
+}
+
+/** Motivi della carta di oggi, ognuno con quello che è successo in passato a carte nella stessa situazione */
+function whyOf(h: CardHist2, deckShare?: number): Why | undefined {
+  const m = h.model
+  const sx = m.sx?.[h.setId]
+  if (!m.sig || !sx || h.rankIn == null) return undefined
+  const hits = signals({ p: h.usd, ageW: sx[1], setM13: sx[0], sinceNewW: m.sinceNewW ?? 52, rankIn: h.rankIn })
+  const up: SigReason[] = []
+  const down: SigReason[] = []
+  const weak: Why['weak'] = []
+  for (const [id, v] of Object.entries(hits)) {
+    const title = sigTitle(id, v)
+    if (!title) continue
+    const e = sigEffect(m.sig, id, h.cls)
+    if (!e) {
+      // contato sul passato ma senza effetto: lo diciamo, così nessuno ci conta (solo se i casi sono abbastanza)
+      if (m.sig.s[id]?.all?.[0] >= 300) weak.push({ title, text: 'Sembra un motivo, ma in passato dopo una situazione così le carte non hanno fatto né meglio né peggio del solito.' })
+      continue
+    }
+    const big = (a: number, b: number) => Math.abs(a - b) >= 0.04
+    if (e.dir === 'su')
+      up.push({ id, title, text: big(e.up, e.bUp) ? 'Carte nella stessa situazione sono salite più spesso del solito.' : 'Carte nella stessa situazione sono scese meno spesso del solito.', share: e.up, usual: e.bUp, n: e.n, lift: e.lift, other: big(e.down, e.bDown) ? { share: e.down, usual: e.bDown } : undefined })
+    else
+      down.push({ id, title, text: big(e.down, e.bDown) ? 'Carte nella stessa situazione sono scese più spesso del solito.' : 'Carte nella stessa situazione sono salite meno spesso del solito.', share: e.down, usual: e.bDown, n: e.n, lift: e.lift, other: big(e.up, e.bUp) ? { share: e.up, usual: e.bUp } : undefined })
+  }
+  if (deckShare != null)
+    weak.push({
+      title: deckShare >= 0.05 ? `Giocata nel ${pctS(deckShare)} dei mazzi da torneo` : 'Quasi mai usata nei tornei',
+      text: 'Un fatto vero, ma non ancora controllato sui prezzi passati.',
+    })
+  up.sort((a, b) => b.lift - a.lift)
+  down.sort((a, b) => a.lift - b.lift)
+  return { up: up.slice(0, 4), down: down.slice(0, 4), weak: weak.slice(0, 3) }
+}
+
 /** Informazioni dell'Oracolo 2 per una carta; eurNow = prezzo Cardmarket di oggi */
 export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Info | undefined {
   const h = cardHist2(apiId)
@@ -163,6 +245,7 @@ export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Inf
     targetDays,
     headline,
     reasons: facts(h, eurNow, k, deckShare).slice(0, 3),
+    why: whyOf(h, deckShare),
     right: buyRight ?? (pg && pg.n >= 100 ? [pg.right, pg.n] : undefined),
     weeks: m.weeks,
     active,

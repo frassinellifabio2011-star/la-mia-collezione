@@ -1,10 +1,10 @@
 // Oracolo 2 nella scheda carta: verdetto grande con prezzo obiettivo, grafico del prezzo vero dell'ultimo anno
 // che continua nella previsione (da toccare), avviso al prezzo obiettivo, pagella e tre motivi.
 import { useRef, useState, type PointerEvent } from 'react'
-import { Bell, BellRing, CalendarDays, Check, Layers, Minus, TrendingUp, Trophy } from 'lucide-react'
+import { Bell, BellRing, CalendarDays, Check, Layers, Minus, TrendingDown, TrendingUp, Trophy } from 'lucide-react'
 import type { CardRec } from '../db'
 import type { CardOracle } from '../lib/oracleData'
-import type { Reason, V2Info } from '../lib/oracle2Card'
+import type { Reason, SigReason, V2Info, Why } from '../lib/oracle2Card'
 import { showToast } from '../lib/toast'
 import { euro } from '../lib/value'
 import { addWish, updateWish, useWish, useWishlist } from '../lib/wishlist'
@@ -124,6 +124,81 @@ export function Reasons({ list }: { list: Reason[] }) {
   )
 }
 
+const pct100 = (x: number) => Math.round(x * 100)
+function WhyGroup({ dir, list }: { dir: 'su' | 'giu'; list: SigReason[] }) {
+  if (!list.length) return null
+  const I = dir === 'su' ? TrendingUp : TrendingDown
+  const word = dir === 'su' ? 'salite' : 'scese'
+  return (
+    <div className={`o2w-g o2w-${dir}`}>
+      <h3 className="o2w-h">
+        <I aria-hidden="true" />
+        {dir === 'su' ? 'Cosa la spinge su' : 'Cosa la spinge giù'}
+      </h3>
+      <div className="lp">
+        {list.map((r) => (
+          <div className="o2w-r" key={r.id}>
+            <span className="lp-t">
+              <b>{r.title}</b>
+              <small>{r.text}</small>
+            </span>
+            <div className="o2w-bars" role="img" aria-label={`${word} ${pct100(r.share)} volte su 100, di solito ${pct100(r.usual)}`}>
+              <span>{word}</span>
+              <span className="o2w-bar">
+                <i style={{ width: `${pct100(r.share)}%` }} />
+              </span>
+              <b className="num">{pct100(r.share)}</b>
+              <span>di solito</span>
+              <span className="o2w-bar u">
+                <i style={{ width: `${pct100(r.usual)}%` }} />
+              </span>
+              <span className="num">{pct100(r.usual)}</span>
+            </div>
+            <small className="o2w-n">
+              {r.other ? `${dir === 'su' ? 'Scese' : 'Salite'} ${pct100(r.other.share)} volte su 100 (di solito ${pct100(r.other.usual)}). ` : ''}
+              Su {r.n.toLocaleString('it-IT')} casi veri, 3 mesi dopo.
+            </small>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Motivi controllati sul passato: cosa spinge su, cosa spinge giù, cosa conta poco */
+export function WhyBlock({ why }: { why: Why }) {
+  if (!why.up.length && !why.down.length && !why.weak.length) return null
+  return (
+    <section className="pg-sec o2-why" aria-label="Perché">
+      <div className="pg-sec-h">
+        <h2>Perché</h2>
+        <span>ogni motivo è controllato sui prezzi passati</span>
+      </div>
+      <WhyGroup dir="su" list={why.up} />
+      <WhyGroup dir="giu" list={why.down} />
+      {why.weak.length > 0 && (
+        <div className="o2w-g o2w-weak">
+          <h3 className="o2w-h">
+            <Minus aria-hidden="true" />
+            Conta poco
+          </h3>
+          <div className="lp">
+            {why.weak.map((w) => (
+              <div className="o2w-r" key={w.title}>
+                <span className="lp-t">
+                  <b>{w.title}</b>
+                  <small>{w.text}</small>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="o2w-foot">«Salita» o «scesa» vuol dire di almeno il 5% dopo 3 mesi. I numeri sono di carte della stessa rarità, quando ce ne sono abbastanza.</p>
+    </section>
+  )
+}
+
 /** Riquadro scuro con verdetto, grafico e avviso */
 export function Oracle2Panel({ card, o }: { card: CardRec; o: CardOracle & { v2: V2Info } }) {
   const v = o.v2
@@ -185,7 +260,7 @@ export function Oracle2Panel({ card, o }: { card: CardRec; o: CardOracle & { v2:
           </p>
         )}
       </section>
-      <Reasons list={v.reasons} />
+      {v.why ? <WhyBlock why={v.why} /> : <Reasons list={v.reasons} />}
       <p className="pg-foot o2-foot">
         Prezzo di oggi da Cardmarket. L’andamento passato viene dai prezzi di vendita americani (TCGplayer), {v.weeks} settimane da{' '}
         {v.weeks >= 100 ? 'febbraio 2024' : 'quando è iniziato lo storico'}, riportati al prezzo europeo.
