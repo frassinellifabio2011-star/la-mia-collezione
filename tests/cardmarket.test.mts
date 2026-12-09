@@ -61,3 +61,17 @@ assert.equal(cmCode('BS', '4', 'base'), undefined, 'set vecchi: le sigle di Card
 assert.equal(cmCode('SIT', '138', 'swsh'), undefined)
 assert.equal(cmCode('SVI', 'TG05', 'sv'), undefined)
 console.log('OK link esatto')
+
+// Expedition: Fearow olografica (n. 11) e normale (n. 45) hanno lo stesso nome e gli stessi attacchi su Cardmarket,
+// e TCGdex le collega entrambe al prodotto olografico. Il prezzo americano sceglie la versione giusta.
+{
+  const exp: CmRow[] = [
+    [274886, 'Fearow [Clutch | Supersonic Flight]', 98.42, 70, 51.24, 100.86, 4.5, 34.72],
+    [274920, 'Fearow [Clutch | Supersonic Flight]', 3.11, 4, 4.58, 6.09, 1, 3.5],
+  ] as CmRow[]
+  const card = { name: 'Fearow', attacks: ['Clutch', 'Supersonic Flight'] }
+  assert.deepEqual(checkLink(card, 274886, exp, new Set(), 12.3), { id: 274920, fixed: true }, 'la normale va sul prodotto normale')
+  assert.deepEqual(checkLink(card, 274886, exp, new Set([274886]), 12.3), { id: 274920, fixed: true })
+  assert.equal(checkLink(card, 274886, exp, new Set(), 68.8).id, 274886, 'l’olografica resta sul suo')
+  console.log('OK versioni gemelle (Expedition)')
+}

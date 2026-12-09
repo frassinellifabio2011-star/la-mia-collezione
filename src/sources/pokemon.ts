@@ -160,7 +160,7 @@ interface TCardFull {
 }
 
 /** Sale quando cambia il modo di calcolare i prezzi: le carte già scaricate vengono riaggiornate */
-export const PRICE_V = 4 // 3: anche le stampe speciali · 4: listino Cardmarket ufficiale, collegamenti controllati, prezzo stabile
+export const PRICE_V = 5 // 3: anche le stampe speciali · 4: listino Cardmarket ufficiale, collegamenti controllati, prezzo stabile · 5: niente finta stampa "Standard"
 
 const STAMP_LABEL: Record<string, string> = {
   '1a edizione': '1ª edizione',
@@ -179,7 +179,7 @@ export function printsOf(list: TCardFull['variants_detailed']): PrintRec[] {
   for (const v of list ?? []) {
     const stamps = (v.stamp ?? []).map((x) => STAMP_LABEL[x.toLowerCase()] ?? `timbro ${x.replace(/-/g, ' ')}`)
     const sub = v.subtype && !['illimitato', 'unlimited'].includes(v.subtype.toLowerCase()) ? v.subtype : ''
-    const big = v.size && v.size !== 'Standard' ? v.size : ''
+    const big = v.size && v.size.toLowerCase() !== 'standard' ? v.size : '' // "standard" (anche minuscolo) = carta normale
     if (!stamps.length && !sub && !big) continue
     const label = cap([...stamps.filter((x) => x === '1ª edizione'), sub, ...stamps.filter((x) => x !== '1ª edizione'), big].filter(Boolean).join(' · '))
     if (seen.has(label)) continue

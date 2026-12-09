@@ -124,8 +124,11 @@ async function cardDetails(card: CardRec): Promise<Partial<CardRec>> {
     const cm = await cardmarketFor(card, upd.cmId, link, upd.usd ? upd.usd * rate : undefined, PRICE_V).catch(() => undefined)
     if (cm?.id && !cm.wrong && cm.fields) {
       const { prices, note } = pricesFromCm(cm.fields, upd.variants ?? [])
-      if (Object.keys(prices).length)
-        return { ...upd, cmId: cm.id, cmFixed: cm.fixed || undefined, cmName: cm.name ? baseCmName(cm.name) : undefined, prices, market: marketOf(cm.fields), priceSrc: undefined, priceNote: note }
+      if (Object.keys(prices).length) {
+        // collegamento corretto: i prezzi delle stampe speciali di TCGdex vengono dal prodotto sbagliato
+        const prints = cm.fixed ? upd.prints?.map((p) => ({ ...p, price: undefined })) : upd.prints
+        return { ...upd, prints, cmId: cm.id, cmFixed: cm.fixed || undefined, cmName: cm.name ? baseCmName(cm.name) : undefined, prices, market: marketOf(cm.fields), priceSrc: undefined, priceNote: note }
+      }
     }
     if (cm?.wrong && upd.usd) return { ...upd, prices: usdPrices(upd.variants, upd.usd, rate), market: undefined, priceSrc: 'tcgplayer', priceNote: undefined }
     if (cm) return upd
