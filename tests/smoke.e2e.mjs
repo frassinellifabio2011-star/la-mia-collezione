@@ -378,10 +378,38 @@ await step('Pezzi unici: sistemo una foto (ritaglio a forma di carta)', async ()
 
 await step('Etichette NFC: senza NFC propone di copiare l’indirizzo', async () => {
   await go('/nfc')
-  await page.click('.nfc-row:has-text("Inserimento rapido") button:has-text("Scrivi")')
+  await page.click('.nfc-chips button:has-text("Scorciatoie")')
+  await page.click('.nfc-row2:has-text("Inserimento rapido") button:has-text("Scrivi")')
   await expectVisible('.nfc-writer:has-text("Scrittura diretta non disponibile")')
   await expectVisible('.nfc-writer button:has-text("Copia l’indirizzo")')
   await page.click('.nfc-writer button:has-text("Annulla")')
+})
+
+await step('Etichette NFC: lettore, conteggio degli usi e scatola', async () => {
+  await go('/nfc')
+  await page.click('.nfc-read')
+  await expectVisible('.nfc-reader:has-text("Lettura non disponibile qui")')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
+  // un'etichetta scritta oggi apre la pagina con ?nfc=…: l'uso si conta e il segno sparisce
+  await go('/liste?tab=desideri&nfc=via%3A%2Fliste%3Ftab%3Ddesideri')
+  await page.waitForTimeout(1500)
+  await page.waitForLoadState('load')
+  if (page.url().includes('nfc=')) throw new Error('il segno nfc resta nell’indirizzo')
+  if (!page.url().includes('tab=desideri')) throw new Error('si perde la pagina da aprire')
+  const uses = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const q = r.result.transaction('meta').objectStore('meta').get('x:nfcuse:via:/liste?tab=desideri'); q.onsuccess = () => res(q.result?.value?.v?.n ?? 0) } }))
+  if (uses !== 1) throw new Error('uso non contato: ' + uses)
+  // una carta che hai, messa nella scatola
+  const name = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['owned', 'cards']); t.objectStore('owned').getAll().onsuccess = (e) => { const o = e.target.result.find((x) => x.total > 0); t.objectStore('cards').get(o.cardKey).onsuccess = (e2) => res(e2.target.result.name) } } }))
+  await go('/scatola/Scatola%20prova')
+  await expectVisible('.empty-lp:has-text("Qui non c’è ancora niente")')
+  await page.click('.bx-seg button:has-text("Metti carte qui")')
+  await page.fill('.bx-put input', name)
+  await page.locator('.bx-put .md-hit button:has-text("Metti qui")').first().click()
+  await expectVisible('.bx-put .pg-sec:has-text("Messe ora")')
+  await page.click('.bx-seg button:has-text("Cosa c’è dentro")')
+  await expectVisible('.bx-card')
+  await noCrash()
 })
 
 await step('Fiera: la lista preparata compare con le spunte', async () => {

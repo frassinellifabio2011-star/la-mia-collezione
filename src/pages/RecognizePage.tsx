@@ -1,11 +1,11 @@
 import { Camera, ChevronLeft, ImagePlus, Loader2, Plus, ScanSearch, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import type { Game } from '../db'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { db, type Game } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
-import { quickAdd } from '../lib/catalog'
+import { quickAdd, setCardLocation } from '../lib/catalog'
 import { findCandidates, identifyPhoto, lookPool, recognizeCustomCard, type Candidate } from '../lib/recognize'
 import { rankByLook, rememberLook } from '../lib/visual'
 import { showToast } from '../lib/toast'
@@ -21,6 +21,8 @@ const CLEARLY = 0.15
 
 export function RecognizePage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const box = params.get('scatola') ?? undefined // arrivo da una scatola: le carte trovate finiscono lì
   const camRef = useRef<HTMLInputElement>(null)
   const galRef = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState<string>()
@@ -154,6 +156,11 @@ export function RecognizePage() {
           <h1>Riconosci dalla foto</h1>
         </div>
       </header>
+      {box && (
+        <p className="bx-banner">
+          Le carte che riconosci finiscono in <b>«{box}»</b>.
+        </p>
+      )}
 
       <section className="card-box recog-box">
         <p className="muted" style={{ marginTop: 0 }}>
@@ -259,13 +266,18 @@ export function RecognizePage() {
                   <button
                     className="btn small"
                     onClick={async () => {
-                      await quickAdd(c.card)
+                      if (box) {
+                        // nella scatola: se non l'avevi la aggiungo, poi segno dove si trova
+                        if (!((await db.owned.get(c.card.key))?.total ?? 0)) await quickAdd(c.card)
+                        await setCardLocation(c.card, box)
+                        showToast(`${c.card.name} in «${box}»`)
+                      } else await quickAdd(c.card)
                       // la tua foto diventa un esempio in più di questa carta: la prossima volta la riconosce meglio
                       if (file && game !== 'custom') rememberLook(file, c.card.key).catch(() => undefined)
                     }}
                   >
                     <Plus />
-                    Aggiungi
+                    {box ? `Metti in «${box}»` : 'Aggiungi'}
                   </button>
                 </div>
               </div>

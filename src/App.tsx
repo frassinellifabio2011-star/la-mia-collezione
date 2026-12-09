@@ -52,6 +52,7 @@ const DeckPage = page(() => import('./pages/DeckPage').then((m) => ({ default: m
 const BuyNowPage = page(() => import('./pages/BuyNowPage').then((m) => ({ default: m.BuyNowPage })))
 const MyDeckPage = page(() => import('./pages/MyDeckPage').then((m) => ({ default: m.MyDeckPage })))
 const DeckSheetPage = page(() => import('./pages/MyDeckPage').then((m) => ({ default: m.DeckSheetPage })))
+const BoxPage = page(() => import('./pages/BoxPage').then((m) => ({ default: m.BoxPage })))
 const CameoPage = page(() => import('./pages/CameoPage').then((m) => ({ default: m.CameoPage })))
 const OraclePage = page(() => import('./pages/OraclePage').then((m) => ({ default: m.OraclePage })))
 const MyCards = page(() => import('./pages/MyCards').then((m) => ({ default: m.MyCards })))
@@ -99,10 +100,26 @@ function useShortcuts() {
   }, [navigate])
 }
 
+/** Aperta da un'etichetta NFC (…?nfc=id): conta l'uso e toglie il segno dall'indirizzo */
+function useNfcCount() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const p = new URLSearchParams(location.search)
+    const id = p.get('nfc')
+    if (!id) return
+    p.delete('nfc')
+    void import('./lib/nfc').then((m) => m.countUse(id))
+    const rest = p.toString()
+    navigate(location.pathname + (rest ? `?${rest}` : ''), { replace: true })
+  }, [location.search]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 function Shell() {
   const location = useLocation()
   const online = useOnline()
   useShortcuts()
+  useNfcCount()
   const wide = useWide()
   // nuova versione pronta? la carichiamo al cambio di pagina, così non resta mai a metà
   useEffect(() => {
@@ -202,6 +219,7 @@ function Shell() {
               <Route path="/fiera/lista" element={<FairListPage />} />
               <Route path="/temi" element={<ThemesPage />} />
               <Route path="/nfc" element={<NfcPage />} />
+              <Route path="/scatola/:name" element={<BoxPage />} />
               <Route path="/temi/:id" element={<ThemesPage />} />
               <Route path="/bluray" element={<Movies />} />
               <Route path="/bluray/nuovo" element={<MovieForm />} />

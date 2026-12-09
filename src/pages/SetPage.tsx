@@ -36,14 +36,14 @@ export function SetPage() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('loading')
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState<string>()
+  const [params, setParams] = useSearchParams()
+  const [open, setOpen] = useState<string | undefined>(() => params.get('carta') ?? undefined) // da un'etichetta NFC: #/set/…?carta=…
   const [progress, setProgress] = useState<string>()
   const [priceMode, setPriceMode] = useState(false) // prezzi a mano, tutti in elenco
-  const [params, setParams] = useSearchParams()
   const [quick, setQuick] = useState(params.get('rapido') === '1')
   const wide = useWide() // PC: griglia delle carte e scheda agganciata a destra
   useEffect(() => {
-    if (params.get('rapido')) setParams({}, { replace: true })
+    if (params.get('rapido') || params.get('carta')) setParams({}, { replace: true })
   }, [params, setParams])
 
   useEffect(() => {
