@@ -1,4 +1,3 @@
-import { FeatureMap } from '../components/FeatureMap'
 import { cameoSearch, useCameo } from '../lib/cameo'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight, Library, Loader2, Brush, ScanSearch, X } from 'lucide-react'
@@ -16,7 +15,7 @@ import { FORMAT_LABEL } from '../lib/movies'
 import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit, searchSmart, nameStats, knownArtists } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { KIND_LABEL } from '../lib/uniques'
-import { findPlaces } from '../lib/places'
+import { findPlaces, INTENTS, recentPlaces, TAB_OF } from '../lib/places'
 import { euro, priceFor } from '../lib/value'
 
 type Scope = 'all' | 'pokemon' | 'magic'
@@ -65,6 +64,7 @@ export function SearchPage() {
   // con i filtri: carte tue e carte dei set sul telefono (che hanno il prezzo)
   const smartRes = useLiveQuery(() => (filtered ? searchSmart(q, cardParts) : undefined), [q, partsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const places = findPlaces(q)
+  const [recent] = useState(() => recentPlaces(3))
   const binders = useLiveQuery(
     async () => (q.length >= 2 ? (await db.binders.toArray()).filter((b) => b.name.toLowerCase().includes(q.toLowerCase())) : []),
     [q],
@@ -219,7 +219,9 @@ export function SearchPage() {
               <p.Icon />
               <span>
                 <b>{p.label}</b>
-                <small>{p.hint}</small>
+                <small>
+                  <span className="place-tab">{TAB_OF[p.group]}</span> · {p.hint}
+                </small>
               </span>
               <ChevronRight />
             </Link>
@@ -258,8 +260,41 @@ export function SearchPage() {
 
       {q.length < 2 && !filtered && (
         <>
-          <p className="muted small search-tip">Scrivi una carta, un film, un raccoglitore o quello che vuoi fare. Oppure scegli da qui:</p>
-          <FeatureMap compact />
+          <p className="muted small search-tip">Scrivi una carta, un film, un raccoglitore o una funzione dell'app (es. «vendere», «backup»).</p>
+          <section className="section" aria-label="Cosa vuoi fare?">
+            <div className="section-head">
+              <h2>Cosa vuoi fare?</h2>
+            </div>
+            <div className="intents">
+              {INTENTS.map(({ label, to, Icon }, i) => (
+                <Link key={label} to={to} className="intent" style={idx(i)}>
+                  <Icon />
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </section>
+          {recent.length > 0 && (
+            <section className="section" aria-label="Usate di recente">
+              <div className="section-head">
+                <h2>Usate di recente</h2>
+              </div>
+              <nav className="places">
+                {recent.map((p) => (
+                  <Link key={p.label} to={p.to} className="place-row">
+                    <p.Icon />
+                    <span>
+                      <b>{p.label}</b>
+                      <small>
+                        <span className="place-tab">{TAB_OF[p.group]}</span> · {p.hint}
+                      </small>
+                    </span>
+                    <ChevronRight />
+                  </Link>
+                ))}
+              </nav>
+            </section>
+          )}
         </>
       )}
 

@@ -1,6 +1,6 @@
 import { askChoice } from '../components/Ask'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Disc3, EyeOff, LayoutGrid, Download, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, Upload } from 'lucide-react'
+import { ChevronRight, Disc3, Download, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Upload } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { getMeta } from '../db'
@@ -209,14 +209,6 @@ export function Settings() {
           <h2>File e app</h2>
         </div>
         <div className="lp">
-          <Link to="/altro" className="lp-row">
-            <LayoutGrid />
-            <span className="lp-t">
-              <b>Tutte le funzioni</b>
-              <small>l'elenco completo di quello che l'app sa fare</small>
-            </span>
-            <ChevronRight className="chev" />
-          </Link>
           <Link to="/esporta" className="lp-row">
             <FileDown />
             <span className="lp-t">
@@ -230,6 +222,14 @@ export function Settings() {
             <span className="lp-t">
               <b>Importa</b>
               <small>Cardmarket, UnaCollezione, Kyub, un tuo foglio</small>
+            </span>
+            <ChevronRight className="chev" />
+          </Link>
+          <Link to="/riconoscimento" className="lp-row">
+            <ScanSearch />
+            <span className="lp-t">
+              <b>Riconoscimento</b>
+              <small>riconoscimento nuovo e foto imparate</small>
             </span>
             <ChevronRight className="chev" />
           </Link>

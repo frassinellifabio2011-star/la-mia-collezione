@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Brush, Camera, Clapperboard, FileSpreadsheet, Layers, Package, ScanBarcode, Store, Zap } from 'lucide-react'
+import { Brush, Camera, Clapperboard, FileSpreadsheet, FolderPlus, Layers, Package, Zap } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../db'
 import { setUrl } from './common'
@@ -20,22 +20,18 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
     setTimeout(() => navigate(to), 230)
   }
 
+  // solo cose da aggiungere (la fiera sta in Mercato)
   const actions = [
-    lastSet && {
-      icon: Zap,
-      label: 'Inserimento rapido',
-      sub: lastSet.name,
-      to: `${setUrl(lastSet.key)}?rapido=1`,
-      main: true,
-    },
-    { icon: Layers, label: 'Aggiungi carte', sub: 'Scegli il set', to: '/esplora/pokemon' },
-    { icon: Camera, label: 'Riconosci da foto', sub: 'Fotografa la carta', to: '/riconosci' },
-    { icon: ScanBarcode, label: 'Scansiona Blu-ray', sub: 'Codice a barre', to: '/bluray?scan=1' },
-    { icon: Clapperboard, label: 'Nuovo Blu-ray', sub: 'Cerca il titolo', to: '/bluray/nuovo' },
+    { icon: Layers, label: 'Carte da un set', sub: 'Scegli il set', to: '/esplora/pokemon' },
+    { icon: Camera, label: 'Dalla foto', sub: 'Fotografa la carta', to: '/riconosci' },
+    lastSet
+      ? { icon: Zap, label: 'Inserimento rapido', sub: lastSet.name, to: `${setUrl(lastSet.key)}?rapido=1` }
+      : { icon: Zap, label: 'Inserimento rapido', sub: 'Scrivi i numeri', to: '/rapido' },
+    { icon: FileSpreadsheet, label: 'Importa da file', sub: 'CSV, Excel, Kyub', to: '/importa' },
+    { icon: FolderPlus, label: 'Crea un tuo set', sub: 'Carte fatte da te', to: '/nuovo-set' },
     { icon: Brush, label: 'Pezzo unico', sub: 'Sketch, alterazione', to: '/unici/nuovo' },
+    { icon: Clapperboard, label: 'Blu-ray', sub: 'Codice a barre o titolo', to: '/bluray/nuovo' },
     { icon: Package, label: 'Spedizione', sub: 'In arrivo o in partenza', to: '/spedizioni/nuova' },
-    { icon: FileSpreadsheet, label: 'Importa da file', sub: 'CSV o Excel', to: '/importa' },
-    { icon: Store, label: 'Modalità fiera', sub: 'Controlla prezzi al volo', to: '/fiera' },
   ].filter(Boolean) as { icon: typeof Zap; label: string; sub: string; to: string; main?: boolean }[]
 
   return (

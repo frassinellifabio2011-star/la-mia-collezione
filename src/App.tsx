@@ -1,8 +1,8 @@
 import { AskHost } from './components/Ask'
-import { FeaturesPage } from './components/FeatureMap'
-import { ArrowLeftRight, CircleUser, House, Library, Plus, WifiOff } from 'lucide-react'
+import { rememberPlace } from './lib/places'
+import { CircleUser, Store, House, Library, Plus, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
-import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { HashRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AddSheet } from './components/AddSheet'
 import { BrandMark, ToastHost, useWide } from './components/common'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -66,19 +66,19 @@ const CollectionHub = page(() => import('./pages/Hubs').then((m) => ({ default: 
 const TradeHub = page(() => import('./pages/Hubs').then((m) => ({ default: m.TradeHub })))
 const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
-// Navigazione per attività: Home · Collezione · ＋ · Scambi · Profilo
+// Navigazione per attività: Home · Collezione · ＋ · Mercato · Profilo (ogni funzione sta in una scheda sola)
 type NavItem = { to: string; label: string; Icon: typeof House; match: (p: string) => boolean; add?: boolean }
 const NAV: NavItem[] = [
-  { to: '/', label: 'Home', Icon: House, match: (p) => p === '/' || /^\/(statistiche|fiera)/.test(p) },
+  { to: '/', label: 'Home', Icon: House, match: (p) => p === '/' },
   {
     to: '/collezione',
     label: 'Collezione',
     Icon: Library,
-    match: (p) => /^\/(collezione|carte|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici|raccoglitori|illustratori)/.test(p),
+    match: (p) => /^\/(collezione|carte|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici|raccoglitori|illustratori|temi|mazz|nfc|scatola|compare|statistiche|rapido)/.test(p),
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
-  { to: '/scambi', label: 'Scambi', Icon: ArrowLeftRight, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia)/.test(p) },
-  { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|altro|esporta|report)/.test(p) },
+  { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia|fiera|vendi|oracolo)/.test(p) },
+  { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|esporta|report|riconoscimento)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -125,6 +125,7 @@ function Shell() {
   // nuova versione pronta? la carichiamo al cambio di pagina, così non resta mai a metà
   useEffect(() => {
     applyUpdateIfReady()
+    rememberPlace(location.pathname)
   }, [location.pathname])
   const [adding, setAdding] = useState(false)
   const activeIdx = NAV.findIndex((n) => n.match(location.pathname))
@@ -204,7 +205,7 @@ function Shell() {
               <Route path="/carte" element={<MyCards />} />
               <Route path="/scambi" element={<TradeHub />} />
               <Route path="/profilo" element={<Settings />} />
-              <Route path="/altro" element={<FeaturesPage />} />
+              <Route path="/altro" element={<Navigate to="/cerca" replace />} />
               <Route path="/fiera" element={<FairPage />} />
               <Route path="/esporta" element={<ExportPage />} />
               <Route path="/report" element={<ReportPage />} />

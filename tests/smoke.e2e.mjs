@@ -412,6 +412,28 @@ await step('Etichette NFC: lettore, conteggio degli usi e scatola', async () => 
   await noCrash()
 })
 
+await step('Navigazione: ogni funzione nella sua scheda, niente elenco lungo', async () => {
+  await page.goto(BASE + '#/collezione')
+  for (const t of ['Organizza', 'Scopri', 'Altre collezioni']) await expectVisible(`.pg-sec-h h2:has-text("${t}")`)
+  await expectVisible('.lp-row:has-text("Etichette NFC")')
+  if (await page.locator('text=Tutte le funzioni').count()) throw new Error('è rimasto «Tutte le funzioni»')
+  await page.click('.bottom-nav a:has-text("Mercato")')
+  await expectVisible('h1:has-text("Mercato")')
+  await expectVisible('.mk-fair a:has-text("Modalità fiera")')
+  await expectVisible('.lp-row:has-text("Vendi le doppie")')
+  await expectVisible('.lp-row:has-text("Oracolo")')
+  await page.click('.bottom-nav button:has-text("Aggiungi"), .bottom-nav a:has-text("Aggiungi")')
+  await expectVisible('.add-tile:has-text("Inserimento rapido")')
+  if (await page.locator('.add-tile:has-text("Modalità fiera")').count()) throw new Error('la fiera è ancora nel +')
+  await page.keyboard.press('Escape')
+  await page.goto(BASE + '#/altro')
+  await expectVisible('h2:has-text("Cosa vuoi fare?")')
+  await expectVisible('.intent:has-text("Sono in fiera")')
+  await page.fill('.search-head input', 'vendere')
+  await expectVisible('.place-row:has-text("Vendi le doppie") .place-tab:has-text("Mercato")')
+  await noCrash()
+})
+
 await step('Riconoscimento nuovo: invito e impostazioni (senza scaricare)', async () => {
   await page.goto(BASE + '#/riconosci')
   await expectVisible('.dn-box:has-text("Riconoscimento nuovo")')

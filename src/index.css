@@ -10619,7 +10619,7 @@ body {
 @media (min-width: 1000px) {
   .pt-tools {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
     margin-bottom: 18px;
   }
@@ -14563,4 +14563,79 @@ html[data-solo] .complete-sum {
 }
 .rs-actions {
   margin-top: 12px;
+}
+
+/* ---------- Mercato: la fiera in cima ---------- */
+.mk-fair {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 15px 16px;
+  border-radius: 20px;
+  background: var(--screen);
+  color: #ecece8;
+}
+.mk-fair b {
+  display: block;
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+.mk-fair small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #a3a7ad;
+}
+.mk-fair .btn svg {
+  width: 16px;
+  height: 16px;
+}
+.mk-fair .mk-ghost {
+  background: transparent;
+  color: #ecece8;
+  border: 1px solid #3a3d44;
+}
+
+/* ---------- Ricerca: cosa vuoi fare? ---------- */
+.intents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.intent {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-decoration: none;
+  animation: sq-in 0.3s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.intent svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.intent:hover {
+  border-color: var(--ink);
+}
+.place-tab {
+  font-weight: 600;
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .intent {
+    animation: none;
+  }
+}
+.place-row small .place-tab {
+  display: inline;
 }

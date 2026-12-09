@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Radar, Brush, Camera, ChevronRight, Clapperboard, FileSpreadsheet, Heart, Layers, Library, ListChecks, Package, Scale, Search, Tags, BarChart3, Swords } from 'lucide-react'
+import { ArrowLeftRight, Radar, Brush, ChevronRight, Clapperboard, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, Search, ShoppingBag, Store, Tags, BarChart3, Swords } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type React from 'react'
 import { CardSheet } from '../components/CardSheet'
@@ -38,19 +38,31 @@ export function CollectionHub() {
   })
   const shelf = stats?.top.slice(0, 3) ?? []
   const fan = stats?.top.slice(0, 3).map((t) => t.card) ?? []
-  const SECTIONS = [
-    { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, count: c?.movies, sub: 'film, 4K e DVD' },
-    { to: '/unici', label: 'Pezzi unici', Icon: Brush, count: c?.uniques, sub: 'sketch, custom, artist proof' },
-    { to: '/raccoglitori', label: 'Raccoglitori', Icon: Library, count: c?.binders, sub: 'sfoglia le tasche' },
-    { to: '/mazzi', label: 'Mazzi da costruire', Icon: Swords, count: undefined, sub: 'Pokémon e Magic, con le carte che hai' },
-  ]
-  const TOOLS = [
-    { to: '/statistiche', label: 'Statistiche', Icon: BarChart3 },
-    { to: '/oracolo', label: 'Oracolo', Icon: Radar },
-    { to: '/temi', label: 'Collezioni a tema', Icon: Layers },
-    { to: '/illustratori', label: 'Illustratori', Icon: Brush },
-    { to: '/riconosci', label: 'Riconosci da foto', Icon: Camera },
-    { to: '/importa', label: 'Importa da file', Icon: FileSpreadsheet },
+  // ogni funzione della collezione sta qui, in tre gruppi corti
+  const GROUPS: { title: string; rows: { to: string; label: string; Icon: typeof Layers; count?: number; sub: string }[] }[] = [
+    {
+      title: 'Organizza',
+      rows: [
+        { to: '/raccoglitori', label: 'Raccoglitori', Icon: Library, count: c?.binders, sub: 'sfoglia le tasche' },
+        { to: '/temi', label: 'Collezioni a tema', Icon: Layers3, sub: 'tutti i Charizard, un illustratore…' },
+        { to: '/mazzi', label: 'Mazzi', Icon: Swords, sub: 'i tuoi e quelli da costruire' },
+        { to: '/nfc', label: 'Etichette NFC', Icon: Nfc, sub: 'appoggi il telefono e si apre' },
+      ],
+    },
+    {
+      title: 'Scopri',
+      rows: [
+        { to: '/statistiche', label: 'Statistiche', Icon: BarChart3, sub: 'valore nel tempo e carte in salita' },
+        { to: '/illustratori', label: 'Illustratori', Icon: Brush, sub: 'cerca per artista' },
+      ],
+    },
+    {
+      title: 'Altre collezioni',
+      rows: [
+        { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, count: c?.movies, sub: 'film, 4K e DVD' },
+        { to: '/unici', label: 'Pezzi unici', Icon: PenTool, count: c?.uniques, sub: 'sketch, custom, artist proof' },
+      ],
+    },
   ]
   return (
     <div className="page-pad narrow-page coll-hub">
@@ -125,35 +137,28 @@ export function CollectionHub() {
           <span className="num ch-n">{c?.copies ? c.copies.toLocaleString('it-IT') : ''}</span>
           <ChevronRight className="chev" />
         </Link>
-        <div className="lp">
-          {SECTIONS.map(({ to, label, Icon, count, sub }) => (
-            <Link key={to} to={to} className="lp-row">
-              <Icon />
-              <span className="lp-t">
-                <b>{label}</b>
-                <small>{sub}</small>
-              </span>
-              <span className="num ch-n">{count ? count.toLocaleString('it-IT') : ''}</span>
-              <ChevronRight className="chev" />
-            </Link>
-          ))}
-        </div>
       </section>
 
-      <section className="pg-sec" aria-label="Strumenti" style={{ '--d': 3 } as CSSProperties}>
-        <div className="pg-sec-h">
-          <h2>Strumenti</h2>
-          <Link to="/altro">Tutte le funzioni</Link>
-        </div>
-        <div className="ch-toolgrid">
-          {TOOLS.map(({ to, label, Icon }, i) => (
-            <Link key={to} to={to} className="ch-tile" style={idx(i)}>
-              <Icon />
-              <span>{label}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {GROUPS.map((g, gi) => (
+        <section key={g.title} className="pg-sec" aria-label={g.title} style={{ '--d': 3 + gi } as CSSProperties}>
+          <div className="pg-sec-h">
+            <h2>{g.title}</h2>
+          </div>
+          <div className="lp">
+            {g.rows.map(({ to, label, Icon, count, sub }) => (
+              <Link key={to} to={to} className="lp-row">
+                <Icon />
+                <span className="lp-t">
+                  <b>{label}</b>
+                  <small>{sub}</small>
+                </span>
+                <span className="num ch-n">{count ? count.toLocaleString('it-IT') : ''}</span>
+                <ChevronRight className="chev" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
 
       {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
     </div>
@@ -180,7 +185,7 @@ function TiltCard({ card }: { card: CardRec }) {
   )
 }
 
-/** Scambi: le tre liste e i tre strumenti, tutti allo stesso livello */
+/** Mercato (ex Scambi): fiera, comprare, vendere e scambiare */
 export function TradeHub() {
   const wide = useWide()
   return wide ? <PcTradeHub /> : <PhoneTradeHub />
@@ -234,31 +239,46 @@ function PhoneTradeHub() {
     const pct = Math.round((t / a - 1) * 100)
     return pct >= 3 ? `+${pct}% in 30 g` : undefined
   }
-  const LISTS = [
-    { to: '/liste?tab=doppie', label: 'Doppie', sub: spare ? `${spare.toLocaleString('it-IT')} da scambiare o vendere` : 'le carte che hai più volte', Icon: ArrowLeftRight, pill: plan?.net ? euro(plan.net) : undefined, tone: '' },
-    { to: '/liste', label: 'Mancolista', sub: 'le carte che ti mancano nei set', Icon: ListChecks, pill: undefined, tone: '' },
+  const budget = Number(localStorage.getItem('fair-budget')) || 0
+  const GROUPS: { title: string; rows: { to: string; label: string; sub: string; Icon: typeof Heart; pill?: string; tone?: string }[] }[] = [
     {
-      to: '/liste?tab=desideri',
-      label: 'Desideri',
-      sub: wishes?.length ? `${wishes.length} ${wishes.length === 1 ? 'carta' : 'carte'} con il tuo prezzo` : 'con il tuo prezzo',
-      Icon: Heart,
-      pill: below ? `${below} sotto prezzo` : undefined,
-      tone: 'good',
+      title: 'Comprare',
+      rows: [
+        {
+          to: '/liste?tab=desideri',
+          label: 'Desideri',
+          sub: wishes?.length ? `${wishes.length} ${wishes.length === 1 ? 'carta' : 'carte'} con il tuo prezzo` : 'con il tuo prezzo',
+          Icon: Heart,
+          pill: below ? `${below} sotto prezzo` : undefined,
+          tone: 'good',
+        },
+        { to: '/liste', label: 'Mancolista', sub: 'le carte che ti mancano nei set', Icon: ListChecks },
+        { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo prima di comprare', Icon: Tags },
+        { to: '/oracolo', label: 'Oracolo', sub: 'compra adesso o aspetta?', Icon: Radar },
+      ],
     },
     {
-      to: '/spedizioni',
-      label: 'Spedizioni',
-      sub: 'pacchi in arrivo e in partenza',
-      Icon: Package,
-      pill: toShip ? `${toShip} da spedire` : incoming ? `${incoming} in arrivo` : undefined,
-      tone: 'wait',
+      title: 'Vendere e scambiare',
+      rows: [
+        { to: '/liste?tab=doppie', label: 'Doppie', sub: spare ? `${spare.toLocaleString('it-IT')} da scambiare o vendere` : 'le carte che hai più volte', Icon: ArrowLeftRight },
+        { to: '/vendi', label: 'Vendi le doppie', sub: 'prezzo consigliato e guadagno netto', Icon: Tags, pill: plan?.net ? euro(plan.net) : undefined },
+        { to: '/bilancia', label: 'Bilancia degli scambi', sub: 'lo scambio è equo?', Icon: Scale },
+        {
+          to: '/spedizioni',
+          label: 'Spedizioni',
+          sub: 'pacchi in arrivo e in partenza',
+          Icon: Package,
+          pill: toShip ? `${toShip} da spedire` : incoming ? `${incoming} in arrivo` : undefined,
+          tone: 'wait',
+        },
+      ],
     },
   ]
   return (
     <div className="page-pad narrow-page">
       <header className="pg-head">
         <div>
-          <h1>Scambi</h1>
+          <h1>Mercato</h1>
           <p className="pg-meta">
             {spare ? (
               <>
@@ -273,6 +293,21 @@ function PhoneTradeHub() {
           <Search />
         </Link>
       </header>
+
+      <section className="mk-fair" aria-label="In fiera" style={{ '--d': 0 } as CSSProperties}>
+        <span>
+          <b>In fiera</b>
+          <small>Al banco: ce l’ho? quanto vale? E cosa cercare con il tuo budget.</small>
+        </span>
+        <div className="row gap wrap">
+          <Link to="/fiera" className="btn gold small">
+            <Store /> Modalità fiera
+          </Link>
+          <Link to="/fiera/lista" className="btn small mk-ghost">
+            <ShoppingBag /> {budget ? `Lista · ${euro(budget)}` : 'Lista per la fiera'}
+          </Link>
+        </div>
+      </section>
 
       {best.length > 0 && (
         <section className="pg-sec tr-sell" aria-label="Conviene vendere" style={{ '--d': 0 } as CSSProperties}>
@@ -302,46 +337,26 @@ function PhoneTradeHub() {
         </section>
       )}
 
-      <section className="pg-sec" aria-label="Le tue liste" style={{ '--d': 1 } as CSSProperties}>
-        <div className="pg-sec-h">
-          <h2>Le tue liste</h2>
-        </div>
-        <div className="lp">
-          {LISTS.map(({ to, label, sub, Icon, pill, tone }) => (
-            <Link key={to} to={to} className="lp-row">
-              <Icon />
-              <span className="lp-t">
-                <b>{label}</b>
-                <small>{sub}</small>
-              </span>
-              {pill && <span className={`pill ${tone}`}>{pill}</span>}
-              <ChevronRight className="chev" />
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="pg-sec" aria-label="Prima di scambiare" style={{ '--d': 2 } as CSSProperties}>
-        <div className="pg-sec-h">
-          <h2>Prima di scambiare</h2>
-        </div>
-        <div className="tr-tools">
-          <Link to="/bilancia" className="tr-tool">
-            <Scale />
-            <span>
-              <b>Bilancia</b>
-              <small>lo scambio è equo?</small>
-            </span>
-          </Link>
-          <Link to="/conviene" className="tr-tool">
-            <Tags />
-            <span>
-              <b>Mi conviene?</b>
-              <small>valuta un prezzo</small>
-            </span>
-          </Link>
-        </div>
-      </section>
+      {GROUPS.map((g, gi) => (
+        <section key={g.title} className="pg-sec" aria-label={g.title} style={{ '--d': 1 + gi } as CSSProperties}>
+          <div className="pg-sec-h">
+            <h2>{g.title}</h2>
+          </div>
+          <div className="lp">
+            {g.rows.map(({ to, label, sub, Icon, pill, tone }) => (
+              <Link key={to} to={to} className="lp-row">
+                <Icon />
+                <span className="lp-t">
+                  <b>{label}</b>
+                  <small>{sub}</small>
+                </span>
+                {pill && <span className={`pill ${tone ?? ''}`}>{pill}</span>}
+                <ChevronRight className="chev" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }
@@ -366,13 +381,15 @@ function PcTradeHub() {
     { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo', Icon: Tags },
     { to: '/vendi', label: 'Vendi le doppie', sub: 'prezzo consigliato', Icon: Tags },
     { to: '/fiera/lista', label: 'Lista per la fiera', sub: 'con il tuo budget', Icon: ListChecks },
+    { to: '/fiera', label: 'Modalità fiera', sub: 'al banco: ce l’ho?', Icon: Store },
+    { to: '/oracolo', label: 'Oracolo', sub: 'compra o aspetta?', Icon: Radar },
   ]
   return (
     <div className="page-pad pc-trade">
       <header style={{ marginBottom: 16 }}>
         <div className="eyebrow">Comprare, vendere, scambiare</div>
         <h1 className="page-title" style={{ margin: '4px 0 0' }}>
-          Scambi
+          Mercato
         </h1>
       </header>
       <div className="pt-tools">

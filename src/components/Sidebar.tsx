@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, Archive, BookOpen, Cloud, CloudOff, Layers, Loader2, Plus, Radar, Search, ShoppingBag, Tags, LayoutGrid } from 'lucide-react'
+import { AlertTriangle, Archive, BookOpen, Cloud, CloudOff, Layers, Loader2, Plus, Radar, Search, ShoppingBag, Store, Tags } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { getMeta } from '../db'
 import { useCollectionSummary } from '../lib/summary'
@@ -17,7 +17,7 @@ export function SidebarTop() {
       </Link>
       <Link to="/cerca" className="side-search">
         <Search />
-        <span>Cerca carte</span>
+        <span>Cerca tutto</span>
         <kbd>Ctrl K</kbd>
       </Link>
     </>
@@ -30,8 +30,8 @@ const TOOLS: { to: string; label: string; Icon: typeof Search }[] = [
   { to: '/temi', label: 'Collezioni a tema', Icon: Layers },
   { to: '/raccoglitori', label: 'Raccoglitori', Icon: BookOpen },
   { to: '/vendi', label: 'Vendi le doppie', Icon: Tags },
+  { to: '/fiera', label: 'Modalità fiera', Icon: Store },
   { to: '/fiera/lista', label: 'Lista per la fiera', Icon: ShoppingBag },
-  { to: '/altro', label: 'Tutte le funzioni', Icon: LayoutGrid },
 ]
 
 /** Parte bassa della barra laterale (solo PC): strumenti, Aggiungi, sincronizzazione o backup */

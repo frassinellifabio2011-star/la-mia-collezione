@@ -54,7 +54,7 @@ export const PLACES: Place[] = [
   { group: 'coll', label: 'Collezioni a tema', to: '/temi', Icon: Layers, hint: 'Tutti i Charizard, un illustratore…', words: 'tema temi tutti charizard eevee illustratore pokemon preferito' },
   { group: 'buy', label: 'Lista per la fiera', to: '/fiera/lista', Icon: Store, hint: 'Cosa cercare con il tuo budget', words: 'fiera lista spesa budget comprare cercare' },
   { group: 'sell', label: 'Vendi le doppie', to: '/vendi', Icon: Tags, hint: 'Prezzo consigliato e guadagno netto', words: 'vendere vendita prezzo cardmarket vinted ebay annuncio doppie' },
-  { group: 'coll', label: 'Mazzi da costruire', to: '/mazzi', Icon: Swords, hint: 'Mazzi Pokémon e Magic che puoi fare con le tue carte', words: 'mazzo mazzi deck torneo limitless commander gioca costruire lista' },
+  { group: 'coll', label: 'Mazzi', to: '/mazzi', Icon: Swords, hint: 'Mazzi Pokémon e Magic che puoi fare con le tue carte', words: 'mazzo mazzi deck torneo limitless commander gioca costruire lista' },
   { group: 'buy', label: 'Oracolo', to: '/oracolo', Icon: Radar, hint: 'Compra adesso o aspetta? Previsioni dei prezzi', words: 'oracolo previsione prezzi aspetta compra vendi curva set' },
   { group: 'coll', label: 'Statistiche', to: '/statistiche', Icon: BarChart3, hint: 'Valore nel tempo e carte in salita', words: 'grafico valore andamento salita' },
   { group: 'add', label: 'Riconosci dalla foto', to: '/riconosci', Icon: Camera, hint: 'Fotografa una carta', words: 'foto fotocamera scansiona' },
@@ -93,4 +93,43 @@ export function findPlaces(q: string, max = 6): Place[] {
     .sort((a, b) => b.s - a.s)
     .map((r) => r.p)
     .slice(0, max)
+}
+
+/** In quale scheda sta ogni gruppo (lo diciamo nei risultati della ricerca) */
+export const TAB_OF: Record<PlaceGroup, string> = { add: 'tasto +', coll: 'Collezione', buy: 'Mercato', sell: 'Mercato', data: 'Profilo' }
+
+/** «Cosa vuoi fare?»: le situazioni più comuni, ognuna porta dritta alla pagina giusta */
+export const INTENTS: { label: string; to: string; Icon: LucideIcon }[] = [
+  { label: 'Sono in fiera', to: '/fiera', Icon: Store },
+  { label: 'Vendere le doppie', to: '/vendi', Icon: Tags },
+  { label: 'Preparo un torneo', to: '/mazzi', Icon: Swords },
+  { label: 'Ho aperto delle buste', to: '/rapido', Icon: Zap },
+  { label: 'Compro o aspetto?', to: '/oracolo', Icon: Radar },
+  { label: 'Sistemo i raccoglitori', to: '/raccoglitori', Icon: Library },
+  { label: 'Salvo i dati', to: '/profilo#copie', Icon: History },
+]
+
+const RECENT_KEY = 'funzioni-recenti'
+const pathOf = (to: string) => to.split(/[?#]/)[0]
+
+/** Segna che hai aperto una funzione (per «Usate di recente» nella ricerca) */
+export function rememberPlace(pathname: string) {
+  if (pathname === '/' || pathname === '/profilo' || pathname === '/carte') return
+  const p = PLACES.find((x) => pathOf(x.to) === pathname)
+  if (!p) return
+  try {
+    const list: string[] = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+    localStorage.setItem(RECENT_KEY, JSON.stringify([p.label, ...list.filter((l) => l !== p.label)].slice(0, 4)))
+  } catch {
+    // spazio pieno o modalità privata: pazienza
+  }
+}
+
+export function recentPlaces(max = 3): Place[] {
+  try {
+    const list: string[] = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+    return list.map((l) => PLACES.find((p) => p.label === l)).filter(Boolean).slice(0, max) as Place[]
+  } catch {
+    return []
+  }
 }
