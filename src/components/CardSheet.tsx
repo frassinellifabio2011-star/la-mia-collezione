@@ -11,6 +11,8 @@ import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
 import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
 import { euro, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { useSolo } from '../lib/solo'
+import { CameoBox } from './CameoBox'
 import { CardImage } from './CardImage'
 import { CopiesBox } from './CopiesBox'
 import { PriceTrend } from './PriceTrend'
@@ -22,6 +24,7 @@ import { TiltCard } from './TiltCard'
 export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void; docked?: boolean }) {
   const card = useLiveQuery(() => db.cards.get(cardKey), [cardKey])
   const owned = useLiveQuery(() => db.owned.get(cardKey), [cardKey])
+  const solo = useSolo()
   const set = useLiveQuery(() => (card ? db.sets.get(card.setKey) : undefined), [card?.setKey])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
@@ -134,7 +137,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                   <div key={v} className={`variant-row ${q > 0 ? 'has' : ''}`}>
                     <div>
                       <div className="variant-name">{variants.length > 1 || v !== 'normal' ? VARIANT_LABEL[v] : 'Copie'}</div>
-                      <div className="muted small num">{p != null ? euro(p) : 'prezzo n/d'}</div>
+                      <div className="muted small num sp">{p != null ? euro(p) : 'prezzo n/d'}</div>
                     </div>
                     <div className="stepper">
                       <button onClick={() => changeQty(card, v, -1)} disabled={q === 0} aria-label="Togli una copia">
@@ -168,7 +171,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                         <div className="variant-name">
                           {pr.label} <span className={`print-tag ${q > 0 ? 'on' : ''}`}>{pr.tag}</span>
                         </div>
-                        <div className="muted small num">{pr.price != null ? euro(pr.price) : 'prezzo non disponibile'}</div>
+                        <div className="muted small num sp">{pr.price != null ? euro(pr.price) : 'prezzo non disponibile'}</div>
                       </div>
                       <div className="stepper">
                         <button onClick={() => changePrint(card, pr.id, -1)} disabled={q === 0} aria-label={`Togli una copia ${pr.label}`}>
@@ -191,7 +194,9 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
 
             {(owned?.total ?? 0) > 0 && <CopiesBox card={card} owned={owned} />}
 
-            <div>
+            {card.game === 'pokemon' && <CameoBox card={card} onLeave={docked ? undefined : onClose} />}
+
+            <div className="sp">
               <div className="price-box">
                 <div>
                   <div className="eyebrow">Valore delle tue copie</div>
@@ -213,8 +218,8 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
               {error && <p className="error small">{error}</p>}
             </div>
 
-            {card.game !== 'custom' && <PriceTrend card={card} />}
-            {card.game === 'pokemon' && <OraclePanel card={card} />}
+            {card.game !== 'custom' && !solo && <PriceTrend card={card} />}
+            {card.game === 'pokemon' && !solo && <OraclePanel card={card} />}
 
             <div>
               <label className="field">

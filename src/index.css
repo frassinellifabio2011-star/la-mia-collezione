@@ -13208,3 +13208,225 @@ button.lp-row:active {
     animation: none;
   }
 }
+
+/* ---------- modalità «solo collezione»: prezzi nascosti ---------- */
+html[data-solo] .sp {
+  display: none !important;
+}
+.solo-box {
+  margin-top: 12px;
+}
+.solo-note {
+  margin: 0;
+  padding: 10px 14px 14px 52px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.solo-note b {
+  color: var(--text);
+  font-weight: 600;
+}
+.porthole-solo {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.8rem;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.porthole-solo svg {
+  width: 15px;
+  height: 15px;
+}
+@media (min-width: 1000px) {
+  html[data-solo] .home .pc-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+html[data-solo] .complete-sum {
+  grid-template-columns: 1fr;
+}
+
+/* ---------- «Dove compare» (cameo) ---------- */
+.cameo-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.cm-intro {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+.cm-sum {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cm-sum-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cm-sum-h b {
+  font-weight: 600;
+}
+.cm-sum-h span,
+.cm-sum small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.cm-bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--pocket);
+  overflow: hidden;
+}
+.cm-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--ok);
+  transition: width 0.6s var(--ease);
+}
+.cm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+@media (min-width: 700px) {
+  .cm-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.cm-card {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  animation: rise 0.5s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.cm-card .card-img,
+.cm-card img {
+  width: 100%;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+.cm-card.miss img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.cm-card:disabled {
+  opacity: 0.6;
+}
+.cm-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.cm-set {
+  font-size: 0.74rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.cm-state {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.cm-card.own .cm-state {
+  color: var(--ok);
+}
+.cm-more {
+  justify-content: center;
+}
+.cm-out {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cm-out p {
+  margin: 0;
+}
+.cm-tick input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.cm-foot {
+  margin: 0;
+  line-height: 1.45;
+}
+.cm-link .lp-t small {
+  display: block;
+}
+.cm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cm-chips a {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.88rem;
+  color: var(--text);
+  text-decoration: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-card {
+    animation: none;
+  }
+}
+.cameo-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cameo-box > .lp-row {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-s);
+}
+.cameo-art {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-s);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cameo-art b {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.cameo-art small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}

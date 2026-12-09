@@ -19,8 +19,11 @@ export interface SyncStatus {
 let status: SyncStatus = { state: 'off' }
 const listeners = new Set<() => void>()
 function set(s: Partial<SyncStatus>) {
+  const was = status.state
   status = { ...status, ...s }
   listeners.forEach((l) => l())
+  // a fine sincronizzazione: la modalità «solo collezione» segue l'altro dispositivo
+  if (was === 'syncing' && status.state === 'idle') import('../lib/solo').then((m) => m.syncSolo()).catch(() => {})
   if (status.state === 'needs-auth') armReconnect()
 }
 

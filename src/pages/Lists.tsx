@@ -119,7 +119,7 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
         <div>
           <div className="eyebrow">{tab === 'mancanti' ? 'Carte mancanti' : 'Copie in più'}</div>
           <div className="num">{totalCount.toLocaleString('it-IT')}</div>
-          <div className="muted small" style={{ marginTop: 4 }}>
+          <div className="muted small sp" style={{ marginTop: 4 }}>
             {tab === 'mancanti' ? 'Costo stimato' : 'Valore'} <span className="num">{euro(totalValue)}</span>
             {tab === 'mancanti' ? ' (solo carte con prezzo noto)' : ''}
           </div>
@@ -167,7 +167,8 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
                   <CardImage card={it.card} />
                   {tab === 'doppie' && <span className="badge">+{it.extra}</span>}
                   <span className="mini-label num">
-                    {it.card.num} · {euro(priceFor(it.card))}
+                    {it.card.num}
+                    <span className="sp"> · {euro(priceFor(it.card))}</span>
                   </span>
                 </button>
                 {tab === 'doppie' && it.owned && (

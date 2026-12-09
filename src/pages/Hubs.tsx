@@ -77,7 +77,7 @@ export function CollectionHub() {
               <h2>In vetrina</h2>
               <small>{shelf.length === 1 ? 'la più preziosa' : `le ${shelf.length} più preziose`}</small>
             </div>
-            <span className="num ch-show-tot">{euro(shelf.reduce((a, t) => a + t.value, 0))}</span>
+            <span className="num ch-show-tot sp">{euro(shelf.reduce((a, t) => a + t.value, 0))}</span>
           </div>
           <div className="ch-shelf">
             {shelf.map((t, i) => (
@@ -88,7 +88,7 @@ export function CollectionHub() {
                   <span className="num">
                     {t.set?.name}, {t.card.num}
                   </span>
-                  <span className="num ch-val">{euro(t.value)}</span>
+                  <span className="num ch-val sp">{euro(t.value)}</span>
                 </span>
               </button>
             ))}

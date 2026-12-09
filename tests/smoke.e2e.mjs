@@ -495,6 +495,43 @@ await step('Oracolo: da comprare ora si apre', async () => {
   await noCrash()
 })
 
+await step('Dove compare: pagina, filtri e carte fuori catalogo', async () => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  // elenco finto: niente rete nelle prove
+  const fake = {
+    at: '2026-12-09',
+    src: 'https://example.org',
+    p: [{ dex: 43, name: 'Oddish', cards: [['gym2-126', 'Warp Point', 'Gym Challenge', '126', '', ''], ['', 'Koko', 'Koko Illustration Contest', 'Twitter', 'Jumbo', '']] }],
+  }
+  await page.route('**/dati/cameo/cameo.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fake) }))
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); t.objectStore('meta').delete('cameo'); t.oncomplete = ok } }))
+  await go('/compare/43')
+  await expectVisible('.cm-card')
+  if (!(await page.locator('.cm-sum-h', { hasText: 'Ne hai 0 su 1' }).count())) throw new Error('conteggio sbagliato')
+  await page.locator('.tseg button', { hasText: 'Le ho' }).click()
+  await expectVisible('text=Non ne hai ancora nessuna')
+  await page.locator('.cm-tick input').check()
+  await go('/compare/43')
+  if (!(await page.locator('.cm-tick input').isChecked())) throw new Error('la spunta fuori catalogo non resta')
+  await noCrash()
+})
+
+await step('Solo collezione: niente euro nella Home e nel set', async () => {
+  await go('/profilo')
+  await page.locator('button[aria-labelledby="solo-l"]').click()
+  await go('/')
+  await expectVisible('.porthole-solo')
+  if ((await page.locator('.porthole-read').innerText()).includes('€')) throw new Error('l’oblò mostra ancora il valore')
+  if (setUrl) {
+    await page.goto(setUrl)
+    await page.waitForTimeout(800)
+    if (await page.locator('.set-status-nums .gold-text').isVisible()) throw new Error('il set mostra ancora il valore')
+  }
+  await go('/')
+  await page.locator('.porthole-solo').click()
+  await expectVisible('.porthole-label:text("valore oggi")')
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

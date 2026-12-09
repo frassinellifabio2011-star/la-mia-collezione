@@ -100,13 +100,11 @@ export function WishlistView() {
           <div className="eyebrow">Carte desiderate</div>
           <div className="num">{list.length}</div>
           <div className="muted small" style={{ marginTop: 4 }}>
-            Budget totale <span className="num">{euro(total)}</span>
-            {below > 0 && (
-              <>
-                {' · '}
-                <span className="up">{below} sotto il tuo prezzo</span>
-              </>
-            )}
+            <span className="sp">
+              Budget totale <span className="num">{euro(total)}</span>
+              {below > 0 && ' · '}
+            </span>
+            {below > 0 && <span className="up">{below} sotto il tuo prezzo</span>}
           </div>
         </div>
         <div className="row gap">
@@ -125,7 +123,9 @@ export function WishlistView() {
       </div>
       {busy && <p className="muted small">{busy}</p>}
 
-      <EbayDeals />
+      <div className="sp">
+        <EbayDeals />
+      </div>
 
       {anyOracle && (
         <Link to="/oracolo" className="oracle-summary">
@@ -163,7 +163,7 @@ export function WishlistView() {
                   {w.owned > 0 ? ` · ne hai ${w.owned}` : ''}
                 </span>
               </span>
-              <span className="wish-prices">
+              <span className="wish-prices sp">
                 <span className="num wish-now">{euro(w.price)}</span>
                 {w.wish.targetPrice != null ? (
                   <span className={`wish-target small ${w.below ? 'up' : 'muted'}`}>

@@ -52,7 +52,7 @@ export function MyCards() {
         <div>
           <h1>Carte</h1>
           <p className="pg-meta">
-            <span className="num">{copies.toLocaleString('it-IT')}</span> carte, valore <span className="num">{euro(value)}</span>
+            <span className="num">{copies.toLocaleString('it-IT')}</span> carte<span className="sp">, valore <span className="num">{euro(value)}</span></span>
           </p>
         </div>
         {wide && (
@@ -132,12 +132,12 @@ export function MyCards() {
                       <span className={`dot ${g}`} />
                       {GAME_LABEL[g]}
                     </h2>
-                    <span className="value num small">{euro(total)}</span>
+                    <span className="value num small sp">{euro(total)}</span>
                   </div>
                   <div className="set-list">
                     {list.map((s) => (
                       <div key={s.set.key} style={{ viewTransitionName: `set-${s.set.key.replace(/[^a-z0-9]/gi, '-')}` } as CSSProperties}>
-                        <SetRow i={i++} set={s.set} unique={s.unique} extra={<span className="value-tag num">{s.value > 0 ? euro(s.value) : ''}</span>} />
+                        <SetRow i={i++} set={s.set} unique={s.unique} extra={<span className="value-tag num sp">{s.value > 0 ? euro(s.value) : ''}</span>} />
                       </div>
                     ))}
                   </div>

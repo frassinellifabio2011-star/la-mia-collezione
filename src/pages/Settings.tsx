@@ -1,6 +1,6 @@
 import { askChoice } from '../components/Ask'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Disc3, LayoutGrid, Download, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, Upload } from 'lucide-react'
+import { ChevronRight, Disc3, EyeOff, LayoutGrid, Download, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, Upload } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { getMeta } from '../db'
@@ -14,6 +14,7 @@ import { isStandalone, promptInstall, useCanInstall } from '../lib/install'
 import { timeAgo } from '../lib/value'
 import { LOCAL_KEEP } from '../lib/safety'
 import { setTheme, useTheme, type ThemeChoice } from '../lib/theme'
+import { setSolo, useSolo } from '../lib/solo'
 
 const THEMES: { v: ThemeChoice; label: string; note: string }[] = [
   { v: 'auto', label: 'Auto', note: 'segue il telefono' },
@@ -30,6 +31,7 @@ export function Settings() {
   const canInstall = useCanInstall()
   const installed = isStandalone()
   const theme = useTheme()
+  const solo = useSolo()
   const themeIdx = Math.max(0, THEMES.findIndex((t) => t.v === theme))
   const { hash } = useLocation()
   // dalla ricerca "backup": dritti alle copie di sicurezza
@@ -117,6 +119,23 @@ export function Settings() {
               {t.label}
             </button>
           ))}
+        </div>
+        <div className="lp solo-box">
+          <div className="lp-row">
+            <EyeOff />
+            <span className="lp-t">
+              <b id="solo-l">Solo collezione</b>
+              <small>nasconde i prezzi in euro: vedi solo carte, set e quanto ti manca</small>
+            </span>
+            <button className="sw" role="switch" aria-checked={solo} aria-labelledby="solo-l" onClick={() => setSolo(!solo)} />
+          </div>
+          {solo && (
+            <p className="solo-note">
+              <b>Spariscono i prezzi da</b> Home, Collezione, set, carte, raccoglitori e desideri.
+              <br />
+              <b>Restano dove servono:</b> Oracolo, Vendi, Fiera, Scambi e Conviene.
+            </p>
+          )}
         </div>
       </section>
 

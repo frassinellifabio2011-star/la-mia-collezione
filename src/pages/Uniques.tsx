@@ -66,7 +66,7 @@ export function Uniques() {
             <div className="stat-num num">{counts('sketch')}</div>
             <div className="stat-label">sketch</div>
           </div>
-          <div className="stat">
+          <div className="stat sp">
             <div className="stat-num num gold-text">{euro(animTotal)}</div>
             <div className="stat-label">valore</div>
           </div>
@@ -114,7 +114,7 @@ export function Uniques() {
                     {u.artist ? `di ${u.artist}` : 'Artista sconosciuto'}
                     {u.edition ? ` · ${u.edition}` : ''}
                   </div>
-                  {uniqueValue(u) > 0 && <div className="value-tag num small">{euro(uniqueValue(u))}</div>}
+                  {uniqueValue(u) > 0 && <div className="value-tag num small sp">{euro(uniqueValue(u))}</div>}
                 </div>
               </button>
             ))}

@@ -131,8 +131,8 @@ export function CardsTable() {
     setSel(next)
   }
   const sortBy = (k: SortKey) => setSort((s) => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : k === 'price' || k === 'qty' || k === 'delta' ? -1 : 1 }))
-  const head = (k: SortKey, label: string, right = false) => (
-    <th className={right ? 'r' : ''} aria-sort={sort.k === k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+  const head = (k: SortKey, label: string, right = false, cls = '') => (
+    <th className={`${right ? 'r' : ''} ${cls}`.trim() || undefined} aria-sort={sort.k === k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
       <button onClick={() => sortBy(k)}>
         {label}
         {sort.k === k && (sort.dir === 1 ? <ArrowUp /> : <ArrowDown />)}
@@ -189,7 +189,7 @@ export function CardsTable() {
             Oracolo: vendi
           </button>
           <span className="ct-count mono">
-            {shown.length.toLocaleString('it-IT')} carte · {euro(total)}
+            {shown.length.toLocaleString('it-IT')} carte<span className="sp"> · {euro(total)}</span>
           </span>
         </div>
 
@@ -245,8 +245,8 @@ export function CardsTable() {
                   </button>
                 </th>
                 {head('qty', 'Copie', true)}
-                {head('price', 'Prezzo', true)}
-                {head('delta', '30 gg', true)}
+                {head('price', 'Prezzo', true, 'sp')}
+                {head('delta', '30 gg', true, 'sp')}
                 {head('oracle', 'Oracolo')}
                 <th>Dove</th>
               </tr>
@@ -267,8 +267,8 @@ export function CardsTable() {
                   <td className="mono">{r.card.num}</td>
                   <td className="muted ct-rar">{r.card.rarity}</td>
                   <td className="r mono">{r.owned.total}</td>
-                  <td className="r mono ct-price">{r.price != null ? euro(r.price) : '—'}</td>
-                  <td className={`r mono ${r.delta != null && r.delta > 0.005 ? 'ct-up' : 'muted'}`}>
+                  <td className="r mono ct-price sp">{r.price != null ? euro(r.price) : '—'}</td>
+                  <td className={`r mono sp ${r.delta != null && r.delta > 0.005 ? 'ct-up' : 'muted'}`}>
                     {r.delta != null ? `${r.delta > 0 ? '+' : r.delta < 0 ? '−' : ''}${Math.abs(Math.round(r.delta * 100))} %` : ''}
                   </td>
                   <td>{r.sell && <span className={`oracle-chip s-${r.sell}`}>{CHIP[r.sell]}</span>}</td>

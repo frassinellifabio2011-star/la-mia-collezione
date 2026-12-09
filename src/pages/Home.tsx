@@ -1,6 +1,7 @@
 import { PageSkeleton } from '../components/Skeleton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
+  EyeOff,
   ArrowDownRight,
   ArrowUpRight,
   Brush,
@@ -38,12 +39,18 @@ import { PriceStatus } from '../components/PriceStatus'
 import { refreshCatalog, useCatalog } from '../lib/catalogs'
 import { euro, timeAgo } from '../lib/value'
 import { useSyncStatus } from '../sync/sync'
+import { setSolo, useSolo } from '../lib/solo'
 
 // stelle lontane nell'oblò (fisse: niente casuale, così non saltano a ogni apertura)
 const STARS: [number, number, number][] = [
   [20, 40, 1], [70, 150, 0.8], [120, 80, 1.2], [160, 180, 0.7], [210, 30, 0.9], [250, 120, 1.1], [300, 60, 0.8], [340, 160, 1],
   [380, 90, 0.7], [45, 100, 0.6], [190, 140, 0.6], [275, 20, 0.7],
 ]
+
+function HeroCount({ value }: { value: number }) {
+  const v = useCountUp(value, 1100)
+  return <div className="hero-value">{Math.round(v).toLocaleString('it-IT')}</div>
+}
 
 function HeroValue({ value }: { value: number }) {
   const v = useCountUp(value, 1100)
@@ -63,6 +70,7 @@ export function Home() {
   const wishes = useWishlist()
   const risers = useRisers()
   const wide = useWide()
+  const solo = useSolo()
   const sync = useSyncStatus()
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackup'))
   const catalog = useCatalog()
@@ -90,6 +98,7 @@ export function Home() {
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 8)
   const cardsValue = sum.sets.reduce((a, s) => a + s.value, 0)
+  const completeSets = sum.sets.filter((s) => s.set.total && s.unique >= s.set.total).length
   const empty = sum.copies === 0 && sum.uniques.length === 0 && sum.movies.length === 0
 
   // variazione degli ultimi 30 giorni
@@ -115,9 +124,13 @@ export function Home() {
         </Link>
       </header>
 
-      {/* valore della collezione, dentro l'oblò */}
-      <section className="porthole-block" aria-label="Valore della collezione">
-        <Link to="/statistiche" className="porthole" aria-label={`Valore ${euro(sum.value)}: apri le statistiche`}>
+      {/* valore della collezione, dentro l'oblò (in modalità solo collezione: quante carte e quanti set completi) */}
+      <section className="porthole-block" aria-label={solo ? 'La tua collezione' : 'Valore della collezione'}>
+        <Link
+          to="/statistiche"
+          className="porthole"
+          aria-label={solo ? `${sum.copies} carte, ${completeSets} set completi: apri le statistiche` : `Valore ${euro(sum.value)}: apri le statistiche`}
+        >
           <span className="porthole-glass">
             <svg className="porthole-stars" viewBox="0 0 400 220" aria-hidden="true">
               {STARS.map(([x, y, r], i) => (
@@ -126,23 +139,42 @@ export function Home() {
             </svg>
             <span className="porthole-planet" aria-hidden="true" />
             <span className="porthole-read">
-              <span className="porthole-label">valore oggi</span>
-              <HeroValue value={sum.value} />
-              <span className="porthole-sub num">{sum.copies.toLocaleString('it-IT')} carte</span>
+              {solo ? (
+                <>
+                  <span className="porthole-label">carte</span>
+                  <HeroCount value={sum.copies} />
+                  <span className="porthole-sub num">
+                    {completeSets} {completeSets === 1 ? 'set completo' : 'set completi'} · {sum.unique.toLocaleString('it-IT')} diverse
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="porthole-label">valore oggi</span>
+                  <HeroValue value={sum.value} />
+                  <span className="porthole-sub num">{sum.copies.toLocaleString('it-IT')} carte</span>
+                </>
+              )}
             </span>
           </span>
         </Link>
         <p className="porthole-meta">
-          {delta != null && Math.abs(delta) >= 0.01 ? (
+          {solo ? (
+            <button className="porthole-solo" onClick={() => setSolo(false)} title="Mostra di nuovo i prezzi">
+              <EyeOff aria-hidden="true" />
+              prezzi nascosti
+            </button>
+          ) : delta != null && Math.abs(delta) >= 0.01 ? (
             <span className={`delta mono ${delta >= 0 ? 'up' : 'down'}`}>
               {delta >= 0 ? <ArrowUpRight /> : <ArrowDownRight />}
               {delta >= 0 ? '+' : '−'}
               {euro(Math.abs(delta))} in 30 giorni
             </span>
           ) : null}
-          <Link to="/statistiche" className="home-trend">
-            vedi l'andamento
-          </Link>
+          {!solo && (
+            <Link to="/statistiche" className="home-trend">
+              vedi l'andamento
+            </Link>
+          )}
         </p>
       </section>
 
@@ -189,7 +221,7 @@ export function Home() {
             <ChevronRight />
           </Link>
         )}
-        {risers && risers.length > 0 && (
+        {!solo && risers && risers.length > 0 && (
           <Link to="/statistiche#in-salita" className="alert a-ok">
             <TrendingUp />
             <span>
@@ -302,7 +334,7 @@ export function Home() {
               return (
                 <button key={c.key} className="home-dealt" style={idx(i)} onClick={() => setOpenCard(c.key)} title={`${c.num} ${c.name}`}>
                   <CardImage card={c} />
-                  <span className="num">{p != null ? euro(p) : c.num}</span>
+                  <span className="num">{p != null && !solo ? euro(p) : c.num}</span>
                 </button>
               )
             })}
@@ -325,7 +357,7 @@ export function Home() {
                   {sum.copies.toLocaleString('it-IT')} {sum.copies === 1 ? 'carta' : 'carte'} in {sum.sets.filter((x) => x.unique > 0).length} set
                 </small>
               </span>
-              <span className="num lp-val">{euro(cardsValue)}</span>
+              <span className="num lp-val sp">{euro(cardsValue)}</span>
               <ChevronRight className="chev" />
             </Link>
             <Link to="/bluray" className="lp-row">
@@ -334,7 +366,7 @@ export function Home() {
                 <b>Blu-ray</b>
                 <small>{sum.movies.length ? `${sum.movies.length} ${sum.movies.length === 1 ? 'film' : 'film'}` : 'film, 4K e DVD'}</small>
               </span>
-              <span className={`num lp-val ${sum.moviesValue ? '' : 'none'}`}>{sum.moviesValue ? euro(sum.moviesValue) : '—'}</span>
+              <span className={`num lp-val sp ${sum.moviesValue ? '' : 'none'}`}>{sum.moviesValue ? euro(sum.moviesValue) : '—'}</span>
               <ChevronRight className="chev" />
             </Link>
             <Link to="/unici" className="lp-row">
@@ -343,7 +375,7 @@ export function Home() {
                 <b>Pezzi unici</b>
                 <small>{sum.uniques.length ? `${sum.uniques.length} ${sum.uniques.length === 1 ? 'pezzo' : 'pezzi'}` : 'sketch, custom, artist proof'}</small>
               </span>
-              <span className={`num lp-val ${sum.uniquesValue ? '' : 'none'}`}>{sum.uniquesValue ? euro(sum.uniquesValue) : '—'}</span>
+              <span className={`num lp-val sp ${sum.uniquesValue ? '' : 'none'}`}>{sum.uniquesValue ? euro(sum.uniquesValue) : '—'}</span>
               <ChevronRight className="chev" />
             </Link>
           </div>
@@ -361,6 +393,7 @@ function PcDashboard({ onOpen }: { onOpen: (key: string) => void }) {
   const risers = useRisers()
   const wishes = useWishlist()
   const m = useOracle()
+  const solo = useSolo()
   const data = useLiveQuery(async () => {
     const owned = (await db.owned.toArray()).filter((o) => o.total > 0)
     const spareRecs = owned.filter((o) => o.total > 1 && !o.keep)
@@ -386,7 +419,7 @@ function PcDashboard({ onOpen }: { onOpen: (key: string) => void }) {
   const kpis = [
     { label: 'Carte', value: sum.copies.toLocaleString('it-IT'), sub: `in ${started.length} set`, to: '/carte' },
     { label: 'Set completi', value: String(complete.length), sub: best ? `${best.set.name} al ${Math.floor((best.unique / best.set.total) * 100)} %` : 'nessuno in corso', to: '/carte' },
-    { label: 'Doppie', value: data.spare.toLocaleString('it-IT'), sub: `valgono ${euro(data.spareValue)}`, to: '/vendi' },
+    { label: 'Doppie', value: data.spare.toLocaleString('it-IT'), sub: solo ? 'da scambiare o vendere' : `valgono ${euro(data.spareValue)}`, to: '/vendi' },
     { label: 'Desideri', value: String(wishes?.length ?? 0), sub: below ? `${below} sotto il tuo prezzo` : 'con il tuo prezzo', to: '/liste?tab=desideri' },
   ]
   return (
@@ -401,7 +434,7 @@ function PcDashboard({ onOpen }: { onOpen: (key: string) => void }) {
         ))}
       </div>
       <div className="pc-panels">
-        <section className="pc-panel" style={idx(4)}>
+        <section className="pc-panel sp" style={idx(4)}>
           <div className="pc-panel-head">
             <span className="mono-label">In salita</span>
             <Link to="/statistiche#in-salita">Tutte →</Link>

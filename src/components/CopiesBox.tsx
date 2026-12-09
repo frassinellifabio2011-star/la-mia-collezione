@@ -56,8 +56,12 @@ export function CopiesBox({ card, owned }: { card: CardRec; owned?: OwnedRec }) 
                 {(l.location || l.value != null) && (
                   <span className="muted small">
                     {l.location ? l.location : ''}
-                    {l.location && l.value != null ? ' · ' : ''}
-                    {l.value != null ? `${euro(l.value)} cad.` : ''}
+                    {l.value != null && (
+                      <span className="sp">
+                        {l.location ? ' · ' : ''}
+                        {euro(l.value)} cad.
+                      </span>
+                    )}
                   </span>
                 )}
               </span>

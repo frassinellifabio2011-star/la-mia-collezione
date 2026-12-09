@@ -11,12 +11,14 @@ import './index.css'
 import './lib/update'
 import { startAutoSync } from './sync/sync'
 import { applyTheme } from './lib/theme'
+import { applySolo } from './lib/solo'
 import euroFont from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url'
 
 // Michroma disegna € come uno zero e % come "o/o": questi due caratteri lo prendiamo da IBM Plex
 document.fonts.add(new FontFace('Euro', `url(${euroFont})`, { unicodeRange: 'U+20AC, U+0025' }))
 
 applyTheme()
+applySolo()
 
 startAutoSync()
 // copia di sicurezza del giorno, quando l'app ha finito di aprirsi

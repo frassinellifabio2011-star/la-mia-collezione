@@ -307,7 +307,7 @@ export function BinderView({
               <b>
                 {owned.length}/{setSlots}
               </b>{' '}
-              carte · <b>{euro(value)}</b>
+              carte<span className="sp"> · <b>{euro(value)}</b></span>
               {wishCount > 0 && <> · {wishCount} desideri</>}
             </div>
             <div className="cover-foot">

@@ -150,7 +150,7 @@ export function SetPage() {
               <small> / {total}</small>
             </span>
           </div>
-          <div>
+          <div className="sp">
             <span className="mono-label">Valore</span>
             <span className="big-count gold-text num">{euro(animValue)}</span>
           </div>
@@ -416,7 +416,7 @@ function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: O
             {extraVariants.length > 0 && <span className="muted small"> · {extraVariants.join(', ')}</span>}
             {printTags.length > 0 && <span className="print-tag on">{printTags.join(' · ')}</span>}
           </span>
-          {!priceMode && p != null && <span className="check-price num">{euro(p)}</span>}
+          {!priceMode && p != null && <span className="check-price num sp">{euro(p)}</span>}
         </span>
       </button>
       {priceMode && (

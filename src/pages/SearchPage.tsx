@@ -1,6 +1,7 @@
 import { FeatureMap } from '../components/FeatureMap'
+import { cameoSearch, useCameo } from '../lib/cameo'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, ChevronRight, Library, Loader2, Brush } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Library, Loader2, Brush, ScanSearch } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { db, type CardRec } from '../db'
@@ -104,7 +105,7 @@ export function SearchPage() {
           <b>{c.name}</b>
           <br />
           {c.setName} · {c.num}
-          {price != null ? ` · ${euro(price)}` : ''}
+          {price != null && <span className="sp"> · {euro(price)}</span>}
           {n > 0 && ownedRecs?.get(c.key)?.location && (
             <>
               <br />
@@ -118,6 +119,8 @@ export function SearchPage() {
 
   const pokemon = online.q === q ? online.pokemon ?? [] : []
   const magic = online.q === q ? online.magic ?? [] : []
+  const cameo = useCameo()
+  const cameoHit = cameoSearch(cameo, text)
   const mineCount = (local?.mine.length ?? 0) + (local?.uniques.length ?? 0) + (local?.movies.length ?? 0)
 
   return (
@@ -131,6 +134,12 @@ export function SearchPage() {
       <Link className="artist-link" to={text.trim().length > 1 ? `/illustratori?nome=${encodeURIComponent(text.trim())}` : '/illustratori'} style={{ margin: '0 0 10px' }}>
         <Brush /> Cerca per illustratore{text.trim().length > 1 ? `: "${text.trim()}"` : ''}
       </Link>
+
+      {cameoHit && (
+        <Link className="artist-link" to={`/compare/${cameoHit.dex}`} style={{ margin: '0 0 10px' }}>
+          <ScanSearch /> Dove compare {cameoHit.name}: carte in cui si vede nel disegno
+        </Link>
+      )}
 
       <div className="row gap wrap filters">
         {(

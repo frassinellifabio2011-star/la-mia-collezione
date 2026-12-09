@@ -58,6 +58,10 @@ jobs:
         env:
           OUT: dati
         run: node scripts/cardmarket.mjs || echo "Listino Cardmarket oggi non aggiornato"
+      - name: Carte dove compare un Pokémon (elenco dei collezionisti)
+        env:
+          OUT: dati
+        run: node scripts/cameo.mjs || echo "Elenco cameo oggi non aggiornato"
       - name: Salva nel ramo dati
         run: |
           cd dati
