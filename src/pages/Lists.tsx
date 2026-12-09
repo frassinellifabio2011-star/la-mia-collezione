@@ -4,6 +4,7 @@ import { MAX_SHARE, shareAsImages } from '../lib/shareImage'
 import { showToast } from '../lib/toast'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { deckLocks } from '../lib/myDecks'
 import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
@@ -42,7 +43,9 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
   const [copied, setCopied] = useState(false)
 
   const groups = useLiveQuery(async () => {
-    const owned = await db.owned.toArray()
+    const locks = tab === 'doppie' ? await deckLocks() : new Map<string, number>()
+    // nelle doppie le copie dei mazzi montati non contano
+    const owned = (await db.owned.toArray()).map((o) => (locks.has(o.cardKey) ? { ...o, total: o.total - Math.max(0, locks.get(o.cardKey)! - 1) } : o))
     const ownedMap = new Map(owned.map((o) => [o.cardKey, o]))
     const setKeys = [...new Set(owned.filter((o) => o.total > 0).map((o) => o.setKey))]
     const sets = (await db.sets.bulkGet(setKeys)).filter(Boolean) as SetRec[]

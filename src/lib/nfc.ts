@@ -3,7 +3,7 @@
 // l'indirizzo e lo si scrive con un'app come NFC Tools PRO.
 import { deleteExtra, listExtras, putExtra } from './extras'
 
-export type NfcKind = 'binder' | 'unique' | 'shortcut'
+export type NfcKind = 'binder' | 'unique' | 'deck' | 'shortcut'
 export interface NfcTarget {
   id: string // "binder:…", "unique:…", "via:/rapido"
   kind: NfcKind
@@ -23,7 +23,7 @@ export const SHORTCUTS: NfcTarget[] = [
 ]
 
 export const pathFor = (id: string) =>
-  id.startsWith('binder:') ? `/raccoglitori?apri=${encodeURIComponent(id)}` : id.startsWith('unique:') ? `/unici?apri=${encodeURIComponent(id)}` : id.replace(/^via:/, '')
+  id.startsWith('deck:') ? `/mazzo/${id.slice(5)}` : id.startsWith('binder:') ? `/raccoglitori?apri=${encodeURIComponent(id)}` : id.startsWith('unique:') ? `/unici?apri=${encodeURIComponent(id)}` : id.replace(/^via:/, '')
 
 /** Indirizzo completo dell'app per una pagina (quello che finisce sull'etichetta) */
 export function appUrl(path: string) {

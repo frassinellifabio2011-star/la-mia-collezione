@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from 'react'
 import type React from 'react'
 import { CardSheet } from '../components/CardSheet'
 import { useStats } from '../lib/stats'
+import { deckLocks } from '../lib/myDecks'
 import { db } from '../db'
 import { carrierById, isDone, stepLabel } from '../lib/shipments'
 import { Link } from 'react-router-dom'
@@ -188,7 +189,11 @@ export function TradeHub() {
 /** Prezzo di vendita delle doppie (stesso calcolo della pagina Vendi) */
 function useSpare() {
   const data = useLiveQuery(async () => {
-    const owned = (await db.owned.toArray()).filter((o) => o.total > 1 && !o.keep)
+    const locks = await deckLocks()
+    // le copie nei mazzi montati non sono doppie: il totale "libero" le esclude
+    const owned = (await db.owned.toArray())
+      .map((o) => ({ ...o, total: o.total - Math.max(0, (locks.get(o.cardKey) ?? 0) - 1) }))
+      .filter((o) => o.total > 1 && !o.keep)
     const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
     const sets = new Map(((await db.sets.toArray()) as SetRec[]).map((x) => [x.key, x]))
     const ships = await db.shipments.toArray()

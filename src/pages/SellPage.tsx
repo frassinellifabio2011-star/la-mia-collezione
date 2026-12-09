@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronLeft, ClipboardCopy, ImageDown, Loader2, Settings2, Package } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { deckLocks, spareOf } from '../lib/myDecks'
 import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
@@ -40,13 +41,14 @@ export function SellPage() {
 
   // le doppie da vendere: copie oltre la prima, tolte quelle che tieni
   const data = useLiveQuery(async () => {
-    const owned = (await db.owned.toArray()).filter((o) => o.total > 1 && !o.keep)
+    const locks = await deckLocks()
+    const owned = (await db.owned.toArray()).filter((o) => spareOf(o.total, locks.get(o.cardKey)) > 0 && !o.keep).map((o) => ({ ...o, spare: spareOf(o.total, locks.get(o.cardKey)) }))
     const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
     const hist = await db.prices.bulkGet(owned.map((o) => o.cardKey))
     const sets = new Map(((await db.sets.bulkGet([...new Set(owned.map((o) => o.setKey))])).filter(Boolean) as SetRec[]).map((s) => [s.key, s]))
     return owned
       .map((o, i) => ({ o, card: cards[i] as CardRec | undefined, hist: hist[i]?.points, set: sets.get(o.setKey) }))
-      .filter((x): x is { o: OwnedRec; card: CardRec; hist: typeof x.hist; set: SetRec | undefined } => !!x.card)
+      .filter((x): x is { o: OwnedRec & { spare: number }; card: CardRec; hist: typeof x.hist; set: SetRec | undefined } => !!x.card)
   })
 
   const plan = useMemo(() => {
@@ -57,7 +59,7 @@ export function SellPage() {
       const trend = card.prices?.[fitVariant(card, 'normal')] ?? priceFor(card) ?? 0
       return {
         key: card.key,
-        extra: o.total - 1,
+        extra: o.spare,
         trend,
         low: card.market?.low,
         oracleSell: oracle?.f.sell,

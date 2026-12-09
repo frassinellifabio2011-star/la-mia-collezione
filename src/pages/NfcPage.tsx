@@ -1,13 +1,14 @@
 // Etichette NFC: scrivi su un adesivo l'indirizzo di un raccoglitore, di un pezzo unico o di una scorciatoia.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Brush, ChevronLeft, Copy, Zap } from 'lucide-react'
+import { BookOpen, Brush, ChevronLeft, Copy, Layers, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { db } from '../db'
+import { listMyDecks } from '../lib/myDecks'
 import { appUrl, forgetTag, loadTags, nfcError, nfcSupported, pathFor, rememberTag, SHORTCUTS, writeTag, type NfcTarget } from '../lib/nfc'
 import { showToast } from '../lib/toast'
 
-const ICON = { binder: BookOpen, unique: Brush, shortcut: Zap }
+const ICON = { binder: BookOpen, unique: Brush, deck: Layers, shortcut: Zap }
 
 export function NfcPage() {
   const navigate = useNavigate()
@@ -25,6 +26,7 @@ export function NfcPage() {
     const targets: NfcTarget[] = [
       ...binders.map((b) => ({ id: b.key, kind: 'binder' as const, label: b.name, path: pathFor(b.key) })),
       ...uniques.map((u) => ({ id: u.key, kind: 'unique' as const, label: u.title, path: pathFor(u.key) })),
+      ...(await listMyDecks()).map((d) => ({ id: `deck:${d.id}`, kind: 'deck' as const, label: d.name, path: pathFor(`deck:${d.id}`) })),
       ...SHORTCUTS,
     ]
     return { targets, tags: await loadTags() }
@@ -72,6 +74,7 @@ export function NfcPage() {
   const groups: [string, NfcTarget[]][] = [
     ['Raccoglitori e scatole', data?.targets.filter((t) => t.kind === 'binder') ?? []],
     ['Pezzi unici', data?.targets.filter((t) => t.kind === 'unique') ?? []],
+    ['Mazzi', data?.targets.filter((t) => t.kind === 'deck') ?? []],
     ['Scorciatoie', data?.targets.filter((t) => t.kind === 'shortcut') ?? []],
   ]
 
@@ -146,7 +149,7 @@ export function NfcPage() {
                 <span className="nfc-info">
                   <b>{t.label}</b>
                   <span className="muted small">
-                    {t.kind === 'binder' ? 'raccoglitore' : t.kind === 'unique' ? 'pezzo unico' : 'scorciatoia'} · scritta il {new Date(t.at).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}
+                    {t.kind === 'binder' ? 'raccoglitore' : t.kind === 'unique' ? 'pezzo unico' : t.kind === 'deck' ? 'mazzo' : 'scorciatoia'} · scritta il {new Date(t.at).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}
                     {t.locked ? ' · bloccata' : ''}
                   </span>
                 </span>

@@ -1,8 +1,9 @@
 // Un mazzo confrontato con la tua collezione: carte che hai, che ti mancano e quanto costano.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, Copy, Heart } from 'lucide-react'
+import { ChevronLeft, Copy, Heart, Layers } from 'lucide-react'
 import { useMemo, useState, type CSSProperties } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { fromTournament, saveMyDeck } from '../lib/myDecks'
 import { db } from '../db'
 import { PageSkeleton } from '../components/Skeleton'
 import { exportMagic, exportPokemon, matchMagic, matchPokemon, ownedMagic, ownedPokemon, useDeckData, type Match, type MgData, type PkData, type Row } from '../lib/decks'
@@ -45,6 +46,7 @@ export function DeckPage() {
   const mine = useLiveQuery(() => (g === 'pokemon' ? ownedPokemon() : ownedMagic()), [g])
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const navigate = useNavigate()
 
   const info = useMemo(() => {
     if (!mine) return undefined
@@ -118,6 +120,21 @@ export function DeckPage() {
           <Heart />
           {busy ? 'Aggiungo…' : 'Mancanti nei desideri'}
         </button>
+        {g === 'pokemon' && (
+          <button
+            className="btn ghost"
+            onClick={async () => {
+              const t = pk?.decks.find((x) => x.id === id)
+              if (!t) return
+              const d = fromTournament(t)
+              await saveMyDeck(d)
+              showToast('Copiato tra i tuoi mazzi: ora puoi cambiarlo')
+              navigate(`/mazzo/${d.id}`)
+            }}
+          >
+            <Layers /> Fallo mio
+          </button>
+        )}
         <button className="btn ghost" onClick={copy} aria-label={g === 'pokemon' ? 'Copia la lista per Pokémon TCG Live' : 'Copia la lista'} title="Copia la lista">
           <Copy />
         </button>

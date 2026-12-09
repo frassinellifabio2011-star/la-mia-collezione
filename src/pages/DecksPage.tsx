@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PageSkeleton } from '../components/Skeleton'
+import { MyDecks } from './MyDecks'
 import { matchMagic, matchPokemon, ownedMagic, ownedPokemon, scry, useDeckData, type MgData, type PkData, type PkDeck } from '../lib/decks'
 import { euro } from '../lib/value'
 
@@ -51,7 +52,8 @@ export function magicItems(data: MgData, mine: Map<string, number>): DeckItem[] 
 
 export function DecksPage() {
   const [params, setParams] = useSearchParams()
-  const game = params.get('gioco') === 'magic' ? 'magic' : 'pokemon'
+  const view = params.get('gioco') === 'magic' ? 2 : params.get('vista') === 'tornei' ? 1 : 0
+  const game = view === 2 ? 'magic' : 'pokemon'
   const pk = useDeckData('p') as PkData | undefined
   const mg = useDeckData('m') as MgData | undefined
   const minePk = useLiveQuery(() => ownedPokemon(), [])
@@ -64,8 +66,8 @@ export function DecksPage() {
 
   const hero = items?.[0]
   const rest = items?.slice(1, game === 'pokemon' ? 24 : 40) ?? []
-  const pick = (g: 'pokemon' | 'magic') => {
-    const go = () => setParams(g === 'magic' ? { gioco: 'magic' } : {}, { replace: true })
+  const pick = (v: number) => {
+    const go = () => setParams(v === 2 ? { gioco: 'magic' } : v === 1 ? { vista: 'tornei' } : {}, { replace: true })
     const vt = (document as Document & { startViewTransition?: (cb: () => void) => void }).startViewTransition
     if (vt) vt.call(document, go)
     else go()
@@ -79,21 +81,22 @@ export function DecksPage() {
         </Link>
         <div>
           <h1>Mazzi</h1>
-          <p className="pg-meta">quelli che puoi costruire con le tue carte</p>
+          <p className="pg-meta">quelli che hai e quelli che puoi costruire</p>
         </div>
       </header>
 
-      <div className="tseg dk-seg" role="radiogroup" aria-label="Gioco" style={{ '--i': game === 'magic' ? 1 : 0, '--n': 2 } as CSSProperties}>
+      <div className="tseg dk-seg" role="radiogroup" aria-label="Quali mazzi" style={{ '--i': view, '--n': 3 } as CSSProperties}>
         <span className="tseg-ind" aria-hidden="true" />
-        <button role="radio" aria-checked={game === 'pokemon'} onClick={() => pick('pokemon')}>
-          Pokémon
-        </button>
-        <button role="radio" aria-checked={game === 'magic'} onClick={() => pick('magic')}>
-          Magic
-        </button>
+        {['I miei', 'Dai tornei', 'Magic'].map((l, i) => (
+          <button key={l} role="radio" aria-checked={view === i} onClick={() => pick(i)}>
+            {l}
+          </button>
+        ))}
       </div>
 
-      {!items ? (
+      {view === 0 ? (
+        <MyDecks pk={pk} mine={minePk} onTournaments={() => pick(1)} />
+      ) : !items ? (
         <PageSkeleton kind="list" />
       ) : !items.length ? (
         <p className="empty-lp">Non riesco a scaricare i mazzi adesso. Riprova quando sei in rete.</p>

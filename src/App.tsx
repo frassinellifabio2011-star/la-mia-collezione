@@ -50,6 +50,8 @@ const SellPage = page(() => import('./pages/SellPage').then((m) => ({ default: m
 const DecksPage = page(() => import('./pages/DecksPage').then((m) => ({ default: m.DecksPage })))
 const DeckPage = page(() => import('./pages/DeckPage').then((m) => ({ default: m.DeckPage })))
 const BuyNowPage = page(() => import('./pages/BuyNowPage').then((m) => ({ default: m.BuyNowPage })))
+const MyDeckPage = page(() => import('./pages/MyDeckPage').then((m) => ({ default: m.MyDeckPage })))
+const DeckSheetPage = page(() => import('./pages/MyDeckPage').then((m) => ({ default: m.DeckSheetPage })))
 const CameoPage = page(() => import('./pages/CameoPage').then((m) => ({ default: m.CameoPage })))
 const OraclePage = page(() => import('./pages/OraclePage').then((m) => ({ default: m.OraclePage })))
 const MyCards = page(() => import('./pages/MyCards').then((m) => ({ default: m.MyCards })))
@@ -194,6 +196,8 @@ function Shell() {
               <Route path="/compare/:dex" element={<CameoPage />} />
               <Route path="/mazzi" element={<DecksPage />} />
               <Route path="/mazzi/:game/:id" element={<DeckPage />} />
+              <Route path="/mazzo/:id" element={<MyDeckPage />} />
+              <Route path="/mazzo/:id/foglio" element={<DeckSheetPage />} />
               <Route path="/vendi" element={<SellPage />} />
               <Route path="/fiera/lista" element={<FairListPage />} />
               <Route path="/temi" element={<ThemesPage />} />
