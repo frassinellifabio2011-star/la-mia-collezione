@@ -103,4 +103,16 @@ let n = 0; const ok = (m: string) => console.log('OK', ++n, m)
   const c = base('pc', 14); c.tombstones = { 'x:theme:a': 150 }
   assert.ok(!mergeSnapshots(a, c).extras!.some((x) => x.key === 'x:theme:a'))
   ok('temi, lista fiera ed etichette NFC si sincronizzano') }
+
+// prezzi: vince la copia aggiornata più di recente, ma il nome cambiato a mano resta
+{ const card = (name: string, price: number, priceAt: number, userAt?: number) => ({ key: 'pokemon:sv01-001', game: 'pokemon', setKey: 'pokemon:sv01', apiId: 'sv01-001', num: '1', idx: 1, name, prices: { normal: price }, priceAt, userAt }) as any
+  const a = base('tel', 10); a.cards = [card('Nome mio', 2, 100, 50)]
+  const b = base('pc', 12); b.cards = [card('Sprigatito', 5, 900)]
+  const m = mergeSnapshots(a, b)
+  assert.equal(m.cards[0].name, 'Nome mio')
+  assert.equal(m.cards[0].prices?.normal, 5)
+  assert.equal(m.cards[0].priceAt, 900)
+  const m2 = mergeSnapshots(b, a)
+  assert.equal(m2.cards[0].prices?.normal, 5)
+  ok('i prezzi più recenti vincono su tutti e due i dispositivi') }
 console.log('TUTTI I TEST SUPERATI')

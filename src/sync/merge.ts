@@ -68,6 +68,21 @@ export function mergeHistory(a: HistoryPoint[], b: HistoryPoint[]): HistoryPoint
 
 const userTime = (r: { userAt?: number }) => r.userAt ?? 0
 
+// i prezzi di mercato li aggiorna ogni dispositivo per conto suo: tra due copie della stessa carta
+// vince quella aggiornata più di recente, indipendentemente da chi ha cambiato nome, foto o prezzo a mano
+const PRICE_FIELDS = ['prices', 'prints', 'priceAt', 'cmId', 'usd', 'priceV', 'priceSrc', 'marketUrl', 'market', 'cmFixed', 'cmName', 'priceNote'] as const
+export function freshestPrices(merged: CardRec[], ...sources: CardRec[][]): CardRec[] {
+  const best = new Map<string, CardRec>()
+  for (const list of sources) for (const c of list) if ((c.priceAt ?? 0) > (best.get(c.key)?.priceAt ?? 0)) best.set(c.key, c)
+  return merged.map((c) => {
+    const b = best.get(c.key)
+    if (!b || (b.priceAt ?? 0) <= (c.priceAt ?? 0)) return c
+    const out = { ...c } as Record<string, unknown>
+    for (const f of PRICE_FIELDS) out[f] = b[f]
+    return out as unknown as CardRec
+  })
+}
+
 export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapshot {
   if (!remote) return local
   const tombs = mergeTombstones(local.tombstones, remote.tombstones)
@@ -76,9 +91,13 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapsh
   const setKeys = new Set(sets.map((s) => s.key))
 
   // le carte personalizzate cancellate (o del set cancellato) spariscono
-  const cards = mergeRecords(local.cards, remote.cards, (c) => c.key, userTime, tombs, (c) =>
-    c.game === 'custom' ? [c.key, c.setKey] : [],
-  ).filter((c) => c.game !== 'custom' || setKeys.has(c.setKey))
+  const cards = freshestPrices(
+    mergeRecords(local.cards, remote.cards, (c) => c.key, userTime, tombs, (c) => (c.game === 'custom' ? [c.key, c.setKey] : [])).filter(
+      (c) => c.game !== 'custom' || setKeys.has(c.setKey),
+    ),
+    local.cards,
+    remote.cards,
+  )
 
   const owned = mergeRecords(
     local.owned,
