@@ -10,6 +10,7 @@ import { cardForDeck, deckCount, deckRules, deleteMyDeck, division, enrichDeck, 
 import { searchCatalogLocal, searchLocal, searchPokemon, type SearchHit } from '../lib/search'
 import { showToast } from '../lib/toast'
 import { euro } from '../lib/value'
+import { cheaperToPlay, useTwins, type Version } from '../lib/twins'
 import { ask } from '../components/Ask'
 
 const GROUPS: { k: MyCard['k']; title: string }[] = [
@@ -27,6 +28,7 @@ export function MyDeckPage() {
   const [exporting, setExporting] = useState(false)
   const [busy, setBusy] = useState(false)
   const timer = useRef<number | undefined>(undefined)
+  const twins = useTwins()
 
   // la copia di lavoro segue quella salvata (anche quando arriva da un altro dispositivo)
   useEffect(() => {
@@ -78,6 +80,21 @@ export function MyDeckPage() {
       return { ...x, cards }
     })
   const add = (c: MyCard) => change((x) => ({ ...x, cards: merge([...x.cards, c]) }))
+  // versioni uguali per giocare ma più economiche, solo per le carte che ti mancano
+  const swaps = deck.cards.map((c, i) => (c.id && !c.b && (m.rows[i]?.missing ?? 0) > 0 ? cheaperToPlay(twins, c.id, deck.format) : undefined))
+  const swapRows = swaps.map((sw, i) => (sw ? { i, sw, miss: m.rows[i].missing } : undefined)).filter(Boolean) as { i: number; sw: NonNullable<(typeof swaps)[number]>; miss: number }[]
+  const missingCost = missingRows.reduce((a, r) => {
+    const i = m.rows.indexOf(r)
+    const c = deck.cards[i]
+    const now = swaps[i]?.now.eur ?? c?.eur ?? 0
+    return a + now * r.missing
+  }, 0)
+  const saving = swapRows.reduce((a, r) => a + ((r.sw.now.eur ?? 0) - (r.sw.cheap.eur ?? 0)) * r.miss, 0)
+  const asVersion = (c: MyCard, v: Version): MyCard => ({ ...c, id: v.id, s: v.code ? `${v.code} ${v.num}` : c.s, img: v.img || c.img, eur: v.eur ?? c.eur, reg: v.reg || c.reg, std: v.std, exp: v.exp })
+  const applyCheap = (only?: number) => {
+    change((x) => ({ ...x, cards: x.cards.map((c, j) => (swaps[j] && (only === undefined || only === j) ? asVersion(c, swaps[j]!.cheap) : c)) }))
+    showToast(only === undefined ? 'Messe le versioni più economiche' : 'Versione cambiata')
+  }
   const toWish = async () => {
     setBusy(true)
     const ok = await wishMissing(missingRows)
@@ -152,6 +169,40 @@ export function MyDeckPage() {
         </div>
       </section>
 
+      {saving >= 1 && (
+        <section className="md-save" aria-label="Versioni più economiche">
+          <small>
+            Ti mancano {missing} {missing === 1 ? 'carta' : 'carte'}
+          </small>
+          <div className="md-save-big num">
+            {euro(Math.max(0, missingCost - saving))} <s>{euro(missingCost)}</s>
+          </div>
+          <p>Comprando le versioni più economiche che valgono uguale per giocare (stesso nome e stesso testo, valide in {deck.format === 'standard' ? 'Standard' : 'Expanded'}).</p>
+          <ul className="md-save-list">
+            {swapRows
+              .sort((a, b) => ((b.sw.now.eur ?? 0) - (b.sw.cheap.eur ?? 0)) * b.miss - ((a.sw.now.eur ?? 0) - (a.sw.cheap.eur ?? 0)) * a.miss)
+              .slice(0, 5)
+              .map(({ i, sw, miss }) => (
+                <li key={i}>
+                  <span>
+                    <b>
+                      {deck.cards[i].n}
+                      {miss > 1 ? ` ×${miss}` : ''}
+                    </b>
+                    <small>
+                      {deck.cards[i].s || sw.now.code} → {sw.cheap.code} {sw.cheap.num}
+                    </small>
+                  </span>
+                  <span className="num">−{euro(((sw.now.eur ?? 0) - (sw.cheap.eur ?? 0)) * miss)}</span>
+                </li>
+              ))}
+          </ul>
+          <button className="btn gold" onClick={() => applyCheap()}>
+            Usa tutte le economiche
+          </button>
+        </section>
+      )}
+
       <div className="lp md-built">
         <div className="lp-row">
           <span className="lp-t">
@@ -199,6 +250,14 @@ export function MyDeckPage() {
                       <Plus />
                     </button>
                   </span>
+                  {swaps[i] && (
+                    <div className="md-swap">
+                      <span>
+                        Uguale per giocare: {swaps[i]!.cheap.code} {swaps[i]!.cheap.num} a <b className="num">{euro(swaps[i]!.cheap.eur ?? 0)}</b> invece di {euro(swaps[i]!.now.eur ?? 0)}
+                      </span>
+                      <button onClick={() => applyCheap(i)}>Usa questa</button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

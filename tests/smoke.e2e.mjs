@@ -599,6 +599,45 @@ await step('I miei mazzi: incollo una lista, cambio le copie, esporto e stampo',
   await noCrash()
 })
 
+await step('Stesso disegno e uguale per giocare: scheda carta e mazzo', async () => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  // una carta Pokémon che hai e il mazzo di prova: costruisco un file «gemelle» finto attorno a loro
+  await go('/')
+  const info = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['cards', 'meta']); t.objectStore('cards').getAll().onsuccess = (e) => { const c = e.target.result.find((x) => x.key.startsWith('pokemon:') && x.apiId); t.objectStore('meta').getAll().onsuccess = (e3) => { const d = e3.target.result.filter((x) => String(x.key).startsWith('x:deck:')).map((x) => x.value?.v).find((v) => v && v.name === 'Prova e2e'); res({ key: c.key, setKey: c.setKey, apiId: c.apiId, deck: d?.id, ball: d?.cards?.find((x) => x.n === 'Ultra Ball')?.id }) } } } }))
+  // senza rete il mazzo di prova non sa quale stampa è l'Ultra Ball: gliela diamo noi
+  if (info.deck && !info.ball) {
+    info.ball = 'me01-131'
+    await page.evaluate((id) => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); const st = t.objectStore('meta'); st.get('x:deck:' + id).onsuccess = (e) => { const row = e.target.result; row.value.v.cards = row.value.v.cards.map((c) => (c.n === 'Ultra Ball' ? { ...c, id: 'me01-131' } : c)); row.value.v.at = Date.now(); st.put(row) }; t.oncomplete = ok } }), info.deck)
+  }
+  const cards = { [info.apiId]: [2, '', 3, 0, -1, ''], 'zz9-999': [0.5, '', 3, 0, -1, ''] }
+  const plays = []
+  if (info.ball) {
+    cards[info.ball] = [0.5, 'I', 3, -1, 0, '']
+    cards['zz8-213'] = [0.1, 'I', 3, -1, 0, '']
+    plays.push([info.ball, 'zz8-213'])
+  }
+  const fake = { v: 1, updated: '2026-12-09', img: '', sets: { 'zz8': 'ZZA' }, cards, arts: [[info.apiId, 'zz9-999']], plays }
+  await page.route('**/dati/gemelle/v1/gemelle.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fake) }))
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); t.objectStore('meta').delete('gemelle'); t.oncomplete = ok } }))
+  await page.goto(BASE + '#/set/' + encodeURIComponent(info.setKey) + '?carta=' + encodeURIComponent(info.key))
+  await page.reload()
+  await expectVisible('.tw-box:has-text("Stesso disegno in altri set")')
+  if ((await page.locator('.tw-row').count()) !== 2) throw new Error('dovrebbero esserci 2 versioni')
+  await expectVisible('.tw-row .tw-p.low:has-text("la più economica")')
+  if (info.deck && info.ball) {
+    await page.goto(BASE + '#/mazzo/' + info.deck)
+    await expectVisible('.md-swap:has-text("Uguale per giocare: ZZA 213")')
+    await expectVisible('.md-save:has-text("Ti mancano")')
+    await page.locator('.md-save .btn', { hasText: 'Usa tutte le economiche' }).click()
+    await page.waitForTimeout(500)
+    if (await page.locator('.md-swap').count()) throw new Error('il suggerimento resta dopo il cambio')
+    if (!(await page.locator('.md-row', { hasText: 'ZZA 213' }).count())) throw new Error('la versione non è cambiata')
+  } else console.log('   (mazzo di prova senza Ultra Ball con id: salto la parte del mazzo)')
+  await page.unroute('**/dati/gemelle/v1/gemelle.json')
+  await noCrash()
+  await page.reload() // via i dati finti dalla memoria della pagina
+})
+
 await step('Oracolo: la pagina si apre', async () => {
   await go('/oracolo')
   await expectVisible('.pg-head h1')

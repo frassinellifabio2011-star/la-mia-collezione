@@ -13,6 +13,7 @@ import { marketLinks } from '../lib/links'
 import { euro, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { useSolo } from '../lib/solo'
 import { CameoBox } from './CameoBox'
+import { TwinsBox } from './TwinsBox'
 import { CardImage } from './CardImage'
 import { CopiesBox } from './CopiesBox'
 import { PriceTrend } from './PriceTrend'
@@ -195,6 +196,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
             {(owned?.total ?? 0) > 0 && <CopiesBox card={card} owned={owned} />}
 
             {card.game === 'pokemon' && <CameoBox card={card} onLeave={docked ? undefined : onClose} />}
+            {card.game === 'pokemon' && <TwinsBox card={card} onLeave={docked ? undefined : onClose} />}
 
             <div className="sp">
               <div className="price-box">
