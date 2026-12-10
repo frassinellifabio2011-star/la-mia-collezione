@@ -3,7 +3,7 @@
 // Uso: OUT=cartella node --experimental-strip-types scripts/oracolo2.mjs
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { cls2, contrib2, feat2, fit2, HORIZONS, judge2, numKey, pred2, verdict2 } from '../src/lib/oracle2.ts'
+import { adviceOf, cls2, contrib2, feat2, fit2, HORIZONS, judge2, numKey, pred2, shown2, verdict2 } from '../src/lib/oracle2.ts'
 import { buyProb, buyStat, trainBuy } from '../src/lib/oracle2Buy.ts'
 import { SIG_DOWN, SIG_UP, signals } from '../src/lib/oracle2Signals.ts'
 
@@ -173,6 +173,8 @@ for (const [k, p] of Object.entries(pagella)) console.log(`  ${k}: ${Math.round(
 const LOG = Math.log
 const SAMPLE_B = Number(process.env.CAMPIONE_COMPRA || 0.25)
 const BUY_THR = 0.65
+// "aspetta" con gli stessi alberi: acceso solo dove ci prende almeno 2 volte su 3 (comuni 61-63%: no; illustrazioni 70-72%: sì; misurato il 10 dicembre 2026)
+const WAIT_THR = 0.7
 const CLS_ORDER = ['base', 'doppia', 'ultra', 'ir', 'sir', 'iper']
 for (const s of sets) {
   s.med = new Array(W).fill(null)
@@ -281,12 +283,17 @@ for (const s of sets)
       if (rndB() > SAMPLE_B) continue
       const f = featBuy(s, c, w)
       if (!f) continue
-      const lab = judge2('compra', c.p.slice(w, w + 14))
+      const real = c.p.slice(w, w + 14)
+      const lab = judge2('compra', real)
       if (lab == null) continue
-      EXB.push({ w, f, lab: lab ? 1 : 0, cls: c.cls })
+      EXB.push({ w, f, lab: lab ? 1 : 0, wait: judge2('aspetta', real) ? 1 : 0, cls: c.cls })
     }
 let buy
 let buyModel
+let wait
+let waitModel
+let advice
+const asWait = (rows) => rows.map((e) => ({ f: e.f, lab: e.wait }))
 if (EXB.length >= 20000) {
   // verifica a ritroso: allenato solo su quello che si sapeva, controllato sulle 8 settimane dopo
   const resB = []
@@ -295,13 +302,30 @@ if (EXB.length >= 20000) {
     const test = EXB.filter((e) => e.w >= cut && e.w < cut + 8)
     if (train.length < 5000 || !test.length) continue
     const m = trainBuy(train)
-    for (const e of test) resB.push({ cls: e.cls, lab: e.lab, p: buyProb(m, e.f) })
+    const mw = trainBuy(asWait(train))
+    const lin = HORIZONS.map((h, hi) => fitH(ex.filter((e) => e.w + h <= cut), hi))
+    const nf = lin[0].mean.length // i primi indizi sono quelli dell'Oracolo
+    for (const e of test) {
+      const ft = e.f.slice(0, nf)
+      resB.push({ cls: e.cls, lab: e.lab, wait: e.wait, p: buyProb(m, e.f), pw: buyProb(mw, e.f), pr: lin.map((r, hi) => pred2(r, ft) * cal[HORIZONS[hi]]) })
+    }
   }
   const cls = { all: buyStat(resB, BUY_THR) }
   for (const k of CLS_ORDER) cls[k] = buyStat(resB.filter((x) => x.cls === k), BUY_THR)
   buy = { thr: BUY_THR, cls, weeks: Math.min(60, W - 13 - 26) }
   for (const [k, b] of Object.entries(cls)) console.log(`  compra ${k}: ${b.on ? 'ATTIVO' : 'spento'}, giusto ${Math.round(b.prec * 100)}% su ${b.n} (a caso ${Math.round(b.base * 100)}%)`)
   buyModel = trainBuy(EXB)
+  const clsW = {}
+  for (const k of CLS_ORDER) {
+    const b = buyStat(resB.filter((x) => x.cls === k).map((x) => ({ p: x.pw, lab: x.wait })), WAIT_THR)
+    clsW[k] = { ...b, on: b.on && b.prec >= 0.66 }
+    console.log(`  aspetta ${k}: ${clsW[k].on ? 'ATTIVO' : 'spento'}, giusto ${Math.round(b.prec * 100)}% su ${b.n} (a caso ${Math.round(b.base * 100)}%)`)
+  }
+  wait = { thr: WAIT_THR, cls: clsW, weeks: buy.weeks }
+  if (Object.values(clsW).some((b) => b.on)) waitModel = trainBuy(asWait(EXB))
+  // pagella dei consigli che l'app mostra davvero
+  advice = adviceOf(resB.map((x) => ({ cls: x.cls, v: shown2(x.pr, x.cls, { buy, wait }, x.p, x.pw), buyOk: x.lab, waitOk: x.wait })))
+  console.log(`Consigli: dati ${advice.given} su ${advice.tot} · ${JSON.stringify(advice.cls)}`)
 }
 
 // ---------- modello finale e previsioni di oggi, nel file di ogni set ----------
@@ -347,17 +371,21 @@ for (const s of sets) {
       .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
       .slice(0, 3)
     // probabilità che comprare oggi sia giusto (solo dove il segnale ha superato la verifica)
-    const fb = buyModel && buy.cls[c.cls]?.on ? featBuy(s, c, w) : undefined
-    const pb = fb ? r3(buyProb(buyModel, fb)) : undefined
-    f[numKey(c.num)] = pb != null ? [...pr, top.flat(), pb] : [...pr, top.flat()]
-    if (pb != null && pb >= buy.thr && c.p[w] >= 5) toBuy.push({ set: s.id, num: numKey(c.num), p: pb, usd: c.p[w], p13: pr[2], why: whyBuy(s, c, w) })
+    const onB = buyModel && buy.cls[c.cls]?.on
+    const onW = waitModel && wait.cls[c.cls]?.on
+    const fb = onB || onW ? featBuy(s, c, w) : undefined
+    const pb = fb && onB ? r3(buyProb(buyModel, fb)) : null
+    const pa = fb && onW ? r3(buyProb(waitModel, fb)) : null
+    f[numKey(c.num)] = [...pr, top.flat(), pb, pa]
+    if (buy && shown2(pr, c.cls, { buy, wait }, pb, pa) === 'compra' && c.p[w] >= 5) toBuy.push({ set: s.id, num: numKey(c.num), p: pb, usd: c.p[w], p13: pr[2], why: whyBuy(s, c, w) })
     predicted++
   }
   s.raw.f = f
   s.raw.at = weeks[W - 1]
+  s.raw.v = 2 // previsioni con anche il segnale "aspetta"
   await writeFile(`${DIR}/set/${s.file}`, JSON.stringify(s.raw))
 }
-const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM, sig, sx, sinceNewW: Math.round(sinceNew[W - 1]), ...(buy ? { buy } : {}) }
+const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM, sig, sx, sinceNewW: Math.round(sinceNew[W - 1]), ...(buy ? { buy, wait, advice } : {}) }
 await writeFile(DIR + '/modello.json', JSON.stringify(model))
 
 // ---------- "Da comprare ora": le più probabili, con nome e immagine (TCGdex, prima in italiano) ----------

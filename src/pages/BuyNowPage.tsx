@@ -111,6 +111,10 @@ export function BuyNowPage() {
 
   const buy = m?.buy
   const tot = buy?.cls.all
+  // il voto dei consigli mostrati, col caso contato sulle stesse famiglie di carte
+  const st = m?.advice?.cls.all?.compra
+  const prec = st ? st[0] / st[1] : (tot?.prec ?? 0)
+  const chance = st ? st[2] : (tot?.base ?? 0)
   const on = buy ? (Object.keys(CLS) as Cls2[]).filter((k) => buy.cls[k]?.on).sort((a, b) => buy.cls[b]!.prec - buy.cls[a]!.prec) : []
   const off = buy ? (Object.keys(CLS) as Cls2[]).filter((k) => !buy.cls[k]?.on) : []
   const when = month(91)
@@ -148,7 +152,7 @@ export function BuyNowPage() {
               <span>{tab === 'tutte' ? `carte di tutti i set che probabilmente salgono entro ${when}; qui le più probabili` : `carte che probabilmente salgono entro ${when}`}</span>
             </div>
             <p className="bn-text">
-              Messo alla prova sul passato: quando l’Oracolo ha detto «compra», la carta è salita <b>{Math.round(tot.prec * 100)} volte su 100</b>. Comprando a caso: {Math.round(tot.base * 100)} su 100.
+              Messo alla prova sul passato: quando l’Oracolo ha detto «compra», la carta è salita <b>{Math.round(prec * 100)} volte su 100</b>. Comprando a caso: {Math.round(chance * 100)} su 100.
             </p>
             <div className="o2-rows">
               {on.map((k) => {

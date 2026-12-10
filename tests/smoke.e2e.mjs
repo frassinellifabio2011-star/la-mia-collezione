@@ -644,6 +644,23 @@ await step('Oracolo: la pagina si apre', async () => {
   await noCrash()
 })
 
+await step('Oracolo: pagella dei consigli con il confronto col caso', async () => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const st = { on: true, prec: 0.8, base: 0.5, n: 500, tot: 1000 }
+  const fake = { v: 3, updated: '2026-12-06', weeks: 148, cards: 1, pairs: 1, h: {}, band: {}, pagella: {}, setM: {}, buy: { thr: 0.65, weeks: 60, cls: { all: st } }, advice: { tot: 1000, given: 400, cls: { all: { aspetta: [156, 200, 0.48], compra: [148, 200, 0.56] }, sir: { aspetta: [84, 100, 0.64] }, doppia: { aspetta: [80, 100, 0.76] }, base: { compra: [148, 200, 0.56] } } } }
+  const saved = await page.evaluate((m) => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); const s = t.objectStore('meta'); let old; s.get('oracle2').onsuccess = (e) => { old = e.target.result; s.put({ key: 'oracle2', value: { at: Date.now(), m } }) }; t.oncomplete = () => ok(old ?? null) } }), fake)
+  await go('/oracolo')
+  await page.reload()
+  await expectVisible('.o2-duo b:has-text("78")')
+  await expectVisible('.o2-score-box:has-text("40 carte su 100")')
+  await expectVisible('.o2-score-box:has-text("Sulle rare doppie batte il caso di poco")')
+  await page.locator('.o2-tg button', { hasText: 'Compra ora' }).click()
+  await expectVisible('.o2-rw:has-text("Illustrazioni speciali"):has-text("qui non lo dice mai")')
+  await page.evaluate((old) => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); const s = t.objectStore('meta'); old ? s.put(old) : s.delete('oracle2'); t.oncomplete = ok } }), saved)
+  await noCrash()
+  await page.reload()
+})
+
 await step('Oracolo: da comprare ora si apre', async () => {
   await go('/oracolo/compra')
   await expectVisible('.pg-head h1')

@@ -13004,6 +13004,127 @@ button.lp-row:active {
   color: var(--o2-mute);
 }
 
+/* pagella dei consigli: barra con la tacca del caso */
+.o2.t-fermo .o2-big {
+  font-size: clamp(1.9rem, 8.2vw, 2.4rem);
+}
+.o2-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.o2-duo > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.o2-duo span {
+  font-size: 0.82rem;
+  color: var(--o2-mute);
+}
+.o2-duo .w {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #ecece8;
+}
+.o2-duo b {
+  font-size: 2.1rem;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--o2-acc);
+}
+.o2-duo b small {
+  margin-left: 5px;
+  font-size: 0.82rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--o2-mute);
+}
+.o2-cb {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: #24272c;
+}
+.o2-cb i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: #ecece8;
+}
+.o2-cb em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--o2-acc);
+  box-shadow: 0 0 0 1.5px var(--screen);
+}
+.o2-tg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 12px;
+  background: #1d2024;
+}
+.o2-tg button {
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--o2-mute);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.o2-tg button[aria-pressed='true'] {
+  background: #ecece8;
+  color: #111214;
+}
+.o2-tg button:focus-visible {
+  outline: 2px solid var(--o2-acc);
+  outline-offset: 2px;
+}
+.o2-rw {
+  display: grid;
+  grid-template-columns: 9.9em minmax(0, 1fr) 1.6em;
+  gap: 12px;
+  align-items: center;
+  min-height: 28px;
+  font-size: 0.82rem;
+}
+.o2-rw .num {
+  text-align: right;
+}
+.o2-rw .off {
+  grid-column: 2 / 4;
+  color: var(--o2-mute);
+}
+.o2-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--o2-mute);
+}
+.o2-key i {
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: middle;
+  background: #ecece8;
+}
+.o2-key i.c {
+  width: 2px;
+  height: 13px;
+  border-radius: 0;
+  background: var(--o2-acc);
+}
+
 /* --- Oracolo: da comprare ora --- */
 .bn-link {
   margin-bottom: 16px;

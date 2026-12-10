@@ -10,8 +10,9 @@ export interface SetHist {
   d: string[] // settimane (domeniche)
   r: Record<string, string> // rarità TCGplayer
   c: Record<string, (number | null)[]> // prezzi in dollari, allineati alle settimane
-  f?: Record<string, [number, number, number, number[], number?]> // previsione a 4/8/13 settimane, motivi, probabilità che comprare oggi sia giusto
+  f?: Record<string, [number, number, number, number[], (number | null)?, (number | null)?]> // previsione a 4/8/13 settimane, motivi, probabilità che comprare (e aspettare) oggi sia giusto
   at?: string
+  v?: number // 2 = con il segnale "aspetta"
 }
 
 let model: Model2 | undefined
@@ -37,7 +38,7 @@ export function loadModel2() {
       model = saved.m
       changed()
     }
-    if (navigator.onLine && (!saved || Date.now() - saved.at > FRESH)) {
+    if (navigator.onLine && (!saved || !saved.m?.advice || Date.now() - saved.at > FRESH)) {
       try {
         const m = (await (await fetch(`${BASE}/modello.json`, { cache: 'no-cache' })).json()) as Model2
         if (m?.v === 3 && m.h) {
@@ -67,7 +68,7 @@ export function loadSets2(ids: string[]) {
           sets.set(id, saved.s)
           changed()
         }
-        if (navigator.onLine && (!saved || Date.now() - saved.at > FRESH)) {
+        if (navigator.onLine && (!saved || (saved.s && saved.s.v !== 2) || Date.now() - saved.at > FRESH)) {
           try {
             const r = await fetch(`${BASE}/set/${encodeURIComponent(id)}.json`, { cache: 'no-cache' })
             const s = r.ok ? ((await r.json()) as SetHist) : null
@@ -105,6 +106,7 @@ export interface CardHist2 {
   setId: string
   rankIn?: number // quota di carte del set (con un prezzo) più care di questa: 0 = la più cara
   buy?: number // probabilità che comprare oggi sia giusto (solo per le carte dove il segnale funziona)
+  wait?: number // probabilità che aspettare sia giusto (costerà almeno il 5% in meno)
   lastYear?: number // come si è mosso il set nello stesso periodo dell'anno scorso (13 settimane)
 }
 
@@ -156,7 +158,7 @@ export function cardHist2(apiId: string): CardHist2 | undefined {
     }
     rankIn = above / Math.max(1, priced)
   }
-  return { model, weeks: s.d, usd: s.c[key], pred: [f[0], f[1], f[2]], why, cls: cls2(r), rarity: r, setId: id.set, rankIn, buy: typeof f[4] === 'number' ? f[4] : undefined, lastYear: lastYearOf(id.set, s) }
+  return { model, weeks: s.d, usd: s.c[key], pred: [f[0], f[1], f[2]], why, cls: cls2(r), rarity: r, setId: id.set, rankIn, buy: typeof f[4] === 'number' ? f[4] : undefined, wait: typeof f[5] === 'number' ? f[5] : undefined, lastYear: lastYearOf(id.set, s) }
 }
 
 export const HORIZON_DAYS = HORIZONS.map((h) => h * 7)

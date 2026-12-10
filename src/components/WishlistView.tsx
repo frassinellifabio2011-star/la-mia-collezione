@@ -145,7 +145,7 @@ export function WishlistView() {
             </span>
             <span className="flat">
               <b className="num">{tally.stabile}</b>
-              {tally.stabile === 1 ? 'stabile' : 'stabili'}
+              senza consiglio
             </span>
           </span>
         </Link>

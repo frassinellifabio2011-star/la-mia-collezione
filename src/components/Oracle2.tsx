@@ -10,10 +10,10 @@ import { euro } from '../lib/value'
 import { addWish, updateWish, useWish, useWishlist } from '../lib/wishlist'
 import { getModel2 } from '../lib/oracle2Data'
 import { Link } from 'react-router-dom'
-import type { Cls2 } from '../lib/oracle2'
+import type { AdviceStat, Cls2 } from '../lib/oracle2'
 import { CardImage } from './CardImage'
 
-const VERDICT: Record<V2Info['verdict'], string> = { aspetta: 'Aspetta', compra: 'Compra ora', fermo: 'Prezzo fermo' }
+const VERDICT: Record<V2Info['verdict'], string> = { aspetta: 'Aspetta', compra: 'Compra ora', fermo: 'Nessun consiglio' }
 const DAY = 86400000
 const shortDate = (t: number) => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })
 const monthYear = (t: number) => new Date(t).toLocaleDateString('it-IT', { month: 'short', year: 'numeric' })
@@ -27,10 +27,10 @@ function Chart({ v, price }: { v: V2Info; price: number }) {
   const pts = [
     ...v.past.map((p) => ({ t: new Date(p.d).getTime(), p: p.p, fut: false })).filter((p) => p.t < now - 3 * DAY),
     { t: now, p: price, fut: false },
-    ...v.curve.slice(1).map((c) => ({ t: now + c.t * DAY, p: c.e, fut: true })),
+    ...(v.line ? v.curve.slice(1) : []).map((c) => ({ t: now + c.t * DAY, p: c.e, fut: true })),
   ]
   const t0 = pts[0].t
-  const t1 = pts[pts.length - 1].t
+  const t1 = now + v.curve[v.curve.length - 1].t * DAY
   const vals = [...pts.map((p) => p.p), ...v.curve.map((c) => c.lo), ...v.curve.map((c) => c.hi), v.target]
   const lo = Math.min(...vals) * 0.92
   const hi = Math.max(...vals) * 1.05
@@ -52,7 +52,7 @@ function Chart({ v, price }: { v: V2Info; price: number }) {
     setI(best)
   }
   const cur = i >= 0 ? pts[i] : undefined
-  const drop = v.verdict === 'aspetta' ? v.curve.reduce((a, c) => (c.e < a.e ? c : a), v.curve[0]) : undefined
+  const drop = v.line && v.verdict === 'aspetta' ? v.curve.reduce((a, c) => (c.e < a.e ? c : a), v.curve[0]) : undefined
   return (
     <div className="o2-chart" ref={ref} onPointerMove={scrub} onPointerDown={scrub} onPointerLeave={() => setI(-1)}>
       <div className="o2-tip" style={{ left: Math.max(56, Math.min(W - 56, cur ? X(cur.t) : 0)) * (100 / W) + '%', opacity: cur ? 1 : 0 }} aria-hidden={!cur}>
@@ -72,7 +72,7 @@ function Chart({ v, price }: { v: V2Info; price: number }) {
         <line x1={X(now)} x2={X(now)} y1="0" y2={H} className="o2-today" />
         <path d={band} className="o2-band" />
         <path d={line(past)} className="o2-past" pathLength={1} />
-        <path d={line(fut)} className="o2-fut" />
+        {v.line && <path d={line(fut)} className="o2-fut" />}
         {drop && <circle cx={X(now + drop.t * DAY)} cy={Y(drop.e)} r="4" className="o2-low" />}
         <circle cx={X(now)} cy={Y(price)} r="5" className="o2-dot" />
         {cur && (
@@ -217,7 +217,7 @@ export function Oracle2Panel({ card, o }: { card: CardRec; o: CardOracle & { v2:
     }
     setBusy(false)
   }
-  const right = v.right ? Math.round((v.right[0] / v.right[1]) * 10) : undefined
+  const right = v.right ? Math.round((v.right[0] / v.right[1]) * 100) : undefined
   return (
     <>
       <section className={`o2 t-${v.verdict}`} aria-label="Oracolo">
@@ -238,10 +238,12 @@ export function Oracle2Panel({ card, o }: { card: CardRec; o: CardOracle & { v2:
             <i />
             prezzo vero
           </span>
-          <span>
-            <i className="f" />
-            previsto
-          </span>
+          {v.line && (
+            <span>
+              <i className="f" />
+              previsto
+            </span>
+          )}
           <span>
             <i className="b" />
             un caso su due qui dentro
@@ -255,7 +257,8 @@ export function Oracle2Panel({ card, o }: { card: CardRec; o: CardOracle & { v2:
           <p className="o2-score">
             <Check />
             <span>
-              Su carte come questa, messo alla prova sul passato, ha avuto ragione <b>{right} {right === 1 ? 'volta' : 'volte'} su 10</b>
+              Quando dice <b>{VERDICT[v.verdict]}</b> {v.rightAll ? 'in generale' : CLS_ON[v.cls]} ha ragione <b>{right} volte su 100</b>.
+              {v.chance != null && ` A caso sarebbero ${Math.round(v.chance * 100)}.`}
             </span>
           </p>
         )}
@@ -279,47 +282,104 @@ const CLS_NAME: Record<Cls2, string> = {
   base: 'Comuni e rare',
 }
 
-/** Pagella: com'è andata la verifica sul passato (dati veri, anche quando non è un bel voto) */
+const CLS_ON: Record<Cls2, string> = {
+  sir: 'sulle illustrazioni speciali',
+  ir: 'sulle illustrazioni',
+  iper: 'sulle iper rare e segrete',
+  ultra: 'sulle ultrarare',
+  doppia: 'sulle rare doppie',
+  base: 'sulle comuni e rare',
+}
+
+/** Barra con la tacca del caso: più la barra la supera, più il consiglio serve */
+function ChanceBar({ v, c }: { v: number; c: number }) {
+  return (
+    <span className="o2-cb" aria-hidden="true">
+      <i style={{ width: `${v}%` }} />
+      <em style={{ left: `${c}%` }} />
+    </span>
+  )
+}
+
+/** Pagella dei consigli che l'app mostra davvero, sempre accanto a quanto verrebbe a caso */
 export function OracleScore() {
-  const m = getModel2()
-  const all = m?.pagella.all
-  if (!m || !all || all.n < 100) return null
-  const tot = Math.round((all.right / all.n) * 100)
-  const wait = all.byVerdict.aspetta
-  const rows = (Object.keys(CLS_NAME) as Cls2[]).map((k) => ({ k, p: m.pagella[k] })).filter((r) => r.p && r.p.n >= 100)
-  const active = Object.values(m.cal ?? {}).some((x) => x > 0)
+  const [tab, setTab] = useState<'aspetta' | 'compra'>('aspetta')
+  const a = getModel2()?.advice
+  const all = a?.cls.all
+  if (!a || !all || a.tot < 100) return null
+  const p100 = (s: AdviceStat) => [Math.round((s[0] / s[1]) * 100), Math.round(s[2] * 100)] as const
+  const keys = Object.keys(CLS_NAME) as Cls2[]
+  // famiglie dove il consiglio batte il caso di poco: lo diciamo
+  const weak = keys.filter((k) => {
+    const s = a.cls[k]?.[tab]
+    return s && s[1] >= 50 && s[0] / s[1] - s[2] < 0.08
+  })
   return (
     <section className="o2 o2-score-box pg-sec" aria-label="Pagella">
-      <div className="o2-head">
-        <div className="o2-verdict">
-          <h2>Quanto ci prende</h2>
-          <span className="o2-kicker">
-            messo alla prova su {m.tests?.toLocaleString('it-IT') ?? all.n} casi veri, {m.weeks} settimane di prezzi
-          </span>
-        </div>
-        <b className="o2-tot num">{tot} su 100</b>
+      <div className="o2-verdict">
+        <h2>Quanto ci prende</h2>
+        <span className="o2-kicker">messo alla prova sul passato, su {a.tot.toLocaleString('it-IT')} casi veri</span>
       </div>
-      <p className="o2-score-text">
-        {wait && wait[1] >= 30
-          ? `Quando diceva aspetta, dopo la carta costava davvero meno ${Math.round((wait[0] / wait[1]) * 100)} volte su 100.`
-          : active
-            ? 'I consigli sono giudicati tre mesi dopo, con i prezzi veri.'
-            : 'Per ora nessuna previsione ha battuto “il prezzo resta uguale”: l’Oracolo non inventa consigli e ti dà solo prezzi obiettivo realistici. Ogni notte si rimette alla prova.'}
-      </p>
-      <div className="o2-rows">
-        {rows.map(({ k, p }) => {
-          const v = Math.round((p!.right / p!.n) * 100)
+      <div className="o2-duo">
+        {(['aspetta', 'compra'] as const).map((k) => {
+          const s = all[k]
+          if (!s) return null
+          const [v, c] = p100(s)
           return (
-            <div key={k} className="o2-r">
-              <span>{CLS_NAME[k]}</span>
-              <span className="o2-r-bar">
-                <i style={{ width: `${v}%` }} />
-              </span>
-              <span className="num">{v}</span>
+            <div key={k}>
+              <span className="w">{VERDICT[k]}</span>
+              <b className="num">
+                {v}
+                <small>su 100</small>
+              </b>
+              <ChanceBar v={v} c={c} />
+              <span>a caso {c}</span>
             </div>
           )
         })}
       </div>
+      <p className="o2-score-text">Dà un consiglio a circa {Math.round((a.given / a.tot) * 100)} carte su 100. Per le altre non lo sa, e te lo dice.</p>
+      <div className="o2-tg" role="group" aria-label="Quale consiglio">
+        {(['aspetta', 'compra'] as const).map((k) => (
+          <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
+            {VERDICT[k]}
+          </button>
+        ))}
+      </div>
+      <div>
+        {keys.map((k) => {
+          const s = a.cls[k]?.[tab]
+          const x = s && s[1] >= 50 ? p100(s) : undefined
+          return (
+            <div key={k} className="o2-rw">
+              <span>{CLS_NAME[k]}</span>
+              {x ? (
+                <>
+                  <ChanceBar v={x[0]} c={x[1]} />
+                  <span className="num" aria-label={`${x[0]} su 100, a caso ${x[1]}`}>
+                    {x[0]}
+                  </span>
+                </>
+              ) : (
+                <span className="off">{s ? 'troppo pochi casi' : 'qui non lo dice mai'}</span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <p className="o2-key" aria-hidden="true">
+        <span>
+          <i />
+          ha avuto ragione
+        </span>
+        <span>
+          <i className="c" />a caso
+        </span>
+      </p>
+      <p className="o2-score-text">
+        {tab === 'aspetta' ? '“Aspetta” è giusto se entro 3 mesi la carta costa almeno il 5% in meno.' : '“Compra ora” è giusto se in 3 mesi la carta sale almeno del 3% senza scendere più del 5%.'}
+        {weak.length > 0 && ` ${new Intl.ListFormat('it').format(weak.map((k) => CLS_ON[k])).replace(/^./, (x) => x.toUpperCase())} batte il caso di poco.`}
+      </p>
     </section>
   )
 }

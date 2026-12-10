@@ -194,6 +194,8 @@ export interface Model2 {
   sig?: SigTable // motivi: quante carte nella stessa situazione sono poi salite o scese
   sx?: Record<string, [m13: number, ageW: number]> // per ogni set: andamento a 3 mesi ed età (settimane)
   sinceNewW?: number // settimane dall'uscita del set più recente
+  wait?: BuyInfo // segnale "aspetta" dagli stessi alberi (dove è spento decide verdict2)
+  advice?: Advice // pagella dei consigli che l'app mostra davvero, con il confronto col caso
   buy?: BuyInfo // segnale "compra adesso" (alberi di decisione) e come è andato nella verifica, per famiglia
 }
 
@@ -210,6 +212,49 @@ export function verdict2(pr: Pred2): { v: Verdict2; low: number; lowW: number } 
   if (low <= Math.log(0.92)) return { v: 'aspetta', low, lowW }
   if (pr[2] >= Math.log(1.08) && Math.min(...pr) > Math.log(0.97)) return { v: 'compra', low, lowW }
   return { v: 'fermo', low, lowW }
+}
+
+/** Un consiglio nella verifica: quante volte giusto, quante volte dato, quanto sarebbe stato giusto a caso su carte simili (0-1) */
+export type AdviceStat = [right: number, n: number, chance: number]
+export interface Advice {
+  tot: number // casi controllati
+  given: number // quante volte ha dato un consiglio (aspetta o compra)
+  cls: Partial<Record<Cls2 | 'all', Partial<Record<'aspetta' | 'compra', AdviceStat>>>>
+}
+
+/** Il consiglio che l'app mostra: lo stesso conto nella verifica notturna e sul telefono.
+ *  pb e pa = probabilità (dagli alberi) che comprare o aspettare oggi sia giusto */
+export function shown2(pr: Pred2, cls: string, m: Pick<Model2, 'buy' | 'wait'>, pb?: number | null, pa?: number | null): Verdict2 {
+  const old = verdict2(pr).v
+  const byTrees = !!m.wait?.cls[cls]?.on && pa != null
+  if (byTrees ? pa >= m.wait!.thr : old === 'aspetta') return 'aspetta'
+  if (!m.buy) return old === 'compra' ? 'compra' : 'fermo'
+  return m.buy.cls[cls]?.on && (pb ?? 0) >= m.buy.thr ? 'compra' : 'fermo'
+}
+
+/** Conta i consigli dati nella verifica. "A caso" è pesato sulle stesse famiglie di carte, così il confronto è alla pari */
+export function adviceOf(rows: { cls: Cls2; v: Verdict2; buyOk: number; waitOk: number }[]): Advice {
+  const base: Record<string, [n: number, wait: number, buy: number]> = {}
+  for (const r of rows) {
+    const b = (base[r.cls] ??= [0, 0, 0])
+    b[0]++
+    b[1] += r.waitOk
+    b[2] += r.buyOk
+  }
+  const out: Advice = { tot: rows.length, given: 0, cls: {} }
+  for (const r of rows) {
+    if (r.v === 'fermo') continue
+    out.given++
+    const b = base[r.cls]
+    for (const k of [r.cls, 'all'] as const) {
+      const s = ((out.cls[k] ??= {})[r.v] ??= [0, 0, 0])
+      s[0] += r.v === 'aspetta' ? r.waitOk : r.buyOk
+      s[1]++
+      s[2] += (r.v === 'aspetta' ? b[1] : b[2]) / b[0]
+    }
+  }
+  for (const k of Object.values(out.cls)) for (const s of Object.values(k!)) s[2] = Math.round((s[2] / s[1]) * 1000) / 1000
+  return out
 }
 
 /** Il verdetto era giusto? real = prezzi veri nelle 13 settimane dopo (il primo è oggi) */

@@ -1,7 +1,7 @@
 // Oracolo 2 per una carta: dal suo storico settimanale e dalla previsione già pronta ricava
 // grafico (passato + futuro), verdetto, prezzo obiettivo, tre motivi in parole semplici e la pagella.
 import { cardHist2, type CardHist2 } from './oracle2Data'
-import { HORIZONS, verdict2, type Cls2, type Verdict2 } from './oracle2'
+import { HORIZONS, shown2, verdict2, type Cls2, type Verdict2 } from './oracle2'
 import { sigEffect, signals } from './oracle2Signals'
 
 const DAY = 86400000
@@ -37,7 +37,10 @@ export interface V2Info {
   headline: string // "probabilmente sotto 6,50 € entro febbraio"
   reasons: Reason[]
   why?: Why // motivi controllati sul passato (quando il modello ha il conteggio)
-  right?: [number, number] // verdetti giusti nella verifica, per carte come questa
+  right?: [number, number] // quante volte questo consiglio è stato giusto nella verifica, su carte come questa
+  chance?: number // quante volte sarebbe stato giusto a caso (0-1)
+  rightAll?: boolean // pochi casi per questa famiglia: il voto è su tutte le carte
+  line: boolean // mostra la linea prevista
   weeks: number
   active: boolean // la previsione ha superato la verifica (altrimenti solo fatti e prezzo obiettivo)
   cls: Cls2
@@ -205,25 +208,17 @@ export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Inf
     const f = Math.min(1, t / (hz * 7))
     curve.push({ t, e: r2(eurNow * Math.exp(y)), lo: r2(eurNow * Math.exp(y + b[1] * f)), hi: r2(eurNow * Math.exp(y + b[2] * f)) })
   }
-  const vd = verdict2(pred)
-  const { low, lowW } = vd
-  let v = vd.v
-  // "compra": lo decidono gli alberi di decisione, e solo per le carte dove nella verifica hanno funzionato
-  const bs = m.buy?.cls[h.cls]
-  let buyRight: [number, number] | undefined
-  if (m.buy) {
-    const yes = !!bs?.on && (h.buy ?? 0) >= m.buy.thr
-    if (v === 'compra' && !yes) v = 'fermo'
-    if (yes && v !== 'aspetta') v = 'compra'
-    if (v === 'compra' && bs) buyRight = [Math.round(bs.prec * bs.n), bs.n]
-  }
+  const { low, lowW } = verdict2(pred)
+  const v = shown2(pred, h.cls, m, h.buy, h.wait)
   const dip = m.dip?.[h.cls] ?? m.dip?.all ?? [-0.15, -0.1]
   let target: number
   let targetDays: number
   let headline: string
   if (v === 'aspetta') {
-    target = nice(eurNow * Math.exp(low))
-    targetDays = lowW * 7
+    // l'evento verificato è "costerà almeno il 5% in meno"
+    const deep = low <= Math.log(0.95)
+    target = nice(eurNow * (deep ? Math.exp(low) : 0.95))
+    targetDays = deep ? lowW * 7 : 91
     headline = `probabilmente sotto ${eur(target)} entro ${month(targetDays)}`
   } else if (v === 'compra') {
     // l'evento verificato è "sale almeno del 3% senza scendere più del 5%"
@@ -233,10 +228,24 @@ export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Inf
   } else {
     target = nice(eurNow * Math.exp(dip[1]))
     targetDays = 91
-    headline = `una volta su due scende sotto ${eur(target)} entro ${month(91)}`
+    headline = `Può salire o scendere: i dati non bastano per dirlo. Una volta su due scende sotto ${eur(target)} entro ${month(91)}.`
   }
   if (target >= eurNow && v !== 'compra') target = nice(eurNow * 0.95)
-  const pg = m.pagella[h.cls] ?? m.pagella.all
+  // il voto di questo consiglio su carte come questa (se i casi sono pochi, su tutte)
+  let right: V2Info['right']
+  let chance: number | undefined
+  let rightAll = false
+  if (v !== 'fermo') {
+    const own = m.advice?.cls[h.cls]?.[v]
+    const st = own && own[1] >= 50 ? own : m.advice?.cls.all?.[v]
+    if (st) {
+      right = [st[0], st[1]]
+      chance = st[2]
+      rightAll = st !== own
+    }
+  }
+  // la linea prevista si mostra solo se va nella stessa direzione del consiglio
+  const line = v === 'aspetta' ? low <= Math.log(0.97) : v === 'compra' && pred[2] >= 0
   return {
     past,
     curve,
@@ -246,7 +255,10 @@ export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Inf
     headline,
     reasons: facts(h, eurNow, k, deckShare).slice(0, 3),
     why: whyOf(h, deckShare),
-    right: buyRight ?? (pg && pg.n >= 100 ? [pg.right, pg.n] : undefined),
+    right,
+    chance,
+    rightAll,
+    line,
     weeks: m.weeks,
     active,
     cls: h.cls,

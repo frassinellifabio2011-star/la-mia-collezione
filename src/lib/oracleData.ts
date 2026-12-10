@@ -136,7 +136,7 @@ function fromV2(v: V2Info, price: number, old: Forecast): Forecast {
     minPct: v.verdict === 'aspetta' ? v.target / price - 1 : minE / price - 1,
     maxPct: maxE / price - 1,
     maxDays: maxT || undefined,
-    pct90: end,
+    pct90: v.verdict === 'compra' ? Math.max(end, 0.03) : end, // "compra" vuol dire almeno +3%
     confidence: right >= 0.7 ? 'alta' : right >= 0.55 ? 'media' : 'bassa',
     samples: v.right?.[1] ?? 0,
   }

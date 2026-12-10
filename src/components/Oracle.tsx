@@ -61,6 +61,15 @@ export function verdictWords(o: CardOracle) {
       chip: 'Compra ora',
       tone: 'buy' as const,
     }
+  if (o.v2)
+    return {
+      title: 'Nessun consiglio',
+      pill: 'può salire o scendere',
+      text: 'Può salire o scendere: i dati non bastano per dirlo. Comprala quando ti serve.',
+      short: 'Nessun consiglio: può salire o scendere',
+      chip: 'Nessun consiglio',
+      tone: 'flat' as const,
+    }
   const drift = f.pct90 <= -0.04 ? ` Potrebbe scendere un po’ (circa ${pct(f.pct90)} in 3 mesi), ma non abbastanza da aspettare.` : f.pct90 >= 0.04 ? ` Potrebbe salire un po’ (circa ${pct(f.pct90)} in 3 mesi).` : ''
   return {
     title: 'Stabile',
