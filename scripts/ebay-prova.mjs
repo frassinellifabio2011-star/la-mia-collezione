@@ -35,5 +35,16 @@ export async function proveFilter(id, secret) {
     console.log(' Fra le carte singole:')
     for (const it of cards.slice(0, 25)) console.log(line(it, rejectItem(it) ?? rejectReason(it.title ?? '', c)))
   }
+  // che cosa dice eBay su condizioni e lingua nella scheda completa
+  for (const c of CARDS) {
+    const good = (await search(c, `&category_ids=${SINGLE_CARDS}`)).filter((it) => !rejectItem(it) && !rejectReason(it.title ?? '', c)).slice(0, 5)
+    for (const it of good) {
+      const r = await fetch(`https://api.ebay.com/buy/browse/v1/item/${encodeURIComponent(it.itemId)}`, {
+        headers: { Authorization: `Bearer ${token}`, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_IT', 'Accept-Language': 'it-IT' },
+      })
+      const d = r.ok ? await r.json() : {}
+      console.log(`SCHEDA ${r.status} ${it.title} | ${JSON.stringify(d.conditionDescriptors)} | ${JSON.stringify((d.localizedAspects ?? []).filter((x) => /lingu|langu|sprach|idiom|condi|zustand/i.test(x.name)).map((x) => [x.name, x.value]))}`)
+    }
+  }
   return 0
 }
