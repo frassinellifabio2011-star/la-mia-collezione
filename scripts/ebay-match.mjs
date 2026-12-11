@@ -21,7 +21,7 @@ const EXCLUDE = [
   'portachiavi', 'keychain', 'playmat', 'tappetino', 'segnalibro', 'spilla', 'stampa 3d', '3d printed', '3d print',
   'per carte', 'per carta', 'for card', 'for cards', 'compatibile', 'compatible',
   'senza carta', 'carta non inclusa', 'carta esclusa', 'no card', 'without card', 'card not included', 'not included', 'senza scheda',
-  'keyring', 'charm', 'ciondolo', 'novelty', 'decal', 'decals', 'insert', 'inserto', 'vetrina', 'incorniciato', 'incorniciata', 'tela',
+  'keyring', 'charm', 'ciondolo', 'novelty', 'decal', 'decals', 'insert', 'inserto', 'vetrina', 'binder art', 'binder insert', 'incorniciato', 'incorniciata', 'tela',
   'carta di credito', 'carte di credito', 'credit card', 'personalizzato', 'personalizzata', 'inspired', 'non tcg', 'fan art', 'fanart',
   // lotterie e buste a sorpresa: paghi un biglietto, non la carta
   'pokelotteria', 'lotteria', 'estrazione', 'raffle', 'mistero', 'mystery', 'sorpresa',
@@ -90,6 +90,38 @@ export function rejectReason(title, c) {
   if (!words.some((w) => t.includes(` ${w} `) || t.includes(` ${w}`))) return 'nome diverso'
   if (c.g === 'pokemon' && c.num && !numberRegex(c.num, c.tot).test(norm(title))) return 'numero diverso'
   return null
+}
+
+/** Condizioni dichiarate dal venditore nella scheda dell'annuncio (testo in varie lingue): NM, EX, GD, PO o null */
+export function gradeOf(detail) {
+  const d = (detail.conditionDescriptors ?? []).flatMap((x) => (x.values ?? []).map((v) => norm(v.content ?? ''))).join(' ')
+  if (/near mint|neuwertig/.test(d)) return 'NM'
+  if (/excellent|lightly/.test(d)) return 'EX'
+  if (/very good|moderately/.test(d)) return 'GD'
+  if (/poor|heavily/.test(d)) return 'PO'
+  return null
+}
+
+const LANGS = [
+  ['it', /^(ita|italian|italiano|italiana|italienisch|italien)$/],
+  ['en', /^(eng|english|inglese|englisch|anglais|ingles)$/],
+  ['pt', /^(por|portuguese|portoghese|portugues|portugiesisch|portugais)$/],
+  ['fr', /^(fra|french|francese|franzosisch|francais|frances)$/],
+  ['de', /^(ger|deu|german|tedesco|tedesca|deutsch|allemand|aleman)$/],
+  ['es', /^(esp|spanish|spagnolo|spagnola|spanisch|espagnol|espanol)$/],
+  ['ja', /^(jap|jpn|japanese|giapponese|japanisch|japonais|japones)$/],
+  ['ko', /^(kor|korean|coreano|coreana|koreanisch|coreen)$/],
+  ['zh', /^(chi|chinese|cinese|chinesisch|chinois|chino)$/],
+]
+const langIn = (text) => {
+  const words = norm(text).split(/[\s/]+/)
+  const hit = LANGS.filter(([, re]) => words.some((w) => re.test(w)))
+  return hit.length === 1 ? hit[0][0] : null
+}
+/** Lingua della carta: dalla scheda dell'annuncio o, se manca, dal titolo; null se non è scritta o è ambigua */
+export function langOf(detail, title) {
+  const a = (detail.localizedAspects ?? []).find((x) => /^(lingua|language|sprache|langue|idioma)$/.test(norm(x.name ?? '')))
+  return (a && langIn(String(a.value))) || langIn(title ?? '')
 }
 
 /** Prezzo totale (oggetto + spedizione più economica verso l'Italia); undefined se la spedizione non è nota */

@@ -1,5 +1,5 @@
 // Prova del filtro degli affari su annunci eBay veri, con carte d'esempio: mostra cosa tiene e cosa scarta.
-import { SINGLE_CARDS, buildQuery, rejectItem, rejectReason } from './ebay-match.mjs'
+import { SINGLE_CARDS, buildQuery, gradeOf, langOf, rejectItem, rejectReason } from './ebay-match.mjs'
 
 const CARDS = [
   { g: 'pokemon', name: 'Charizard-ex', en: 'Charizard ex', num: '199', tot: 165 },
@@ -43,7 +43,7 @@ export async function proveFilter(id, secret) {
         headers: { Authorization: `Bearer ${token}`, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_IT', 'Accept-Language': 'it-IT' },
       })
       const d = r.ok ? await r.json() : {}
-      console.log(`SCHEDA ${r.status} ${it.title} | ${JSON.stringify(d.conditionDescriptors)} | ${JSON.stringify((d.localizedAspects ?? []).filter((x) => /lingu|langu|sprach|idiom|condi|zustand/i.test(x.name)).map((x) => [x.name, x.value]))}`)
+      console.log(`SCHEDA ${r.status} ${gradeOf(d)} ${langOf(d, it.title)} · ${it.title}`)
     }
   }
   return 0

@@ -9,7 +9,7 @@
 //          EBAY_CLIENT_ID e EBAY_CLIENT_SECRET (chiavi "Production" del tuo account sviluppatore eBay)
 import admin from 'firebase-admin'
 import webpush from 'web-push'
-import { SINGLE_CARDS, buildQuery, floorFor, limitFor, rejectItem, rejectReason, totalPrice } from './ebay-match.mjs'
+import { SINGLE_CARDS, buildQuery, floorFor, gradeOf, langOf, limitFor, rejectItem, rejectReason, totalPrice } from './ebay-match.mjs'
 import { tcgdexFetch } from './tcgdex-fetch.mjs'
 
 const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env
@@ -63,6 +63,19 @@ async function search(q, lim, floor) {
   }
   return (await r.json()).itemSummaries ?? []
 }
+
+/** Scheda completa di un annuncio: lì ci sono condizioni e lingua. Se non risponde, si resta senza */
+async function detail(id) {
+  try {
+    const r = await fetch(`https://api.ebay.com/buy/browse/v1/item/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${token}`, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_IT', 'Accept-Language': 'it-IT' },
+    })
+    return r.ok ? await r.json() : {}
+  } catch {
+    return {}
+  }
+}
+const ASIAN = new Set(['ja', 'ko', 'zh'])
 
 /** Nome inglese della carta (gli annunci sono spesso in inglese) */
 const enCache = new Map()
@@ -135,7 +148,16 @@ for (const c of [...wanted.values()].slice(0, MAX_CARDS)) {
       mkt: market.get(c.k) ?? null,
     })
   }
-  if (good.length) found.set(c.k, good.sort((a, b) => a.tot - b.tot).slice(0, 3))
+  // i 3 più economici, con condizioni e lingua; le asiatiche non dichiarate nel titolo si scoprono qui
+  const best = []
+  for (const g of good.sort((a, b) => a.tot - b.tot).slice(0, 8)) {
+    if (best.length === 3) break
+    const d = await detail(g.id)
+    const lang = langOf(d, g.title)
+    if (ASIAN.has(lang)) continue
+    best.push({ ...g, grade: gradeOf(d), lang })
+  }
+  if (best.length) found.set(c.k, best)
 }
 console.log(`Carte cercate: ${searched}, con affari: ${found.size}`)
 

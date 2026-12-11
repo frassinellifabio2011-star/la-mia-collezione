@@ -1,7 +1,7 @@
 // Cacciatore di affari: quali annunci eBay sono davvero la carta cercata
 import assert from 'node:assert/strict'
 // @ts-expect-error modulo JavaScript senza tipi
-import { buildQuery, floorFor, limitFor, rejectItem, rejectReason, totalPrice } from '../scripts/ebay-match.mjs'
+import { buildQuery, floorFor, gradeOf, langOf, limitFor, rejectItem, rejectReason, totalPrice } from '../scripts/ebay-match.mjs'
 
 const zard = { g: 'pokemon', name: 'Charizard-ex', en: 'Charizard ex', num: '199', tot: 165 }
 assert.equal(buildQuery(zard), 'Charizard ex 199/165')
@@ -69,4 +69,17 @@ assert.equal(floorFor(225, 300), 105)
 assert.equal(floorFor(60, 300), 30, 'se il tuo prezzo è molto basso conta il tuo prezzo')
 assert.equal(floorFor(5, 6), 0, 'carte economiche: nessun minimo')
 assert.equal(floorFor(100, undefined), 0)
+// condizioni e lingua come le scrive eBay nelle schede vere
+const cond = (content: string) => ({ conditionDescriptors: [{ name: 'Card Condition', values: [{ content }] }] })
+assert.equal(gradeOf(cond('Near Mint o migliore')), 'NM')
+assert.equal(gradeOf(cond('Nahezu neuwertig oder besser (Near Mint or Better)')), 'NM')
+assert.equal(gradeOf(cond('Lightly played (Excellent)')), 'EX')
+assert.equal(gradeOf(cond('Moderately played (Very good)')), 'GD')
+assert.equal(gradeOf(cond('Heavily played (Poor)')), 'PO')
+assert.equal(gradeOf({}), null)
+assert.equal(langOf({ localizedAspects: [{ name: 'Lingua', value: 'Italiano' }] }, 'Charizard english'), 'it', 'vince la scheda')
+assert.equal(langOf({ localizedAspects: [{ name: 'Language', value: 'Japanese' }] }, 'Bulbasaur 166/165'), 'ja')
+assert.equal(langOf({}, 'Umbreon ex 161/131 Portoghese NM'), 'pt')
+assert.equal(langOf({}, 'Umbreon ex 161/131 ITA/ENG'), null, 'due lingue: non si sa')
+assert.equal(langOf({}, 'Umbreon ex 161/131'), null)
 console.log('EBAY OK')

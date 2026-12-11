@@ -13,6 +13,8 @@ const COND: Record<string, string> = {
   'Pre-owned': 'Usata',
   Ungraded: 'Non gradata',
 }
+const GRADE: Record<string, string> = { NM: 'quasi nuova (NM)', EX: 'un po’ rovinata (EX)', GD: 'rovinata (GD)', PO: 'molto rovinata (PO)' }
+const LANG: Record<string, string> = { it: 'in italiano', en: 'in inglese', pt: 'in portoghese', fr: 'in francese', de: 'in tedesco', es: 'in spagnolo' }
 const COUNTRY: Record<string, string> = { IT: 'Italia', DE: 'Germania', FR: 'Francia', ES: 'Spagna', NL: 'Paesi Bassi', BE: 'Belgio', AT: 'Austria', GB: 'Regno Unito', US: 'Stati Uniti', JP: 'Giappone' }
 
 function endsIn(iso?: string | null) {
@@ -26,7 +28,9 @@ function DealRow({ d, i }: { d: EbayDeal; i: number }) {
   const [broken, setBroken] = useState(false)
   const saving = Math.round((1 - d.tot / (d.why === 't' ? d.lim : (d.mkt ?? d.lim / 0.75))) * 100)
   const meta = [
-    d.auction ? endsIn(d.ends) : COND[d.cond ?? ''] ?? d.cond,
+    d.auction ? endsIn(d.ends) : '',
+    GRADE[d.grade ?? ''] ?? COND[d.cond ?? ''] ?? d.cond,
+    LANG[d.lang ?? ''],
     d.from && d.from !== 'IT' ? `da ${COUNTRY[d.from] ?? d.from}` : '',
     d.seller?.fb != null ? `venditore ${d.seller.fb.toLocaleString('it-IT')}%` : '',
   ].filter(Boolean)

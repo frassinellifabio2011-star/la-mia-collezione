@@ -165,6 +165,8 @@ export interface EbayDeal {
   url: string
   img?: string | null
   cond?: string | null
+  grade?: 'NM' | 'EX' | 'GD' | 'PO' | null // condizioni dichiarate dal venditore
+  lang?: string | null // lingua della carta, se è scritta nell'annuncio
   auction?: boolean
   ends?: string | null
   from?: string | null
