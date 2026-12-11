@@ -1,0 +1,6 @@
+{
+  "name": "ebay-avvisi",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" }
+}

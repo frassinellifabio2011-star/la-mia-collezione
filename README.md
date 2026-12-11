@@ -89,14 +89,27 @@ compresa, meno del tuo prezzo (o almeno il 25% meno del prezzo di mercato, se no
 compaiono in **Desideri → Affari su eBay** e arrivano come notifica. Usa l'interfaccia ufficiale di eBay
 (Browse API), gratuita fino a 5000 ricerche al giorno. Serve un account sviluppatore eBay:
 
-1. Vai su https://developer.ebay.com → **Register** e crea l'account (puoi usare lo stesso account eBay).
+1. Vai su https://developer.ebay.com → **Register** e crea l'account (eBay richiede 18 anni).
 2. **Application Keysets** → dai un nome (es. `la-mia-collezione`) → nella colonna **Production** premi **Create a keyset**.
-3. eBay chiede delle notifiche di cancellazione account (**Marketplace account deletion**): scegli che
-   l'app è **esente** ("I do not persist eBay data" / non salvo dati degli utenti eBay) e conferma.
+3. Accanto all'App ID apri **Notifications** → **Marketplace Account Deletion**: scrivi la tua email e **Save**, poi
+   l'indirizzo e il *Verification token* del servizio `servizi/ebay-avvisi` (vedi sotto) e **Save**.
+   Infine premi **Send Test Notification**.
+   **Non attivare "Not persisting eBay data"**: l'app salva gli annunci trovati, quindi non sarebbe vero, e per
+   una dichiarazione sbagliata eBay può bloccare l'account.
 4. Copia **App ID (Client ID)** e **Cert ID (Client Secret)** della colonna **Production**.
 5. Su GitHub: repository → **Settings → Secrets and variables → Actions → New repository secret**:
    - `EBAY_CLIENT_ID` = App ID
    - `EBAY_CLIENT_SECRET` = Cert ID
 6. **Actions → Affari su eBay → Run workflow** per la prima ricerca. Poi va da solo.
+
+eBay riserva ufficialmente la ricerca degli annunci (Buy API) ai partner approvati: se nel registro della prima
+ricerca compare "non riuscita (403)", per quelle chiavi serve la loro approvazione.
+
+### L'indirizzo per gli avvisi di eBay
+
+`servizi/ebay-avvisi` è un servizio minuscolo da mettere su Vercel (piano gratuito), con due impostazioni:
+
+- `EBAY_ENDPOINT` = l'indirizzo completo, per esempio `https://NOME.vercel.app/api/avvisi`, identico a quello scritto su eBay;
+- `EBAY_VERIFICATION_TOKEN` = una parola inventata di 32-80 caratteri (lettere, numeri, `_` e `-`), la stessa scritta su eBay.
 
 Il Cert ID è una password: non va mai scritto nel codice o mandato in chat, solo nei segreti di GitHub.
