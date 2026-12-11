@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '40 */3 * * *'
   workflow_dispatch:
+    inputs:
+      prova:
+        description: 'Prova solo il filtro con carte d’esempio (niente dati tuoi, niente notifiche)'
+        type: boolean
+        default: false
 
 concurrency:
   group: affari
@@ -28,4 +33,5 @@ jobs:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
           EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+          PROVA: ${{ inputs.prova }}
         run: node scripts/ebay-deals.mjs

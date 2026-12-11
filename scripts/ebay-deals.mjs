@@ -9,13 +9,20 @@
 //          EBAY_CLIENT_ID e EBAY_CLIENT_SECRET (chiavi "Production" del tuo account sviluppatore eBay)
 import admin from 'firebase-admin'
 import webpush from 'web-push'
-import { buildQuery, limitFor, rejectReason, totalPrice } from './ebay-match.mjs'
+import { SINGLE_CARDS, buildQuery, limitFor, rejectItem, rejectReason, totalPrice } from './ebay-match.mjs'
 import { tcgdexFetch } from './tcgdex-fetch.mjs'
 
 const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env
 if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET) {
   console.log('Chiavi eBay non ancora inserite (EBAY_CLIENT_ID / EBAY_CLIENT_SECRET): niente da fare.')
   process.exit(0)
+}
+
+// Prova del filtro (Actions → Run workflow → "prova"): carte d'esempio fisse, mai i tuoi desideri
+// perché il registro è pubblico. Non legge e non scrive niente su Firebase e non manda notifiche.
+if (process.env.PROVA === 'true') {
+  const { proveFilter } = await import('./ebay-prova.mjs')
+  process.exit(await proveFilter(EBAY_CLIENT_ID, EBAY_CLIENT_SECRET))
 }
 
 const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')
@@ -46,7 +53,7 @@ const token = (await tokRes.json()).access_token
 
 async function search(q, lim) {
   const filter = [`price:[..${lim.toFixed(2)}]`, 'priceCurrency:EUR', 'buyingOptions:{FIXED_PRICE|AUCTION}', 'deliveryCountry:IT'].join(',')
-  const url = `https://api.ebay.com/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}&sort=price&limit=50`
+  const url = `https://api.ebay.com/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&category_ids=${SINGLE_CARDS}&filter=${encodeURIComponent(filter)}&sort=price&limit=50`
   const r = await fetch(url, {
     headers: { Authorization: `Bearer ${token}`, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_IT', 'X-EBAY-C-ENDUSERCTX': 'contextualLocation=country=IT', 'Accept-Language': 'it-IT' },
   })
@@ -104,7 +111,7 @@ for (const c of [...wanted.values()].slice(0, MAX_CARDS)) {
   searched++
   const good = []
   for (const it of items) {
-    if (rejectReason(it.title ?? '', card)) continue
+    if (rejectItem(it) || rejectReason(it.title ?? '', card)) continue
     const pr = totalPrice(it)
     if (!pr || pr.tot > l.lim) continue
     good.push({

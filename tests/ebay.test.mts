@@ -1,7 +1,7 @@
 // Cacciatore di affari: quali annunci eBay sono davvero la carta cercata
 import assert from 'node:assert/strict'
 // @ts-expect-error modulo JavaScript senza tipi
-import { buildQuery, limitFor, rejectReason, totalPrice } from '../scripts/ebay-match.mjs'
+import { buildQuery, limitFor, rejectItem, rejectReason, totalPrice } from '../scripts/ebay-match.mjs'
 
 const zard = { g: 'pokemon', name: 'Charizard-ex', en: 'Charizard ex', num: '199', tot: 165 }
 assert.equal(buildQuery(zard), 'Charizard ex 199/165')
@@ -17,6 +17,22 @@ no('Charizard ex 199/165 proxy full art') // falsa
 no('Lotto 10 carte pokemon 151 Charizard ex 199/165') // lotto
 no('Charizard ex 201/165 Japanese') // giapponese e numero diverso
 no('Blastoise ex 200/165 SIR 151') // altra carta
+// accessori con nome e numero della carta
+no('Magnete Pokemon Charizard ex 199/165 151')
+no('Charizard ex 199/165 Magnetic Card Holder')
+no('Espansore illustrazione Charizard ex 199/165')
+no('Charizard ex 199/165 Extended Art Case Pokemon 151')
+no('Custodia acrilica per carte gradate Charizard ex 199/165')
+no('Charizard ex 199/165 artwork display, card not included')
+// una carta vera "da gradare" resta, e le parole del nome non la fanno scartare
+ok('Charizard ex 199/165 perfetta da gradare espansione 151')
+ok('Metal Energy 163/165 reverse', { g: 'pokemon', name: 'Energia Metallo', en: 'Metal Energy', num: '163', tot: 165 })
+ok('Sol Ring extended art', { g: 'magic', name: 'Sol Ring', en: undefined as unknown as string, num: '1', tot: undefined as unknown as number })
+assert.equal(rejectItem({ leafCategoryIds: ['183454'], conditionId: '4000' }), null)
+assert.equal(rejectItem({ categories: [{ categoryId: '183454' }] }), null)
+assert.notEqual(rejectItem({ leafCategoryIds: ['183454'], conditionId: '2750' }), null) // gradata
+assert.notEqual(rejectItem({ leafCategoryIds: ['476'] }), null) // magneti
+assert.notEqual(rejectItem({}), null)
 console.log('OK Charizard ex 199/165')
 
 const ray = { g: 'pokemon', name: 'Mega Rayquaza-ex', en: 'Mega Rayquaza ex', num: '141', tot: 103 }

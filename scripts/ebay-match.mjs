@@ -12,7 +12,22 @@ const EXCLUDE = [
   'sleeve', 'bustine', 'bustina', 'booster', 'display', 'etb', 'elite trainer', 'tin', 'blister', 'box',
   'empty', 'vuota', 'vuoto', 'digital', 'digitale', 'code card', 'codice online', 'tcg live', 'ptcgl',
   'cerco', 'wanted', 'scambio solo', 'leggi descrizione',
+  // accessori con il nome della carta nel titolo: magneti, custodie, espositori, cornici che "allargano" il disegno
+  'magnete', 'magneti', 'magnet', 'magnets', 'magnetic', 'magnetico', 'magnetica', 'magnetici', 'calamita', 'calamite',
+  'case', 'cases', 'custodia', 'custodie', 'cover', 'toploader', 'top loader', 'one touch', 'card saver', 'protector', 'protettore', 'protezione',
+  'espositore', 'espositori', 'teca', 'acrylic', 'acrilico', 'acrilica', 'plexiglass', 'plexiglas',
+  'espansore', 'espansori', 'estensore', 'estensori', 'extender', 'extenders', 'extension', 'artwork', 'art case', 'espansione illustrazione',
+  'gradate', 'gradati', 'grading case', 'grading label', 'sticker', 'stickers', 'adesivo', 'adesivi', 'skin', 'poster', 'quadro', 'quadretto',
+  'portachiavi', 'keychain', 'playmat', 'tappetino', 'segnalibro', 'spilla', 'stampa 3d', '3d printed', '3d print',
+  'per carte', 'per carta', 'for card', 'for cards', 'compatibile', 'compatible',
+  'senza carta', 'carta non inclusa', 'carta esclusa', 'no card', 'without card', 'card not included', 'not included',
 ]
+/** Accessori per le altre carte, ma in Magic sono versioni vere ("extended art", "borderless frame") */
+const EXCLUDE_NOT_MAGIC = ['extended', 'estesa', 'frame', 'cornice']
+
+/** Su eBay "Carte collezionabili singole": fuori da qui ci sono accessori, buste e gadget */
+export const SINGLE_CARDS = '183454'
+const GRADED = '2750' // condizione "Gradata"
 const SMALL = new Set(['ex', 'gx', 'v', 'vmax', 'vstar', 'mega', 'm', 'di', 'de', 'la', 'il', 'lo', 'le', 'of', 'the', 'and', 'e', 'tera', 'radiant', 'radioso'])
 
 export const norm = (s) =>
@@ -47,10 +62,21 @@ export function buildQuery(c) {
   return c.tot && /^\d+$/.test(n) ? `${name} ${n}/${c.tot}` : `${name} ${c.num}`
 }
 
+/** L'annuncio sta fra le carte singole e non è una carta gradata? Restituisce il motivo dello scarto, o null */
+export function rejectItem(item) {
+  const cats = [...(item.leafCategoryIds ?? []), ...(item.categories ?? []).map((c) => c.categoryId)].map(String)
+  if (!cats.includes(SINGLE_CARDS)) return 'non è fra le carte singole'
+  if (String(item.conditionId ?? '') === GRADED) return 'gradata'
+  return null
+}
+
 /** L'annuncio è proprio quella carta? Restituisce il motivo dello scarto, o null se va bene */
 export function rejectReason(title, c) {
   const t = ` ${norm(title)} `
-  for (const w of EXCLUDE) if (t.includes(` ${w} `)) return `parola "${w}"`
+  // una parola che fa parte del nome della carta non la fa scartare
+  const own = [c.name, c.en].filter(Boolean).map((n) => ` ${norm(n)} `)
+  for (const w of c.g === 'magic' ? EXCLUDE : [...EXCLUDE, ...EXCLUDE_NOT_MAGIC])
+    if (t.includes(` ${norm(w)} `) && !own.some((n) => n.includes(` ${norm(w)} `))) return `parola "${w}"`
   // il nome: basta una delle parole importanti, in italiano o in inglese
   const words = [...new Set([...nameWords(c.name), ...(c.en ? nameWords(c.en) : [])])]
   if (!words.some((w) => t.includes(` ${w} `) || t.includes(` ${w}`))) return 'nome diverso'
