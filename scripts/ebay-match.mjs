@@ -20,10 +20,17 @@ const EXCLUDE = [
   'gradate', 'gradati', 'grading case', 'grading label', 'sticker', 'stickers', 'adesivo', 'adesivi', 'skin', 'poster', 'quadro', 'quadretto',
   'portachiavi', 'keychain', 'playmat', 'tappetino', 'segnalibro', 'spilla', 'stampa 3d', '3d printed', '3d print',
   'per carte', 'per carta', 'for card', 'for cards', 'compatibile', 'compatible',
-  'senza carta', 'carta non inclusa', 'carta esclusa', 'no card', 'without card', 'card not included', 'not included',
+  'senza carta', 'carta non inclusa', 'carta esclusa', 'no card', 'without card', 'card not included', 'not included', 'senza scheda',
+  'keyring', 'charm', 'ciondolo', 'novelty', 'decal', 'decals', 'insert', 'inserto', 'vetrina', 'incorniciato', 'incorniciata', 'tela',
+  'carta di credito', 'carte di credito', 'credit card', 'personalizzato', 'personalizzata', 'inspired', 'non tcg', 'fan art', 'fanart',
+  // lotterie e buste a sorpresa: paghi un biglietto, non la carta
+  'pokelotteria', 'lotteria', 'estrazione', 'raffle', 'mistero', 'mystery', 'sorpresa',
+  'jp',
 ]
+/** Sigle dei set giapponesi e coreani ("SV2a", "S12a"): quelli italiani e inglesi non finiscono con una lettera */
+const ASIAN_SET = / (sv|sm|s|m)\d{1,2}[a-z] /
 /** Accessori per le altre carte, ma in Magic sono versioni vere ("extended art", "borderless frame") */
-const EXCLUDE_NOT_MAGIC = ['extended', 'estesa', 'frame', 'cornice']
+const EXCLUDE_NOT_MAGIC = ['extended', 'estesa', 'esteso', 'frame', 'cornice']
 
 /** Su eBay "Carte collezionabili singole": fuori da qui ci sono accessori, buste e gadget */
 export const SINGLE_CARDS = '183454'
@@ -77,6 +84,7 @@ export function rejectReason(title, c) {
   const own = [c.name, c.en].filter(Boolean).map((n) => ` ${norm(n)} `)
   for (const w of c.g === 'magic' ? EXCLUDE : [...EXCLUDE, ...EXCLUDE_NOT_MAGIC])
     if (t.includes(` ${norm(w)} `) && !own.some((n) => n.includes(` ${norm(w)} `))) return `parola "${w}"`
+  if (c.g === 'pokemon' && ASIAN_SET.test(t)) return 'set giapponese'
   // il nome: basta una delle parole importanti, in italiano o in inglese
   const words = [...new Set([...nameWords(c.name), ...(c.en ? nameWords(c.en) : [])])]
   if (!words.some((w) => t.includes(` ${w} `) || t.includes(` ${w}`))) return 'nome diverso'
@@ -91,6 +99,11 @@ export function totalPrice(item) {
   const ships = (item.shippingOptions ?? []).map((o) => Number(o.shippingCost?.value)).filter((x) => x >= 0)
   const ship = ships.length ? Math.min(...ships) : undefined
   return ship == null ? undefined : { p, ship, tot: Math.round((p + ship) * 100) / 100 }
+}
+
+/** Sotto questo prezzo non è la carta vera: accessorio, copia o biglietto di una lotteria (0 = non lo sappiamo) */
+export function floorFor(lim, market) {
+  return market && market >= 10 ? Math.round(Math.min(market * 0.35, lim * 0.5) * 100) / 100 : 0
 }
 
 /** Soglia sotto cui è un affare: il tuo prezzo, oppure il 25% sotto il prezzo di mercato */

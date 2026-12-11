@@ -9,7 +9,7 @@
 //          EBAY_CLIENT_ID e EBAY_CLIENT_SECRET (chiavi "Production" del tuo account sviluppatore eBay)
 import admin from 'firebase-admin'
 import webpush from 'web-push'
-import { SINGLE_CARDS, buildQuery, limitFor, rejectItem, rejectReason, totalPrice } from './ebay-match.mjs'
+import { SINGLE_CARDS, buildQuery, floorFor, limitFor, rejectItem, rejectReason, totalPrice } from './ebay-match.mjs'
 import { tcgdexFetch } from './tcgdex-fetch.mjs'
 
 const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env
@@ -51,8 +51,8 @@ if (!tokRes.ok) {
 }
 const token = (await tokRes.json()).access_token
 
-async function search(q, lim) {
-  const filter = [`price:[..${lim.toFixed(2)}]`, 'priceCurrency:EUR', 'buyingOptions:{FIXED_PRICE|AUCTION}', 'deliveryCountry:IT'].join(',')
+async function search(q, lim, floor) {
+  const filter = [`price:[${floor ? floor.toFixed(2) : ''}..${lim.toFixed(2)}]`, 'priceCurrency:EUR', 'buyingOptions:{FIXED_PRICE|AUCTION}', 'deliveryCountry:IT'].join(',')
   const url = `https://api.ebay.com/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&category_ids=${SINGLE_CARDS}&filter=${encodeURIComponent(filter)}&sort=price&limit=50`
   const r = await fetch(url, {
     headers: { Authorization: `Bearer ${token}`, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_IT', 'X-EBAY-C-ENDUSERCTX': 'contextualLocation=country=IT', 'Accept-Language': 'it-IT' },
@@ -107,13 +107,14 @@ for (const c of [...wanted.values()].slice(0, MAX_CARDS)) {
   const l = limitFor(c, market.get(c.k))
   if (!l) continue
   const card = { ...c, en: await englishName(c) }
-  const items = await search(buildQuery(card), l.lim)
+  const floor = floorFor(l.lim, market.get(c.k))
+  const items = await search(buildQuery(card), l.lim, floor)
   searched++
   const good = []
   for (const it of items) {
     if (rejectItem(it) || rejectReason(it.title ?? '', card)) continue
     const pr = totalPrice(it)
-    if (!pr || pr.tot > l.lim) continue
+    if (!pr || pr.tot > l.lim || pr.p < floor) continue
     good.push({
       k: c.k,
       name: c.name,

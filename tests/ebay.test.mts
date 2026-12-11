@@ -1,7 +1,7 @@
 // Cacciatore di affari: quali annunci eBay sono davvero la carta cercata
 import assert from 'node:assert/strict'
 // @ts-expect-error modulo JavaScript senza tipi
-import { buildQuery, limitFor, rejectItem, rejectReason, totalPrice } from '../scripts/ebay-match.mjs'
+import { buildQuery, floorFor, limitFor, rejectItem, rejectReason, totalPrice } from '../scripts/ebay-match.mjs'
 
 const zard = { g: 'pokemon', name: 'Charizard-ex', en: 'Charizard ex', num: '199', tot: 165 }
 assert.equal(buildQuery(zard), 'Charizard ex 199/165')
@@ -24,6 +24,14 @@ no('Espansore illustrazione Charizard ex 199/165')
 no('Charizard ex 199/165 Extended Art Case Pokemon 151')
 no('Custodia acrilica per carte gradate Charizard ex 199/165')
 no('Charizard ex 199/165 artwork display, card not included')
+// intrusi visti davvero fra le "carte singole" di eBay
+no('Pokémon NON TCG Charizard ex 199/165 SV 151 Holo SIR 330HP English')
+no('POKÉMON CHARIZARD EX Alternative Art 199/165 mint ITA Near Mint - Pokèlotteria')
+no('Surfing Charizard ex 199/165 Full Art Holo SIR, Fan Art card')
+no('Charm acrilico Charizard ex 199/165')
+no('Charizard ex 199/165 Inserto artistico esteso (senza scheda)')
+no('Pokemon Charizard ex Art Raro Holo SV2a 151 199/165')
+ok('The Pokémon Company Charizard ex 199/165 SV08 SIR Full Art Holo IT')
 // una carta vera "da gradare" resta, e le parole del nome non la fanno scartare
 ok('Charizard ex 199/165 perfetta da gradare espansione 151')
 ok('Metal Energy 163/165 reverse', { g: 'pokemon', name: 'Energia Metallo', en: 'Metal Energy', num: '163', tot: 165 })
@@ -57,4 +65,8 @@ assert.equal(totalPrice({ price: { value: '80.00', currency: 'GBP' }, shippingOp
 assert.deepEqual(limitFor({ t: 100 }, 300), { lim: 100, why: 't' })
 assert.deepEqual(limitFor({}, 300), { lim: 225, why: 'm' })
 assert.equal(limitFor({}, 1), undefined, 'carte da pochi euro: niente caccia senza un tuo prezzo')
+assert.equal(floorFor(225, 300), 105)
+assert.equal(floorFor(60, 300), 30, 'se il tuo prezzo è molto basso conta il tuo prezzo')
+assert.equal(floorFor(5, 6), 0, 'carte economiche: nessun minimo')
+assert.equal(floorFor(100, undefined), 0)
 console.log('EBAY OK')
