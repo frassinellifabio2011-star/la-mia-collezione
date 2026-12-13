@@ -4,9 +4,14 @@
 import { db, getMeta, setMeta, type UniqueRec } from '../db'
 import { load } from './cardmarket'
 import { norm } from './fuzzy'
+import { getExtra, listExtras, putExtra, deleteExtra } from './extras'
+import { mergeHistory, type Columns, type Pt, type SealedWish } from './sealedCore'
 
-/** [id, nome, tipo, espansione, tendenza, media 30 giorni, prezzo più basso, media 7 giorni] */
-export type SealedRow = [number, string, string, number, number | null, number | null, number | null, number | null]
+/** [id, nome, tipo, espansione, tendenza, media 30 giorni, prezzo più basso, media 7 giorni, prodotto TCGplayer?, set TCGdex?] */
+export type SealedRow = [number, string, string, number, number | null, number | null, number | null, number | null, number?, string?]
+
+/** Foto del prodotto (dal catalogo TCGplayer), se l'abbiamo collegato */
+export const sealedImg = (tcg?: number, big = false) => (tcg ? `https://tcgplayer-cdn.tcgplayer.com/product/${tcg}_${big ? '400w' : '200w'}.jpg` : undefined)
 
 export const loadSealed = () => load<SealedRow[]>('sigillati.json', (j) => j.rows as SealedRow[])
 
@@ -138,20 +143,83 @@ export async function learnEan(ean: string, id: number) {
 
 /** Aggiorna il valore dei sigillati collegati al listino (al massimo una volta ogni 12 ore) */
 export async function refreshSealedValues(force = false) {
-  const list = (await db.uniques.where('kind').equals('sigillato').toArray()).filter((u) => u.cmId && !u.valueManual)
+  const list = (await db.uniques.where('kind').equals('sigillato').toArray()).filter((u) => u.cmId)
   if (!list.length) return
-  const stale = list.filter((u) => force || !u.priceAt || Date.now() - u.priceAt > 12 * 3600000)
+  const stale = list.filter((u) => force || !u.priceAt || Date.now() - u.priceAt > 12 * 3600000 || u.cmExp == null)
   if (!stale.length) return
   const rows = await loadSealed()
   if (!rows) return
   const byId = new Map(rows.map((r) => [r[0], r]))
   for (const u of stale) {
     const r = byId.get(u.cmId!)
-    const p = r ? sealedPrice(r) : undefined
-    if (p == null) continue
-    const changes: Partial<UniqueRec> = { value: p, priceAt: Date.now() }
+    if (!r) continue
+    const p = sealedPrice(r)
+    const changes: Partial<UniqueRec> = { cmExp: r[3] }
+    if (p != null && !u.valueManual) Object.assign(changes, { value: p, priceAt: Date.now() })
+    if (r[8]) Object.assign(changes, { tcgId: r[8], tcgSet: r[9] })
     await db.uniques.update(u.key, changes)
   }
 }
 
 export const cmSealedUrl = (name: string) => `https://www.cardmarket.com/it/Pokemon/Products/Search?searchString=${encodeURIComponent(name)}`
+
+// ---------- storico dei prezzi e ristampe (ramo "dati") ----------
+
+const RAW = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati'
+const rawMem = new Map<string, Promise<unknown>>()
+/** Un file del ramo dati, tenuto sul telefono mezza giornata (senza rete: quello vecchio) */
+function raw<T>(path: string): Promise<T | undefined> {
+  let p = rawMem.get(path) as Promise<T | undefined> | undefined
+  if (!p) {
+    p = (async () => {
+      const key = `raw:${path}`
+      const saved = await getMeta<{ got: number; data: T }>(key)
+      if (saved && Date.now() - saved.got < 12 * 3600000) return saved.data
+      try {
+        const r = await fetch(`${RAW}/${path}`)
+        if (!r.ok) return saved?.data
+        const data = (await r.json()) as T
+        await setMeta(key, { got: Date.now(), data })
+        return data
+      } catch {
+        return saved?.data
+      }
+    })()
+    rawMem.set(path, p)
+    p.then((v) => v === undefined && rawMem.delete(path))
+  }
+  return p
+}
+
+/** Storico del prezzo di un sigillato: Cardmarket da quando lo registriamo, prima il mercato americano */
+export async function sealedHistory(x: { cmId: number; exp?: number; tcgId?: number; tcgSet?: string; price?: number }): Promise<Pt[]> {
+  let exp = x.exp
+  if (exp == null) exp = (await sealedById(x.cmId))?.[3]
+  const [cm, us] = await Promise.all([
+    exp != null ? raw<Columns>(`sig-storico/${exp}.json`) : undefined,
+    x.tcgSet ? raw<Columns>(`storico/sigillati/${x.tcgSet}.json`) : undefined,
+  ])
+  const today = x.price != null ? { d: new Date().toLocaleDateString('sv-SE'), p: x.price } : undefined
+  return mergeHistory(cm, x.cmId, us, x.tcgId, today)
+}
+
+export interface Reprint {
+  at: string
+  n: number // prodotti scesi insieme
+  pct: number // calo medio (negativo)
+}
+/** Set con una possibile ristampa nelle ultime 3 settimane, per espansione Cardmarket */
+export const loadReprints = async () => (await raw<Record<string, Reprint>>('sig-storico/ristampe.json')) ?? {}
+
+// ---------- desideri sigillati (record "x:" sincronizzati) ----------
+
+export const listSealedWishes = async () => (await listExtras<SealedWish>('x:sealwish:')).map((x) => x.v).sort((a, b) => b.at - a.at)
+export const getSealedWish = (id: number) => getExtra<SealedWish>(`x:sealwish:${id}`)
+export async function saveSealedWish(w: SealedWish) {
+  await putExtra(`x:sealwish:${w.id}`, w)
+  import('./alerts').then((m) => m.pushWatch()).catch(() => {})
+}
+export async function removeSealedWish(id: number) {
+  await deleteExtra(`x:sealwish:${id}`)
+  import('./alerts').then((m) => m.pushWatch()).catch(() => {})
+}

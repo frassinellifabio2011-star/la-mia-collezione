@@ -704,6 +704,25 @@ await step('Solo collezione: niente euro nella Home e nel set', async () => {
   await expectVisible('.porthole-label:text("valore oggi")')
 })
 
+await step('Sigillati: desideri con avviso sotto il prezzo', async () => {
+  const fake = { at: '2026-12-12', rows: [[805593, 'Journey Together Elite Trainer Box', 'Elite Trainer Boxes', 6006, 45, null, 44, null, 610930, 'sv09']] }
+  await page.route('**/dati/cardmarket/sigillati.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fake) }))
+  await page.route('**/tcgplayer-cdn.tcgplayer.com/**', (r) => r.abort())
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); t.objectStore('meta').delete('cm:sigillati.json'); t.oncomplete = ok } }))
+  await page.reload()
+  await go('/sigillati/nuovo?desiderio=1')
+  await page.getByPlaceholder(/Set o prodotto/).fill('Journey Together Elite')
+  await page.locator('.lp-row:has-text("Journey Together Elite Trainer Box")').first().click()
+  await page.locator('.sealed-add input').first().fill('50')
+  await page.getByRole('button', { name: 'Aggiungi ai desideri' }).click()
+  await page.waitForTimeout(800)
+  await expectVisible('.lp-row:has-text("Journey Together Elite Trainer Box")')
+  const txt = await page.locator('.sealed-wish-price').first().innerText()
+  if (!/sotto/.test(txt)) throw new Error(`stato del desiderio: ${txt}`)
+  await page.unroute('**/dati/cardmarket/sigillati.json')
+  await page.unroute('**/tcgplayer-cdn.tcgplayer.com/**')
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

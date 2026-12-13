@@ -4,8 +4,8 @@ import { disablePush, enablePush, pushSupported, setPrefs, useAlerts, type Alert
 import { showToast } from '../lib/toast'
 
 const LABELS: [keyof AlertPrefs, string][] = [
-  ['wishes', 'Un desiderio scende sotto il tuo prezzo'],
-  ['risers', 'Una tua carta sale molto o raggiunge il tuo obiettivo di vendita'],
+  ['wishes', 'Un desiderio (carta o sigillato) scende sotto il tuo prezzo'],
+  ['risers', 'Una tua carta sale molto, raggiunge il tuo obiettivo di vendita o un tuo sigillato rischia una ristampa'],
   ['ebay', 'Un desiderio è in vendita su eBay sotto il tuo prezzo'],
   ['sets', 'Esce un nuovo set Tomodachi Press'],
 ]

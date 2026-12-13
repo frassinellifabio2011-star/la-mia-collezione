@@ -5,7 +5,7 @@
 //   cardmarket/sigillati.json  i prodotti sigillati (buste, box, display…) con i prezzi
 // L'app scarica solo le espansioni delle carte che le servono (i file di Cardmarket non si possono leggere dal telefono).
 // Prova: OUT=/tmp/dati node scripts/cardmarket.mjs
-import { mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdir, writeFile, rm, readFile } from 'node:fs/promises'
 
 const OUT = process.env.OUT ?? 'dati'
 const BASE = 'https://downloads.s3.cardmarket.com/productCatalog'
@@ -64,5 +64,118 @@ for (const p of sealed.products) {
   const cat = String(p.categoryName ?? '').replace(/^Pokémon /, '')
   sealedRows.push([p.idProduct, p.name, cat, p.idExpansion, n(g.trend), n(g.avg30), n(g.low), n(g.avg7)])
 }
+// stesso prodotto su TCGplayer (dallo storico settimanale): per la foto e per i prezzi passati americani.
+// Ogni riga riceve [8] = prodotto TCGplayer e [9] = set (TCGdex), se il nome corrisponde.
+try {
+  const tcg = JSON.parse(await readFile(`${OUT}/storico/indice.json`, 'utf8')).map?.sealed ?? {}
+  const key = (s) => {
+    let x = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    x = x.replace(/\((\d+ boosters?|exclusive)\)/g, ' ').replace(/[’']/g, '').replace(/&/g, ' and ')
+    x = x.replace(/\bpokemon center\b/g, 'pc').replace(/\bbooster pack\b/g, 'booster').replace(/\betb\b/g, 'elite trainer box')
+    x = x.replace(/\b\d+ (?=(elite trainer box|booster box|sleeved booster|booster bundle)\b.*\bcase\b)/g, '')
+    x = x.replace(/^(xy|sm|swsh|sv|me|bw|dp|hgss)\s*[:-]?\s+/, '').replace(/\bpokemon\b|\btcg\b|\bthe\b/g, ' ').replace(/[^a-z0-9]+/g, ' ')
+    return x.trim().split(' ').filter(Boolean)
+  }
+  const exact = new Map()
+  const all = []
+  for (const [pid, [set, name]] of Object.entries(tcg)) {
+    const k = key(name)
+    exact.set(k.join(' '), [Number(pid), set])
+    all.push([Number(pid), set, new Set(k), k.join(' '), k.filter((t) => /\d/.test(t)).sort().join()])
+  }
+  const multi = /\b(case|display)\b/
+  let found = 0
+  for (const r of sealedRows) {
+    const k = key(r[1])
+    const j = k.join(' ')
+    let hit = exact.get(j)
+    if (!hit) {
+      const a = new Set(k)
+      const digits = k.filter((t) => /\d/.test(t)).sort().join()
+      let best = 0
+      for (const [pid, set, b, bj, bd] of all) {
+        if (bd !== digits || multi.test(j) !== multi.test(bj) || /\bcase\b/.test(j) !== /\bcase\b/.test(bj)) continue
+        let inter = 0
+        for (const t of a) if (b.has(t)) inter++
+        const sim = inter / (a.size + b.size - inter)
+        if (sim > best) [best, hit] = [sim, [pid, set]]
+      }
+      if (best < 0.8) hit = undefined
+    }
+    if (hit) {
+      r.push(hit[0], hit[1])
+      found++
+    }
+  }
+  console.log(`Sigillati collegati a TCGplayer: ${found}`)
+} catch {
+  console.log('Storico TCGplayer non disponibile: sigillati senza foto per oggi')
+}
 await writeFile(`${dir}/sigillati.json`, JSON.stringify({ at, rows: sealedRows }))
 console.log(`Cardmarket: ${sealedRows.length} prodotti sigillati con prezzo su ${sealed.products.length}`)
+
+// storico dei sigillati, un prezzo (tendenza) al giorno per prodotto, diviso per espansione.
+// Sta in una cartella a parte perché cardmarket/ viene rifatta da zero ogni notte. Teniamo 3 anni.
+const day = String(at).slice(0, 10)
+const hdir = `${OUT}/sig-storico`
+await mkdir(hdir, { recursive: true })
+const byExpS = new Map()
+for (const r of sealedRows) {
+  // stesso prezzo che mostra l'app (lib/sealed.ts sealedPrice): media del mese, mai troppo sopra l'offerta più bassa
+  const base = r[5] ?? r[7] ?? r[4]
+  const v = base == null ? r[6] : r[6] != null ? Math.round(Math.min(base, r[6] * 1.3) * 100) / 100 : base
+  if (v) (byExpS.get(r[3]) ?? byExpS.set(r[3], []).get(r[3])).push([r[0], v])
+}
+for (const [exp, rows] of byExpS) {
+  const f = `${hdir}/${exp}.json`
+  let h = { d: [], c: {} }
+  try {
+    h = JSON.parse(await readFile(f, 'utf8'))
+  } catch {
+    /* primo giorno */
+  }
+  if (h.d.includes(day)) continue
+  h.d.push(day)
+  const k = h.d.length - 1
+  for (const [id, v] of rows) (h.c[id] ??= Array(k).fill(null))[k] = v
+  for (const arr of Object.values(h.c)) while (arr.length < h.d.length) arr.push(null)
+  if (h.d.length > 1100) {
+    const cut = h.d.length - 1100
+    h.d = h.d.slice(cut)
+    for (const id of Object.keys(h.c)) h.c[id] = h.c[id].slice(cut)
+  }
+  await writeFile(f, JSON.stringify(h))
+}
+console.log(`Storico sigillati: giorno ${day}, ${byExpS.size} espansioni`)
+
+// possibile ristampa: in una settimana molti prodotti dello stesso set scendono insieme.
+// Si guarda il prezzo di oggi contro quello di 6-8 giorni fa; l'allarme resta visibile 3 settimane.
+const rfile = `${hdir}/ristampe.json`
+let rist = {}
+try {
+  rist = JSON.parse(await readFile(rfile, 'utf8'))
+} catch {
+  /* primo giorno */
+}
+const old = (d) => (Date.parse(day) - Date.parse(d)) / 86400000
+for (const [e, v] of Object.entries(rist)) if (old(v.at) > 21) delete rist[e]
+for (const exp of byExpS.keys()) {
+  let h
+  try {
+    h = JSON.parse(await readFile(`${hdir}/${exp}.json`, 'utf8'))
+  } catch {
+    continue
+  }
+  const k = h.d.length - 1
+  const w = h.d.findLastIndex((d) => old(d) >= 6 && old(d) <= 8)
+  if (w < 0 || h.d[k] !== day) continue
+  const ch = []
+  for (const arr of Object.values(h.c)) if (arr[k] && arr[w] && arr[w] >= 5) ch.push(arr[k] / arr[w] - 1)
+  const down = ch.filter((x) => x <= -0.08)
+  if (ch.length >= 4 && down.length >= 4 && down.length >= ch.length * 0.5) {
+    const pct = Math.round((down.reduce((a, b) => a + b, 0) / down.length) * 100)
+    if (pct <= -10 && (!rist[exp] || old(rist[exp].at) > 7)) rist[exp] = { at: day, n: down.length, pct }
+  }
+}
+await writeFile(rfile, JSON.stringify(rist))
+console.log(`Possibili ristampe: ${Object.keys(rist).length}`)

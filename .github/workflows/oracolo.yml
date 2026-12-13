@@ -1,7 +1,8 @@
 # Oracolo dei set: ogni mattina salva i prezzi delle carte dei set da Spada e Scudo in poi
 # e ricostruisce il modello delle curve di prezzo. I dati stanno nel ramo "dati" (un solo commit,
 # riscritto ogni giorno, così il repository non cresce); l'app legge oracolo/modello.json da lì.
-# Poi: storico settimanale TCGCSV (storico/), Oracolo 2 che impara da quello e i mazzi da costruire (mazzi/).
+# Poi: storico settimanale TCGCSV (storico/, anche storico/sigillati/), Oracolo 2 che impara da quello e i mazzi da costruire (mazzi/).
+# Il listino Cardmarket salva anche lo storico giornaliero dei sigillati (sig-storico/) e le possibili ristampe.
 name: Oracolo dei set
 
 on:

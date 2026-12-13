@@ -170,6 +170,32 @@ const priceMonthAgo = (k) => {
   return h.avg30
 }
 
+// sigillati: listino Cardmarket e possibili ristampe, preparati la notte nel ramo "dati"
+const DATI = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati'
+const getDati = async (path) => {
+  try {
+    const r = await fetch(`${DATI}/${path}`)
+    return r.ok ? await r.json() : undefined
+  } catch {
+    return undefined
+  }
+}
+const needSealed = users.some((u) => u.push && (u.sw?.length || u.so?.length))
+const sealedNow = new Map()
+let reprints = {}
+if (needSealed) {
+  const [list, rist] = await Promise.all([getDati('cardmarket/sigillati.json'), getDati('sig-storico/ristampe.json')])
+  // stesso prezzo che usa l'app: media del mese (o settimana, o tendenza), mai troppo sopra l'offerta più bassa
+  for (const r of list?.rows ?? []) {
+    const base = r[5] ?? r[7] ?? r[4]
+    const low = r[6]
+    const p = base == null ? low : low != null ? Math.min(base, low * 1.3) : base
+    if (p != null) sealedNow.set(r[0], Math.round(p * 100) / 100)
+  }
+  reprints = rist ?? {}
+  console.log(`Sigillati nel listino: ${sealedNow.size}, possibili ristampe: ${Object.keys(reprints).length}`)
+}
+
 let sentTotal = 0
 for (const u of users) {
   const sent = { ...(u.sent ?? {}) }
@@ -227,6 +253,40 @@ for (const u of users) {
         tag: 'obiettivo',
       })
       hits.forEach((x) => (sent[`s:${x.k}`] = Date.now()))
+    }
+  }
+
+  // desideri sigillati: sotto il tuo prezzo o sotto il prezzo di negozio
+  if (u.push && u.prefs?.wishes !== false && sealedNow.size) {
+    const deals = (u.sw ?? [])
+      .map((w) => ({ w, p: sealedNow.get(w.id) }))
+      .filter(({ w, p }) => p != null && ((w.t != null && p <= w.t) || (w.shop != null && p <= w.shop)) && !recently(`sw:${w.id}`, 7))
+    if (deals.length) {
+      const { w, p } = deals[0]
+      const why = w.t != null && p <= w.t ? `È sotto il tuo prezzo (${euro(w.t)})` : `È sotto il prezzo di negozio (${euro(w.shop)})`
+      msgs.push({
+        title: deals.length === 1 ? `${w.name} a ${euro(p)}` : `${deals.length} sigillati desiderati sotto il tuo prezzo`,
+        body: deals.length === 1 ? `${why}.` : deals.slice(0, 3).map((x) => `${x.w.name} ${euro(x.p)}`).join(' · '),
+        url: `${APP}#/sigillati?tab=desideri`,
+        tag: 'desideri-sigillati',
+      })
+      deals.forEach((x) => (sent[`sw:${x.w.id}`] = Date.now()))
+    }
+  }
+
+  // possibile ristampa di un set di cui hai dei sigillati
+  if (u.push && u.prefs?.risers !== false) {
+    const hits = (u.so ?? []).filter((s) => reprints[s.e] && !recently(`rp:${s.e}`, 21))
+    if (hits.length) {
+      const s = hits[0]
+      const r = reprints[s.e]
+      msgs.push({
+        title: `Possibile ristampa: ${s.name}`,
+        body: `${r.n} prodotti scesi insieme in una settimana (in media ${r.pct}%). Ne hai ${s.n}: guarda l'andamento.`,
+        url: `${APP}#/sigillati`,
+        tag: 'ristampa',
+      })
+      hits.forEach((x) => (sent[`rp:${x.e}`] = Date.now()))
     }
   }
 

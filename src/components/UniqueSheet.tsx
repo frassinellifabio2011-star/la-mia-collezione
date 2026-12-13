@@ -7,7 +7,8 @@ import { db } from '../db'
 import { showToast } from '../lib/toast'
 import { deleteUnique, KIND_LABEL, uniqueValue } from '../lib/uniques'
 import { euro, timeAgo } from '../lib/value'
-import { cmSealedUrl } from '../lib/sealed'
+import { cmSealedUrl, sealedImg } from '../lib/sealed'
+import { SealedHistory } from './SealedHistory'
 import { InvestBox } from './InvestBox'
 import { Photo } from './Photo'
 import { Sheet } from './Sheet'
@@ -61,7 +62,7 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
         <div className="sheet-body" key={u.key}>
           {n === 0 && u.kind === 'sigillato' ? (
             <div className="sheet-image sealed-hero" aria-hidden="true">
-              <Package />
+              {u.tcgId ? <SealedImg src={sealedImg(u.tcgId, true)!} alt="" /> : <Package />}
             </div>
           ) : (
           <div className="sheet-image unique-image">
@@ -143,6 +144,7 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
                 </a>
               </p>
             )}
+            {u.kind === 'sigillato' && <SealedHistory u={u} />}
             {u.kind === 'sigillato' && <InvestBox unique={u} />}
 
             <dl className="info-list">
@@ -177,4 +179,11 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
       )}
     </Sheet>
   )
+}
+
+/** Foto di un prodotto sigillato dal catalogo: se non si carica, resta l'icona */
+export function SealedImg({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const [bad, setBad] = useState(false)
+  if (bad) return <Package />
+  return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(true)} />
 }

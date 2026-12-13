@@ -124,6 +124,9 @@ export interface UniqueRec {
   qty?: number // per i sigillati: quanti ne hai (valore e prezzo sono per pezzo)
   cmId?: number // sigillato collegato al listino Cardmarket: il valore si aggiorna da solo
   cmCat?: string // tipo di prodotto su Cardmarket (Booster, Display, Elite Trainer Boxes…)
+  cmExp?: number // espansione Cardmarket (per lo storico dei prezzi e l'allarme ristampa)
+  tcgId?: number // stesso prodotto su TCGplayer: foto e prezzi passati americani
+  tcgSet?: string // set (TCGdex) del prodotto TCGplayer
   ean?: string // codice a barre letto dalla confezione
   valueManual?: boolean // valore scritto da te: il listino non lo cambia
   priceAt?: number // quando il valore è stato preso dal listino

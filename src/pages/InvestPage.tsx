@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { askText } from '../components/Ask'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
+import { InvestChart } from '../components/InvestChart'
 import { idx, useCountUp } from '../components/common'
 import { PageHead } from '../components/SectionNav'
 import { UniqueSheet } from '../components/UniqueSheet'
@@ -119,6 +120,8 @@ export function InvestPage() {
         </button>
       ))}
 
+      {hs.length > 0 && <InvestChart hs={hs} />}
+
       <div className="row gap wrap filters" role="radiogroup" aria-label="Tipo di investimento">
         {(['all', 'singola', 'sigillato', 'gradata'] as const).map((k) => {
           const n = k === 'all' ? hs.length : hs.filter((h) => h.kind === k).length
@@ -147,7 +150,7 @@ export function InvestPage() {
             const sub = h.card ? data?.sets.get(h.card.setKey) : h.unique?.franchise ?? (h.unique?.cmCat ? catLabel(h.unique.cmCat) : 'Sigillato')
             return (
               <button key={h.key} className="lp-row inv-row" style={idx(Math.min(i, 12)) as CSSProperties} onClick={() => setOpen(h)}>
-                {h.card ? <CardImage card={h.card} className="inv-thumb" /> : <SealedTile cat={h.unique?.cmCat} />}
+                {h.card ? <CardImage card={h.card} className="inv-thumb" /> : <SealedTile cat={h.unique?.cmCat} tcg={h.unique?.tcgId} />}
                 <span className="lp-t">
                   <b>
                     {h.name}

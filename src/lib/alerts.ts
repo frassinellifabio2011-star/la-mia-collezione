@@ -52,10 +52,29 @@ async function watchList() {
 }
 
 /** Manda al tuo Firebase l'elenco aggiornato (e l'iscrizione alle notifiche, se attiva) */
+/** Sigillati: i desideri (con il prezzo a cui li compreresti) e i set dei tuoi sigillati, per l'allarme ristampa */
+async function sealedWatch() {
+  const { listExtras } = await import('./extras')
+  const wishes = (await listExtras<{ id: number; name: string; target?: number; shop?: number }>('x:sealwish:')).map((x) => x.v)
+  const mine = (await db.uniques.where('kind').equals('sigillato').toArray()).filter((u) => u.cmExp != null)
+  const sets = new Map<number, { e: number; name: string; n: number }>()
+  for (const u of mine) {
+    const s = sets.get(u.cmExp!) ?? { e: u.cmExp!, name: u.franchise || u.title, n: 0 }
+    s.n += u.qty ?? 1
+    sets.set(u.cmExp!, s)
+  }
+  return {
+    sw: wishes.filter((w) => w.target != null || w.shop != null).map((w) => ({ id: w.id, name: w.name, t: w.target ?? null, shop: w.shop ?? null })),
+    so: [...sets.values()],
+  }
+}
+
 export async function pushWatch() {
   const watch = await watchList()
+  const sealed = await sealedWatch()
   await saveMyDoc({
     watch,
+    ...sealed,
     push: getSub() ?? null,
     prefs: getPrefs(),
     updatedAt: Date.now(),
@@ -91,7 +110,7 @@ export async function pullPrices() {
 }
 
 /** All'apertura dell'app, al massimo due volte al giorno; silenzioso se Firebase non risponde */
-const WATCH_V = 3 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita
+const WATCH_V = 4 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati
 export async function cloudSync(force = false) {
   if ((await getMeta<number>('watchV')) !== WATCH_V) force = true
   const last = (await getMeta<number>('cloudAt')) ?? 0
