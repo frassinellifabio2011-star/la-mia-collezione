@@ -14,7 +14,8 @@ import { PageHead } from '../components/SectionNav'
 type Filter = 'all' | UniqueKind
 
 export function Uniques() {
-  const all = useLiveQuery(() => db.uniques.orderBy('createdAt').reverse().toArray())
+  // i sigillati hanno la loro pagina (/sigillati)
+  const all = useLiveQuery(async () => (await db.uniques.orderBy('createdAt').reverse().toArray()).filter((u) => u.kind !== 'sigillato'))
   const [filter, setFilter] = useState<Filter>('all')
   const wide = useWide() // PC: galleria larga e scheda agganciata a destra
   const [q, setQ] = useState('')

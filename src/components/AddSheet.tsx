@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Brush, Camera, Clapperboard, FileSpreadsheet, FolderPlus, Layers, Package, Zap } from 'lucide-react'
+import { Box, Brush, Camera, Clapperboard, FileSpreadsheet, FolderPlus, Layers, Package, Zap } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../db'
 import { setUrl } from './common'
@@ -30,6 +30,7 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
     { icon: FileSpreadsheet, label: 'Importa da file', sub: 'CSV, Excel, Kyub', to: '/importa' },
     { icon: FolderPlus, label: 'Crea un tuo set', sub: 'Carte fatte da te', to: '/nuovo-set' },
     { icon: Brush, label: 'Pezzo unico', sub: 'Sketch, alterazione', to: '/unici/nuovo' },
+    { icon: Box, label: 'Sigillato', sub: 'Buste, box, display', to: '/sigillati/nuovo' },
     { icon: Clapperboard, label: 'Blu-ray', sub: 'Codice a barre o titolo', to: '/bluray/nuovo' },
     { icon: Package, label: 'Spedizione', sub: 'In arrivo o in partenza', to: '/spedizioni/nuova' },
   ].filter(Boolean) as { icon: typeof Zap; label: string; sub: string; to: string; main?: boolean }[]

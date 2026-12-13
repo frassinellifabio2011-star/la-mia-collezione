@@ -1,5 +1,6 @@
 // Lista della spesa per la fiera: con un budget, l'app sceglie cosa cercare e quanto pagarlo al massimo.
 // La lista si salva sul telefono e compare anche nella Modalità fiera (con le spunte di cosa hai preso).
+import { CmWantsButton } from '../components/CmWants'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronLeft, ClipboardCopy } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -253,6 +254,15 @@ export function FairListPage() {
             {copied ? <Check /> : <ClipboardCopy />}
             {copied ? 'Copiata' : 'Copia la lista'}
           </button>
+          <CmWantsButton
+            where="la lista della fiera"
+            label="Cardmarket"
+            className="btn ghost"
+            get={() => plan.picks.map((p) => {
+              const c = plan.cardMap.get(p.key)!
+              return { game: c.game, apiId: c.apiId, name: c.name, n: 1 }
+            })}
+          />
         </div>
       )}
       <p className="muted small" style={{ marginTop: 12 }}>

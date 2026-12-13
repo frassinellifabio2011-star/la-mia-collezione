@@ -2,6 +2,7 @@
 // (gratuito, aggiornato ogni notte) e l'elenco delle carte Pokémon, e li divide per espansione nel ramo "dati":
 //   cardmarket/idx.json        da quale espansione viene ogni prodotto (a blocchi, per stare leggero)
 //   cardmarket/e/<id>.json     le carte di un'espansione con nome e prezzi
+//   cardmarket/sigillati.json  i prodotti sigillati (buste, box, display…) con i prezzi
 // L'app scarica solo le espansioni delle carte che le servono (i file di Cardmarket non si possono leggere dal telefono).
 // Prova: OUT=/tmp/dati node scripts/cardmarket.mjs
 import { mkdir, writeFile, rm } from 'node:fs/promises'
@@ -14,7 +15,7 @@ const get = async (path) => {
   return r.json()
 }
 
-const [guide, list] = await Promise.all([get('priceGuide/price_guide_6.json'), get('productList/products_singles_6.json')])
+const [guide, list, sealed] = await Promise.all([get('priceGuide/price_guide_6.json'), get('productList/products_singles_6.json'), get('productList/products_nonsingles_6.json')])
 const prices = new Map(guide.priceGuides.map((p) => [p.idProduct, p]))
 const n = (v) => (typeof v === 'number' && v > 0 ? v : null)
 
@@ -53,3 +54,15 @@ const at = guide.createdAt
 await writeFile(`${dir}/idx.json`, JSON.stringify({ at, runs }))
 for (const [exp, rows] of byExp) await writeFile(`${dir}/e/${exp}.json`, JSON.stringify({ at, rows }))
 console.log(`Cardmarket: listino del ${at}, ${list.products.length} carte in ${byExp.size} espansioni, indice di ${runs.length} blocchi`)
+
+// sigillati: [id, nome, tipo, espansione, tendenza, media 30 giorni, prezzo più basso, media 7 giorni]
+// solo i prodotti con un prezzo (gli altri non si possono valutare)
+const sealedRows = []
+for (const p of sealed.products) {
+  const g = prices.get(p.idProduct) ?? {}
+  if (!n(g.trend) && !n(g.avg30) && !n(g.low)) continue
+  const cat = String(p.categoryName ?? '').replace(/^Pokémon /, '')
+  sealedRows.push([p.idProduct, p.name, cat, p.idExpansion, n(g.trend), n(g.avg30), n(g.low), n(g.avg7)])
+}
+await writeFile(`${dir}/sigillati.json`, JSON.stringify({ at, rows: sealedRows }))
+console.log(`Cardmarket: ${sealedRows.length} prodotti sigillati con prezzo su ${sealed.products.length}`)

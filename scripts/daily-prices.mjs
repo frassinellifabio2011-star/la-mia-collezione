@@ -215,6 +215,21 @@ for (const u of users) {
     }
   }
 
+  // investimenti: la carta ha raggiunto il prezzo a cui volevi venderla
+  if (u.push && u.prefs?.risers !== false) {
+    const hits = (u.watch ?? []).filter((c) => c.s != null && c.n > 0 && todayPrice.has(c.k) && todayPrice.get(c.k).p >= c.s && !recently(`s:${c.k}`, 14))
+    if (hits.length) {
+      const h = hits[0]
+      msgs.push({
+        title: hits.length === 1 ? `${h.name} ha raggiunto il tuo obiettivo` : `${hits.length} investimenti hanno raggiunto l'obiettivo`,
+        body: hits.length === 1 ? `Oggi ${euro(todayPrice.get(h.k).p)} (obiettivo: ${euro(h.s)}). Buon momento per venderla.` : hits.slice(0, 3).map((x) => `${x.name} ${euro(todayPrice.get(x.k).p)}`).join(' · '),
+        url: `${APP}#/investimenti`,
+        tag: 'obiettivo',
+      })
+      hits.forEach((x) => (sent[`s:${x.k}`] = Date.now()))
+    }
+  }
+
   let ok = 0
   for (const m of msgs) if (await send(u, m)) ok++
   sentTotal += ok

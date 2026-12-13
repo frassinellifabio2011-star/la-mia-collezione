@@ -1,4 +1,5 @@
 import { askChoice } from '../components/Ask'
+import { CondOffSection } from '../components/CondOffSection'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Disc3, Download, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Upload } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -196,6 +197,8 @@ export function Settings() {
             <ChevronRight className="chev" />
           </button>
         </div>
+        <h3 className="cond-off-h">Valore per condizioni</h3>
+        <CondOffSection />
       </section>
 
       {msg && (

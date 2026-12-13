@@ -37,6 +37,8 @@ async function watchList() {
   const cards = new Map(((await db.cards.bulkGet(keys)).filter(Boolean) as CardRec[]).map((c) => [c.key, c]))
   const sets = new Map((await db.sets.bulkGet([...new Set([...cards.values()].map((c) => c.setKey))])).filter(Boolean).map((s) => [s!.key, s!]))
   const ownedMap = new Map(owned.map((o) => [o.cardKey, o.total]))
+  // investimenti con un obiettivo di vendita (non le gradate: il loro prezzo non è quello del listino)
+  const sellAt = new Map(owned.filter((o) => o.inv?.target != null && !o.lots?.some((l) => l.grade)).map((o) => [o.cardKey, o.inv!.target!]))
   const wishMap = new Map(wishes.map((w) => [w.cardKey, w]))
   return keys
     .map((k) => {
@@ -44,7 +46,7 @@ async function watchList() {
       if (!c || c.game === 'custom') return undefined
       const w = wishMap.get(k)
       // num e tot servono al cacciatore di affari per riconoscere la carta negli annunci (es. 199/165)
-      return { k, g: c.game, a: c.apiId, name: c.name, n: ownedMap.get(k) ?? 0, t: w?.targetPrice, manual: c.manualPrice != null || undefined, w: w ? 1 : undefined, num: w ? c.num : undefined, tot: w ? sets.get(c.setKey)?.official : undefined }
+      return { k, g: c.game, a: c.apiId, name: c.name, n: ownedMap.get(k) ?? 0, t: w?.targetPrice, manual: c.manualPrice != null || undefined, w: w ? 1 : undefined, num: w ? c.num : undefined, tot: w ? sets.get(c.setKey)?.official : undefined, s: sellAt.get(k) }
     })
     .filter(Boolean)
 }
@@ -89,7 +91,7 @@ export async function pullPrices() {
 }
 
 /** All'apertura dell'app, al massimo due volte al giorno; silenzioso se Firebase non risponde */
-const WATCH_V = 2 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay
+const WATCH_V = 3 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita
 export async function cloudSync(force = false) {
   if ((await getMeta<number>('watchV')) !== WATCH_V) force = true
   const last = (await getMeta<number>('cloudAt')) ?? 0

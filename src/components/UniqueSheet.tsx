@@ -1,12 +1,14 @@
 import { ask } from './Ask'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, ChevronRight, Pencil, Trash2, Nfc } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Package, Pencil, Trash2, Nfc } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../db'
 import { showToast } from '../lib/toast'
 import { deleteUnique, KIND_LABEL, uniqueValue } from '../lib/uniques'
-import { euro } from '../lib/value'
+import { euro, timeAgo } from '../lib/value'
+import { cmSealedUrl } from '../lib/sealed'
+import { InvestBox } from './InvestBox'
 import { Photo } from './Photo'
 import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
@@ -32,7 +34,9 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
 
   if (!u) return null
   const n = u.photos.length
-  const diff = u.value != null && u.paid != null ? u.value - u.paid : undefined
+  const pieces = u.qty ?? 1
+  // valore e pagato sono per pezzo: qui li mostriamo per tutti i pezzi insieme
+  const diff = u.value != null && u.paid != null ? (u.value - u.paid) * pieces : undefined
 
   const remove = async (close: () => void) => {
     if (!(await ask({ title: `Eliminare "${u.title}" e le sue foto?`, ok: 'Elimina', danger: true }))) return
@@ -55,6 +59,11 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
     <Sheet label={u.title} onClose={onClose} docked={docked}>
       {(close) => (
         <div className="sheet-body" key={u.key}>
+          {n === 0 && u.kind === 'sigillato' ? (
+            <div className="sheet-image sealed-hero" aria-hidden="true">
+              <Package />
+            </div>
+          ) : (
           <div className="sheet-image unique-image">
             {onNav && (
               <button className="nav-arrow left" onClick={() => onNav(-1)} aria-label="Precedente">
@@ -93,6 +102,7 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
               </button>
             )}
           </div>
+          )}
 
           <div className="sheet-info stagger">
             <div>
@@ -114,7 +124,7 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
               {u.paid != null && (
                 <div className="right">
                   <div className="eyebrow">Pagato</div>
-                  <div className="num paid">{euro(u.paid)}</div>
+                  <div className="num paid">{euro(u.paid * pieces)}</div>
                   {diff != null && diff !== 0 && (
                     <div className={`num small ${diff > 0 ? 'up' : 'down'}`}>
                       {diff > 0 ? '+' : ''}
@@ -124,6 +134,16 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
                 </div>
               )}
             </div>
+
+            {u.cmId && (
+              <p className="muted small" style={{ marginTop: -6 }}>
+                {u.valueManual ? 'Valore scritto da te.' : `Valore dal listino Cardmarket${u.priceAt ? `, aggiornato ${timeAgo(u.priceAt)}` : ''}.`}{' '}
+                <a href={cmSealedUrl(u.title.split(' · ')[0])} target="_blank" rel="noopener noreferrer">
+                  Vedi su Cardmarket
+                </a>
+              </p>
+            )}
+            {u.kind === 'sigillato' && <InvestBox unique={u} />}
 
             <dl className="info-list">
               {rows

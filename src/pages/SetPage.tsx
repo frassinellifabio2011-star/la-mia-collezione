@@ -17,6 +17,7 @@ import { useSetData } from '../lib/summary'
 import { refreshSetInBackground } from '../lib/autoPrices'
 import { PriceStatus } from '../components/PriceStatus'
 import { CompleteCost } from '../components/CompleteCost'
+import { CmWantsButton } from '../components/CmWants'
 import { euro, fitVariant, ownedValue, priceFor, VARIANT_LABEL, VARIANTS } from '../lib/value'
 
 type Filter = 'all' | 'have' | 'missing' | 'dupes'
@@ -158,6 +159,11 @@ export function SetPage() {
         </div>
       </section>
       <CompleteCost cards={cards} owned={owned} onOpen={setOpen} />
+      {set.game !== 'custom' && counts.missing > 0 && (
+        <div className="cmw-row">
+          <CmWantsButton where="questo set" label="Compra le mancanti su Cardmarket" get={() => cards.filter((c) => !(owned.get(c.key)?.total ?? 0)).map((c) => ({ game: c.game, apiId: c.apiId, name: c.name, n: 1 }))} />
+        </div>
+      )}
 
       <div className="toolbar">
         <div className="row gap wrap">

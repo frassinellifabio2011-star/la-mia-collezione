@@ -6,6 +6,7 @@ import { showToast } from '../lib/toast'
 import { refreshWishPrices, removeWish, useWishlist } from '../lib/wishlist'
 import { euro } from '../lib/value'
 import { CardImage } from './CardImage'
+import { CmWantsButton } from './CmWants'
 import { CardSheet } from './CardSheet'
 import { idx } from './common'
 import { EbayDeals } from './EbayDeals'
@@ -107,7 +108,7 @@ export function WishlistView() {
             {below > 0 && <span className="up">{below} sotto il tuo prezzo</span>}
           </div>
         </div>
-        <div className="row gap">
+        <div className="row gap wish-tools">
           <button className="btn ghost small icon" onClick={refresh} disabled={!!busy} aria-label="Aggiorna prezzi" title="Aggiorna prezzi">
             <RefreshCw className={busy ? 'spin' : ''} />
           </button>
@@ -119,6 +120,14 @@ export function WishlistView() {
             {copied ? <Check /> : <ClipboardCopy />}
             {copied ? 'Copiata' : 'Copia lista'}
           </button>
+          <CmWantsButton
+            where="i tuoi desideri"
+            label="Cardmarket"
+            get={async () => {
+              const cs = await db.cards.bulkGet(list.map((w) => w.wish.cardKey))
+              return list.map((w, i) => ({ game: cs[i]?.game ?? 'pokemon', apiId: cs[i]?.apiId, name: w.wish.name, n: 1 }))
+            }}
+          />
         </div>
       </div>
       {busy && <p className="muted small">{busy}</p>}

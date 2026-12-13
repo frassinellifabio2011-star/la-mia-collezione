@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Radar, Brush, ChevronRight, Clapperboard, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, Search, ShoppingBag, Store, Tags, BarChart3, Swords } from 'lucide-react'
+import { ArrowLeftRight, Radar, Brush, ChevronRight, Clapperboard, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, Search, ShoppingBag, Store, Tags, BarChart3, Swords, TrendingUp } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type React from 'react'
 import { CardSheet } from '../components/CardSheet'
@@ -31,7 +31,8 @@ export function CollectionHub() {
       copies: owned.reduce((a, o) => a + o.total, 0),
       sets: new Set(owned.map((o) => o.setKey)).size,
       movies: await db.movies.count(),
-      uniques: await db.uniques.count(),
+      uniques: await db.uniques.filter((u) => u.kind !== 'sigillato').count(),
+      sealed: await db.uniques.where('kind').equals('sigillato').count(),
       binders: await db.binders.count(),
       recent,
     }
@@ -60,6 +61,7 @@ export function CollectionHub() {
       title: 'Altre collezioni',
       rows: [
         { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, count: c?.movies, sub: 'film, 4K e DVD' },
+        { to: '/sigillati', label: 'Sigillati', Icon: Package, count: c?.sealed, sub: 'buste, box, display, con il prezzo' },
         { to: '/unici', label: 'Pezzi unici', Icon: PenTool, count: c?.uniques, sub: 'sketch, custom, artist proof' },
       ],
     },
@@ -255,6 +257,7 @@ function PhoneTradeHub() {
         { to: '/liste', label: 'Mancolista', sub: 'le carte che ti mancano nei set', Icon: ListChecks },
         { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo prima di comprare', Icon: Tags },
         { to: '/oracolo', label: 'Oracolo', sub: 'compra adesso o aspetta?', Icon: Radar },
+        { to: '/investimenti', label: 'Investimenti', sub: 'quanto valgono e quanto guadagni', Icon: TrendingUp },
       ],
     },
     {
@@ -383,6 +386,7 @@ function PcTradeHub() {
     { to: '/fiera/lista', label: 'Lista per la fiera', sub: 'con il tuo budget', Icon: ListChecks },
     { to: '/fiera', label: 'Modalità fiera', sub: 'al banco: ce l’ho?', Icon: Store },
     { to: '/oracolo', label: 'Oracolo', sub: 'compra o aspetta?', Icon: Radar },
+    { to: '/investimenti', label: 'Investimenti', sub: 'valore e guadagno', Icon: TrendingUp },
   ]
   return (
     <div className="page-pad pc-trade">

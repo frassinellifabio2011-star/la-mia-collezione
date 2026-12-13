@@ -97,7 +97,14 @@ export interface OwnedRec {
   location?: string // dove si trova (raccoglitore, scatola…)
   keep?: boolean // doppie: true = le tieni, non sono da scambiare
   prints?: Record<string, number> // copie delle stampe speciali (id della stampa → quante)
+  inv?: InvInfo // la tieni come investimento
   updatedAt: number
+}
+
+/** Un investimento: quando l'hai comprato e a quanto vorresti rivenderlo */
+export interface InvInfo {
+  at: string // data d'acquisto (AAAA-MM-GG)
+  target?: number // prezzo a cui venderla (per copia o per pezzo)
 }
 
 /** Pezzo unico: sketch card, alterazione, custom, artist proof o altro esemplare irripetibile */
@@ -115,6 +122,12 @@ export interface UniqueRec {
   acquiredAt?: string // data (AAAA-MM-GG)
   notes?: string
   qty?: number // per i sigillati: quanti ne hai (valore e prezzo sono per pezzo)
+  cmId?: number // sigillato collegato al listino Cardmarket: il valore si aggiorna da solo
+  cmCat?: string // tipo di prodotto su Cardmarket (Booster, Display, Elite Trainer Boxes…)
+  ean?: string // codice a barre letto dalla confezione
+  valueManual?: boolean // valore scritto da te: il listino non lo cambia
+  priceAt?: number // quando il valore è stato preso dal listino
+  inv?: InvInfo
   location?: string
   photos: string[] // chiavi nella tabella images (fronte, retro…)
   createdAt: number

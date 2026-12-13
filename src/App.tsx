@@ -50,6 +50,10 @@ const FairListPage = page(() => import('./pages/FairListPage').then((m) => ({ de
 const SellPage = page(() => import('./pages/SellPage').then((m) => ({ default: m.SellPage })))
 const DecksPage = page(() => import('./pages/DecksPage').then((m) => ({ default: m.DecksPage })))
 const DeckPage = page(() => import('./pages/DeckPage').then((m) => ({ default: m.DeckPage })))
+const InvestPage = page(() => import('./pages/InvestPage').then((m) => ({ default: m.InvestPage })))
+const InvestDealsPage = page(() => import('./pages/InvestDealsPage').then((m) => ({ default: m.InvestDealsPage })))
+const SealedPage = page(() => import('./pages/Sealed').then((m) => ({ default: m.SealedPage })))
+const SealedNewPage = page(() => import('./pages/Sealed').then((m) => ({ default: m.SealedNewPage })))
 const BuyNowPage = page(() => import('./pages/BuyNowPage').then((m) => ({ default: m.BuyNowPage })))
 const MyDeckPage = page(() => import('./pages/MyDeckPage').then((m) => ({ default: m.MyDeckPage })))
 const DeckSheetPage = page(() => import('./pages/MyDeckPage').then((m) => ({ default: m.DeckSheetPage })))
@@ -77,7 +81,7 @@ const NAV: NavItem[] = [
     match: (p) => /^\/(collezione|carte|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici|raccoglitori|illustratori|temi|mazz|nfc|scatola|compare|statistiche|rapido)/.test(p),
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
-  { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia|fiera|vendi|oracolo)/.test(p) },
+  { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia|fiera|vendi|oracolo|investimenti)/.test(p) },
   { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|esporta|report|riconoscimento)/.test(p) },
 ]
 
@@ -212,6 +216,10 @@ function Shell() {
               <Route path="/statistiche" element={<StatsPage />} />
               <Route path="/oracolo" element={<OraclePage />} />
               <Route path="/oracolo/compra" element={<BuyNowPage />} />
+              <Route path="/investimenti" element={<InvestPage />} />
+              <Route path="/investimenti/occasioni" element={<InvestDealsPage />} />
+              <Route path="/sigillati" element={<SealedPage />} />
+              <Route path="/sigillati/nuovo" element={<SealedNewPage />} />
               <Route path="/compare/:dex" element={<CameoPage />} />
               <Route path="/mazzi" element={<DecksPage />} />
               <Route path="/mazzi/:game/:id" element={<DeckPage />} />

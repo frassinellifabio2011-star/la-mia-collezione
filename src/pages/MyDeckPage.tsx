@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Sheet } from '../components/Sheet'
 import { PageSkeleton } from '../components/Skeleton'
 import { matchPokemon, ownedPokemon } from '../lib/decks'
+import { CmWantsButton } from '../components/CmWants'
 import { cardForDeck, deckCount, deckRules, deleteMyDeck, division, enrichDeck, exportLive, getMyDeck, merge, saveMyDeck, season, wishMissing, type MyCard, type MyDeck } from '../lib/myDecks'
 import { searchCatalogLocal, searchLocal, searchPokemon, type SearchHit } from '../lib/search'
 import { showToast } from '../lib/toast'
@@ -167,6 +168,20 @@ export function MyDeckPage() {
             'Hai tutte le carte di questo mazzo'
           )}
         </div>
+        {missing > 0 && (
+          <div className="cmw-row">
+            <CmWantsButton
+              where="questo mazzo"
+              label="Compra le mancanti su Cardmarket"
+              get={() =>
+                deck.cards
+                  .map((c, i) => ({ c, miss: m.rows[i]?.missing ?? 0, basic: m.rows[i]?.basic }))
+                  .filter((x) => x.miss > 0 && !x.basic)
+                  .map(({ c, miss }) => ({ game: 'pokemon' as const, apiId: c.id ?? undefined, name: c.n, enName: c.n, n: miss }))
+              }
+            />
+          </div>
+        )}
       </section>
 
       {saving >= 1 && (

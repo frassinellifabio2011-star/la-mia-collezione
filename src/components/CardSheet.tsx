@@ -10,7 +10,8 @@ import { savePhoto } from '../lib/uniques'
 import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
 import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
-import { euro, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { euro, fullValue, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { InvestBox } from './InvestBox'
 import { useSolo } from '../lib/solo'
 import { CameoBox } from './CameoBox'
 import { TwinsBox } from './TwinsBox'
@@ -54,6 +55,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
   if (!card) return null
   const variants = variantsOf(card, owned)
   const value = ownedValue(card, owned)
+  const full = fullValue(card, owned)
 
   const forceRefresh = async () => {
     setLoading(true)
@@ -202,7 +204,11 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
               <div className="price-box">
                 <div>
                   <div className="eyebrow">Valore delle tue copie</div>
-                  <div className="big num">{euro(value)}</div>
+                  <div className="big num">
+                    {euro(value)}
+                    {full - value >= 0.01 && <s className="full-value">{euro(full)}</s>}
+                  </div>
+                  {full - value >= 0.01 && <div className="muted small">contano le condizioni delle copie</div>}
                 </div>
                 {card.game !== 'custom' && (
                   <button className="btn ghost small" onClick={forceRefresh} disabled={loading}>
@@ -268,6 +274,8 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                 </label>
               </div>
             </div>
+
+            {owned && owned.total > 0 && card.game !== 'custom' && <InvestBox card={card} owned={owned} listing={`${card.name} ${card.num}${set ? ` – ${set.name}` : ""}`} />}
 
             {card.game !== 'custom' && <WishBox card={card} owned={owned?.total ?? 0} />}
 

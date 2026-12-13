@@ -24,7 +24,12 @@ export async function savePhoto(file: Blob): Promise<string> {
 export async function saveUnique(data: Omit<UniqueRec, 'key' | 'createdAt'> & { key?: string; createdAt?: number }) {
   const key = data.key ?? `unique:${uid()}`
   const old = data.key ? await db.uniques.get(data.key) : undefined
-  const rec: UniqueRec = { ...data, key, createdAt: data.createdAt ?? old?.createdAt ?? Date.now(), updatedAt: Date.now() }
+  // il modulo non conosce collegamento al listino, codice a barre e investimento: restano quelli di prima
+  const keep: Partial<UniqueRec> = old ? { cmId: old.cmId, cmCat: old.cmCat, ean: old.ean, priceAt: old.priceAt, inv: old.inv, valueManual: old.valueManual } : {}
+  // valore cambiato a mano su un sigillato collegato al listino: da ora resta il tuo
+  if (old?.cmId && data.value !== old.value) keep.valueManual = data.value != null ? true : undefined
+  const rec: UniqueRec = { ...keep, ...data, key, createdAt: data.createdAt ?? old?.createdAt ?? Date.now(), updatedAt: Date.now() }
+  for (const k of Object.keys(rec) as (keyof UniqueRec)[]) if (rec[k] === undefined) delete rec[k]
   await db.transaction('rw', db.uniques, db.images, async () => {
     // elimina le foto tolte durante la modifica
     const removed = (old?.photos ?? []).filter((p) => !rec.photos.includes(p))

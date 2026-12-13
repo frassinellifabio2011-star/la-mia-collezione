@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { CardRec, CopyLot, OwnedRec, Variant } from '../db'
 import { deleteLot, newLotId, saveLot, setCardLocation } from '../lib/catalog'
 import { LOCATIONS_LIST_ID } from '../lib/locations'
-import { CONDS, euro, GRADERS, LANGS, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { condFactor, CONDS, euro, lotValue, GRADERS, LANGS, VARIANT_LABEL, variantsOf } from '../lib/value'
 
 /** Descrizione breve di un gruppo di copie: "2× IT · NM · 1ª ed." */
 export function lotLabel(l: CopyLot, showVariant: boolean) {
@@ -48,18 +48,21 @@ export function CopiesBox({ card, owned }: { card: CardRec; owned?: OwnedRec }) 
 
       {lots.length > 0 && !editing && (
         <div className="lots">
-          {lots.map((l) => (
+          {lots.map((l) => {
+            const each = lotValue(card, l)
+            const off = l.value == null && each != null ? Math.round((1 - condFactor(l.cond)) * 100) : 0
+            return (
             <div key={l.id} className={`lot ${l.grade ? 'graded' : ''}`}>
               {l.grade && <Award className="lot-icon" />}
               <span className="lot-main">
                 <span>{lotLabel(l, variants.length > 1)}</span>
-                {(l.location || l.value != null) && (
+                {(l.location || each != null) && (
                   <span className="muted small">
                     {l.location ? l.location : ''}
-                    {l.value != null && (
+                    {each != null && (
                       <span className="sp">
                         {l.location ? ' · ' : ''}
-                        {euro(l.value)} cad.
+                        {euro(each)} cad.{off > 0 && <span className="lot-off"> · −{off}% per le condizioni</span>}
                       </span>
                     )}
                   </span>
@@ -69,7 +72,8 @@ export function CopiesBox({ card, owned }: { card: CardRec; owned?: OwnedRec }) 
                 <Pencil />
               </button>
             </div>
-          ))}
+            )
+          })}
         </div>
       )}
       {lots.length === 0 && !editing && total > 0 && (

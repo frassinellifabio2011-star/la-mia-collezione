@@ -14,7 +14,7 @@ interface Saved<T> {
 
 const mem = new Map<string, Promise<unknown>>()
 /** Un file del listino: dalla memoria, dal telefono se recente, altrimenti dalla rete (se manca la rete, quello vecchio) */
-function load<T>(path: string, pick: (j: { at: string } & Record<string, unknown>) => T): Promise<T | undefined> {
+export function load<T>(path: string, pick: (j: { at: string } & Record<string, unknown>) => T): Promise<T | undefined> {
   let p = mem.get(path) as Promise<T | undefined> | undefined
   if (!p) {
     p = (async () => {
