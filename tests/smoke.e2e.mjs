@@ -318,6 +318,10 @@ for (const [hash, sel] of [
   ['/conviene', '.pg-head'],
   ['/statistiche', 'h1'],
   ['/oracolo', '.oracle-page'],
+  ['/valore', '.value-page'],
+  ['/futuro', '.fut-page'],
+  ['/piano', '.pg-head h1'],
+  ['/investimenti/occasioni', '.invest-page'],
   ['/vendi', '.sell-page'],
   ['/fiera/lista', '.fair-list-page'],
   ['/temi', '.themes-page'],
@@ -414,14 +418,21 @@ await step('Etichette NFC: lettore, conteggio degli usi e scatola', async () => 
 
 await step('Navigazione: ogni funzione nella sua scheda, niente elenco lungo', async () => {
   await page.goto(BASE + '#/collezione')
-  for (const t of ['Organizza', 'Scopri', 'Altre collezioni']) await expectVisible(`.pg-sec-h h2:has-text("${t}")`)
+  await expectVisible('.pg-sec-h h2:has-text("Organizza e scopri")')
+  for (const t of ['Carte', 'Sigillati', 'Mazzi', 'Blu-ray', 'Unici']) await expectVisible(`.ch-kinds .chip:has-text("${t}")`)
+  await expectVisible('.top-actions a[aria-label="Profilo e impostazioni"]')
   await expectVisible('.lp-row:has-text("Etichette NFC")')
   if (await page.locator('text=Tutte le funzioni').count()) throw new Error('è rimasto «Tutte le funzioni»')
   await page.click('.bottom-nav a:has-text("Mercato")')
   await expectVisible('h1:has-text("Mercato")')
   await expectVisible('.mk-fair a:has-text("Modalità fiera")')
   await expectVisible('.lp-row:has-text("Vendi le doppie")')
+  if (await page.locator('.lp-row:has-text("Oracolo")').count()) throw new Error('l’Oracolo è ancora nel Mercato')
+  await page.click('.bottom-nav a:has-text("Valore")')
+  await expectVisible('h1:has-text("Valore")')
   await expectVisible('.lp-row:has-text("Oracolo")')
+  await expectVisible('.lp-row:has-text("Occasioni del mese")')
+  await expectVisible('.val-tile:has-text("Piano di")')
   await page.click('.bottom-nav button:has-text("Aggiungi"), .bottom-nav a:has-text("Aggiungi")')
   await expectVisible('.add-tile:has-text("Inserimento rapido")')
   if (await page.locator('.add-tile:has-text("Modalità fiera")').count()) throw new Error('la fiera è ancora nel +')
@@ -721,6 +732,23 @@ await step('Sigillati: desideri con avviso sotto il prezzo', async () => {
   if (!/sotto/.test(txt)) throw new Error(`stato del desiderio: ${txt}`)
   await page.unroute('**/dati/cardmarket/sigillati.json')
   await page.unroute('**/tcgplayer-cdn.tcgplayer.com/**')
+})
+
+await step('Valore: futuro della collezione e piano del mese', async () => {
+  await go('/futuro')
+  await expectVisible('.fut-three, .empty-state')
+  if (await page.locator('.fut-three').count()) {
+    await expectVisible('h2:has-text("Chi pesa di più")')
+    await page.click('.chip:has-text("12 mesi")')
+    await expectVisible('.fut-svg')
+  }
+  await go('/piano')
+  await expectVisible('h2:has-text("Da vendere")')
+  await expectVisible('h2:has-text("Da comprare")')
+  await expectVisible('h2:has-text("Da tenere")')
+  await go('/investimenti/occasioni')
+  await expectVisible('.chip:has-text("Sigillati")')
+  await noCrash()
 })
 
 await step('Nessun errore JavaScript', async () => {

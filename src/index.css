@@ -15737,3 +15737,383 @@ button.tw-row:hover {
 .inv-kind-bar i.down {
   background: var(--danger);
 }
+
+/* ---------- Navigazione nuova: pulsanti in alto, chip dei tipi ---------- */
+.top-actions,
+.pg-head > .top-actions {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+}
+.ch-kinds {
+  display: flex;
+  gap: 8px;
+  margin: 2px -4px 16px;
+  padding: 2px 4px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ch-kinds::-webkit-scrollbar {
+  display: none;
+}
+.ch-kinds .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.ch-kinds .chip svg {
+  width: 15px;
+  height: 15px;
+}
+.ch-kinds .chip .num {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+.home-todo-h {
+  margin-top: 6px;
+}
+
+/* ---------- Valore ---------- */
+.val-future {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 16px 18px 12px;
+  border-radius: 20px;
+  background: var(--screen);
+  color: #ecece8;
+  text-decoration: none;
+  animation: rise 0.5s var(--slow) both;
+  animation-delay: calc(var(--d, 0) * 60ms);
+}
+.val-future-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: #a3a7ad;
+}
+.val-future-nums {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.val-future-nums b {
+  font-size: 1.9rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #e9b02a;
+}
+.val-future-nums span {
+  font-size: 0.85rem;
+  color: #c9ccd0;
+}
+.val-future-go {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  font-size: 0.82rem;
+  color: #c9ccd0;
+}
+.val-future-go svg {
+  width: 16px;
+  height: 16px;
+}
+.val-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.val-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  animation: rise 0.5s var(--slow) both;
+  animation-delay: calc(var(--d, 0) * 60ms);
+  transition: transform 0.2s var(--ease);
+}
+.val-tile:active {
+  transform: scale(0.98);
+}
+.val-tile small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.val-tile b {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.val-tile span {
+  font-size: 0.8rem;
+}
+.val-tile .up {
+  color: var(--ok);
+}
+.val-tile .down {
+  color: var(--danger);
+}
+
+/* ---------- Futuro della collezione ---------- */
+.fut-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 18px;
+  padding: 16px 16px 12px;
+  border-radius: 20px;
+  background: var(--screen);
+  color: #ecece8;
+  animation: rise 0.5s var(--slow) both;
+}
+.fut-card.skeleton {
+  min-height: 260px;
+  opacity: 0.5;
+}
+.fut-three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.fut-three > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fut-three > div:nth-child(2) {
+  text-align: center;
+}
+.fut-three > div:nth-child(3) {
+  text-align: right;
+}
+.fut-three small {
+  font-size: 0.74rem;
+  color: #a3a7ad;
+}
+.fut-three b {
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fut-three .fut-mid-n {
+  font-size: 1.35rem;
+  color: #e9b02a;
+}
+.fut-lo {
+  color: #f08a80;
+}
+.fut-hi {
+  color: #7fd3a2;
+}
+.fut-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.fut-band90 {
+  fill: rgba(233, 176, 42, 0.14);
+}
+.fut-band50 {
+  fill: rgba(233, 176, 42, 0.3);
+}
+.fut-now {
+  stroke: rgba(236, 236, 232, 0.25);
+  stroke-dasharray: 3 3;
+}
+.fut-past {
+  fill: none;
+  stroke: #ecece8;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.fut-mid {
+  fill: none;
+  stroke: #e9b02a;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.fut-ax {
+  fill: #8d9198;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.fut-note {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #a3a7ad;
+}
+.fut-foot {
+  margin-top: 14px;
+}
+
+/* ---------- Piano del mese ---------- */
+.plan-three {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 8px;
+}
+.plan-three > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plan-three small {
+  font-size: 0.74rem;
+  color: #a3a7ad;
+}
+.plan-three b {
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-three .up {
+  color: #7fd3a2;
+}
+.plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.plan-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  animation: rise 0.45s var(--slow) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+  transition: opacity 0.3s var(--ease);
+}
+.plan-row.done {
+  opacity: 0.55;
+}
+.plan-row.done .plan-t b {
+  text-decoration: line-through;
+  text-decoration-color: var(--faint);
+}
+.plan-row .sealed-tile,
+.plan-row .inv-thumb {
+  flex-shrink: 0;
+}
+.plan-open {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.plan-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.plan-t b {
+  font-size: 0.92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-t small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.plan-row .btn {
+  flex-shrink: 0;
+}
+.plan-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--ok);
+  font-size: 0.82rem;
+}
+.plan-ok svg,
+.plan-check svg {
+  width: 16px;
+  height: 16px;
+}
+.plan-check {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ok);
+}
+
+/* ---------- Oracolo dei sigillati ---------- */
+.sor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.sor.buy {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line-soft));
+}
+.sor-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sor-head b {
+  font-size: 1.05rem;
+}
+.sor.buy .sor-head b {
+  color: var(--ok);
+}
+.sor p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.sor-why {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.sor-wait {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 12px 0;
+}
+.sor-wait svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}

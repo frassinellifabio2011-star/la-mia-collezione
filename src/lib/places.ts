@@ -25,10 +25,14 @@ import {
   type LucideIcon,
   Swords,
   ScanSearch,
+  TrendingUp,
+  CalendarCheck,
+  Telescope,
+  Gem,
 } from 'lucide-react'
 import { parseQuery, scoreText } from './fuzzy'
 
-export type PlaceGroup = 'add' | 'coll' | 'buy' | 'sell' | 'data'
+export type PlaceGroup = 'add' | 'coll' | 'buy' | 'sell' | 'value' | 'data'
 
 export interface Place {
   group: PlaceGroup
@@ -55,8 +59,13 @@ export const PLACES: Place[] = [
   { group: 'buy', label: 'Lista per la fiera', to: '/fiera/lista', Icon: Store, hint: 'Cosa cercare con il tuo budget', words: 'fiera lista spesa budget comprare cercare' },
   { group: 'sell', label: 'Vendi le doppie', to: '/vendi', Icon: Tags, hint: 'Prezzo consigliato e guadagno netto', words: 'vendere vendita prezzo cardmarket vinted ebay annuncio doppie' },
   { group: 'coll', label: 'Mazzi', to: '/mazzi', Icon: Swords, hint: 'Mazzi Pokémon e Magic che puoi fare con le tue carte', words: 'mazzo mazzi deck torneo limitless commander gioca costruire lista' },
-  { group: 'buy', label: 'Oracolo', to: '/oracolo', Icon: Radar, hint: 'Compra adesso o aspetta? Previsioni dei prezzi', words: 'oracolo previsione prezzi aspetta compra vendi curva set' },
-  { group: 'coll', label: 'Statistiche', to: '/statistiche', Icon: BarChart3, hint: 'Valore nel tempo e carte in salita', words: 'grafico valore andamento salita' },
+  { group: 'value', label: 'Oracolo', to: '/oracolo', Icon: Radar, hint: 'Compra adesso o aspetta? Previsioni dei prezzi', words: 'oracolo previsione prezzi aspetta compra vendi curva set' },
+  { group: 'value', label: 'Statistiche', to: '/statistiche', Icon: BarChart3, hint: 'Valore nel tempo e carte in salita', words: 'grafico valore andamento salita' },
+  { group: 'value', label: 'Investimenti', to: '/investimenti', Icon: TrendingUp, hint: 'Quanto valgono e quanto guadagni', words: 'investire investimento guadagno rivendere budget obiettivo' },
+  { group: 'value', label: 'Futuro della collezione', to: '/futuro', Icon: Telescope, hint: 'Quanto potrebbe valere tra 3, 6 o 12 mesi', words: 'futuro previsione valore mesi crescita' },
+  { group: 'value', label: 'Piano del mese', to: '/piano', Icon: CalendarCheck, hint: 'Cosa vendere, comprare e tenere questo mese', words: 'piano mese consiglio vendere comprare budget' },
+  { group: 'value', label: 'Occasioni', to: '/investimenti/occasioni', Icon: TrendingUp, hint: 'Carte e sigillati da comprare con il budget', words: 'occasioni affari comprare budget sigillati' },
+  { group: 'coll', label: 'Sigillati', to: '/sigillati', Icon: Gem, hint: 'Buste, box, display, con il prezzo e i desideri', words: 'sigillati buste box display etb tin bundle' },
   { group: 'add', label: 'Riconosci dalla foto', to: '/riconosci', Icon: Camera, hint: 'Fotografa una carta', words: 'foto fotocamera scansiona' },
   { group: 'buy', label: 'Modalità fiera', to: '/fiera', Icon: Store, hint: 'Al banco: ce l’ho? quanto vale?', words: 'fiera negozio banco' },
   { group: 'add', label: 'Inserimento rapido', to: '/rapido', Icon: Zap, hint: 'Scrivi i numeri e premi Invio', words: 'veloce rapido aggiungi' },
@@ -75,6 +84,7 @@ export const PLACE_GROUPS: { id: PlaceGroup; label: string }[] = [
   { id: 'coll', label: 'La collezione' },
   { id: 'buy', label: 'Comprare' },
   { id: 'sell', label: 'Vendere e scambiare' },
+  { id: 'value', label: 'Valore e investimenti' },
   { id: 'data', label: 'Dati e app' },
 ]
 
@@ -96,7 +106,7 @@ export function findPlaces(q: string, max = 6): Place[] {
 }
 
 /** In quale scheda sta ogni gruppo (lo diciamo nei risultati della ricerca) */
-export const TAB_OF: Record<PlaceGroup, string> = { add: 'tasto +', coll: 'Collezione', buy: 'Mercato', sell: 'Mercato', data: 'Profilo' }
+export const TAB_OF: Record<PlaceGroup, string> = { add: 'tasto +', coll: 'Collezione', buy: 'Mercato', sell: 'Mercato', value: 'Valore', data: 'Profilo, in alto a destra' }
 
 /** «Cosa vuoi fare?»: le situazioni più comuni, ognuna porta dritta alla pagina giusta */
 export const INTENTS: { label: string; to: string; Icon: LucideIcon }[] = [

@@ -72,9 +72,12 @@ async function sealedWatch() {
 export async function pushWatch() {
   const watch = await watchList()
   const sealed = await sealedWatch()
+  // quanti investimenti hai: il 1° del mese arriva l'avviso del piano del mese
+  const inv = (await db.owned.filter((o) => !!o.inv && o.total > 0).count()) + (await db.uniques.filter((u) => !!u.inv).count())
   await saveMyDoc({
     watch,
     ...sealed,
+    inv,
     push: getSub() ?? null,
     prefs: getPrefs(),
     updatedAt: Date.now(),
@@ -110,7 +113,7 @@ export async function pullPrices() {
 }
 
 /** All'apertura dell'app, al massimo due volte al giorno; silenzioso se Firebase non risponde */
-const WATCH_V = 4 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati
+const WATCH_V = 5 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese
 export async function cloudSync(force = false) {
   if ((await getMeta<number>('watchV')) !== WATCH_V) force = true
   const last = (await getMeta<number>('cloudAt')) ?? 0

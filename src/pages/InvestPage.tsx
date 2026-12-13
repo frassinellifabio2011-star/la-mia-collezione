@@ -58,7 +58,7 @@ export function InvestPage() {
 
   return (
     <div className="page-pad narrow-page invest-page">
-      <PageHead section="scambi" title="Investimenti" meta="carte, sigillati e gradate da rivendere" />
+      <PageHead section="valore" title="Investimenti" meta="carte, sigillati e gradate da rivendere" />
 
       <section className="inv-hero" aria-label="Riepilogo">
         <div className="inv-hero-top">

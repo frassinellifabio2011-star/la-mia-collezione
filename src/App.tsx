@@ -1,6 +1,6 @@
 import { AskHost } from './components/Ask'
 import { rememberPlace } from './lib/places'
-import { CircleUser, Store, House, Library, Plus, WifiOff } from 'lucide-react'
+import { Store, House, Library, Plus, TrendingUp, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
 import { HashRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AddSheet } from './components/AddSheet'
@@ -68,9 +68,13 @@ const BulkPhotosPage = page(() => import('./pages/BulkPhotosPage').then((m) => (
 const KyubImportPage = page(() => import('./pages/KyubImportPage').then((m) => ({ default: m.KyubImportPage })))
 const CollectionHub = page(() => import('./pages/Hubs').then((m) => ({ default: m.CollectionHub })))
 const TradeHub = page(() => import('./pages/Hubs').then((m) => ({ default: m.TradeHub })))
+const ValuePage = page(() => import('./pages/ValuePage').then((m) => ({ default: m.ValuePage })))
+const FuturePage = page(() => import('./pages/FuturePage').then((m) => ({ default: m.FuturePage })))
+const PlanPage = page(() => import('./pages/PlanPage').then((m) => ({ default: m.PlanPage })))
 const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
-// Navigazione per attività: Home · Collezione · ＋ · Mercato · Profilo (ogni funzione sta in una scheda sola)
+// Navigazione per attività: Home · Collezione · ＋ · Mercato · Valore (ogni funzione sta in una scheda sola).
+// Il profilo (impostazioni, copie, aspetto) è il pulsante rotondo in alto a destra delle pagine principali.
 type NavItem = { to: string; label: string; Icon: typeof House; match: (p: string) => boolean; add?: boolean }
 const NAV: NavItem[] = [
   { to: '/', label: 'Home', Icon: House, match: (p) => p === '/' },
@@ -78,11 +82,11 @@ const NAV: NavItem[] = [
     to: '/collezione',
     label: 'Collezione',
     Icon: Library,
-    match: (p) => /^\/(collezione|carte|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici|raccoglitori|illustratori|temi|mazz|nfc|scatola|compare|statistiche|rapido)/.test(p),
+    match: (p) => /^\/(collezione|carte|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici|sigillati|raccoglitori|illustratori|temi|mazz|nfc|scatola|compare|rapido)/.test(p),
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
-  { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia|fiera|vendi|oracolo|investimenti)/.test(p) },
-  { to: '/profilo', label: 'Profilo', Icon: CircleUser, match: (p) => /^\/(profilo|esporta|report|riconoscimento)/.test(p) },
+  { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia|fiera|vendi)/.test(p) },
+  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -213,6 +217,9 @@ function Shell() {
               <Route path="/fiera" element={<FairPage />} />
               <Route path="/esporta" element={<ExportPage />} />
               <Route path="/report" element={<ReportPage />} />
+              <Route path="/valore" element={<ValuePage />} />
+              <Route path="/futuro" element={<FuturePage />} />
+              <Route path="/piano" element={<PlanPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
               <Route path="/oracolo" element={<OraclePage />} />
               <Route path="/oracolo/compra" element={<BuyNowPage />} />

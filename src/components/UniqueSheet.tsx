@@ -9,6 +9,7 @@ import { deleteUnique, KIND_LABEL, uniqueValue } from '../lib/uniques'
 import { euro, timeAgo } from '../lib/value'
 import { cmSealedUrl, sealedImg } from '../lib/sealed'
 import { SealedHistory } from './SealedHistory'
+import { SealedOracleBox } from './SealedOracle'
 import { InvestBox } from './InvestBox'
 import { Photo } from './Photo'
 import { Sheet } from './Sheet'
@@ -145,6 +146,7 @@ export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: 
               </p>
             )}
             {u.kind === 'sigillato' && <SealedHistory u={u} />}
+            {u.kind === 'sigillato' && <SealedOracleBox tcg={u.tcgId} price={u.valueManual ? undefined : u.value} mine />}
             {u.kind === 'sigillato' && <InvestBox unique={u} />}
 
             <dl className="info-list">

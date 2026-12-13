@@ -290,6 +290,20 @@ for (const u of users) {
     }
   }
 
+  // il 1° del mese: il piano del mese è pronto (solo a chi ha degli investimenti)
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Rome' }))
+  const planId = `plan:${now.getFullYear()}-${now.getMonth() + 1}`
+  if (u.push && u.prefs?.risers !== false && now.getDate() === 1 && u.inv > 0 && !sent[planId]) {
+    const mese = now.toLocaleDateString('it-IT', { month: 'long' })
+    msgs.push({
+      title: `Il piano di ${mese} è pronto`,
+      body: 'Cosa vendere, cosa comprare con il budget e cosa tenere: guardalo in un minuto.',
+      url: `${APP}#/piano`,
+      tag: 'piano',
+    })
+    sent[planId] = Date.now()
+  }
+
   let ok = 0
   for (const m of msgs) if (await send(u, m)) ok++
   sentTotal += ok

@@ -223,3 +223,37 @@ export async function removeSealedWish(id: number) {
   await deleteExtra(`x:sealwish:${id}`)
   import('./alerts').then((m) => m.pushWatch()).catch(() => {})
 }
+
+// ---------- Oracolo dei sigillati (scripts/oracoloSig.mjs) ----------
+
+export interface SealedOracle {
+  at: string
+  ok: boolean // la prova sul passato è andata abbastanza bene da dare consigli
+  why?: string
+  h: number // settimane avanti
+  score?: number // consigli «compra» giusti, su 100
+  base?: number // a caso, su 100
+  thr?: number // probabilità minima per dire «compra»
+  q?: [number, number, number] // quanto sono saliti davvero (logaritmo): 25%, metà, 75%
+  weeks?: number
+  items?: Record<string, [number, string[]]> // prodotto TCGplayer → [probabilità su 100, motivi]
+}
+export const loadSealedOracle = () => raw<SealedOracle>('sig-storico/oracolo.json')
+
+export interface SealedAdvice {
+  p: number // su 100
+  buy: boolean
+  why: string[]
+  lo?: number // forchetta di prezzo tra 3 mesi (€)
+  mid?: number
+  hi?: number
+}
+/** Consiglio per un prodotto (serve il collegamento a TCGplayer) */
+export function sealedAdvice(o: SealedOracle | undefined, tcg: number | undefined, price: number | undefined): SealedAdvice | undefined {
+  if (!o?.ok || !o.items || !tcg) return undefined
+  const it = o.items[String(tcg)]
+  if (!it) return undefined
+  const buy = it[0] >= (o.thr ?? 101)
+  const r = (x: number) => (price ? Math.round(price * Math.exp(x) * 100) / 100 : undefined)
+  return { p: it[0], buy, why: it[1], lo: o.q && r(o.q[0]), mid: o.q && r(o.q[1]), hi: o.q && r(o.q[2]) }
+}

@@ -4,21 +4,17 @@ import {
   EyeOff,
   ArrowDownRight,
   ArrowUpRight,
+  CalendarCheck,
   Brush,
-  Camera,
   ChevronRight,
   Clapperboard,
   CloudOff,
   Layers,
   Package,
   Plus,
-  ScanBarcode,
-  Search,
   Sparkles,
-  Store,
   TrendingDown,
   TrendingUp,
-  Zap,
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
@@ -40,6 +36,12 @@ import { refreshCatalog, useCatalog } from '../lib/catalogs'
 import { euro, timeAgo } from '../lib/value'
 import { useSyncStatus } from '../sync/sync'
 import { setSolo, useSolo } from '../lib/solo'
+import { TopActions } from '../components/SectionNav'
+import { getExtra } from '../lib/extras'
+import { loadHoldings, reached } from '../lib/invest'
+import { thisMonth, type PlanSnap } from '../lib/plan'
+import { listSealedWishes, loadSealed, sealedPrice } from '../lib/sealed'
+import { wishState } from '../lib/sealedCore'
 
 // stelle lontane nell'oblò (fisse: niente casuale, così non saltano a ogni apertura)
 const STARS: [number, number, number][] = [
@@ -83,6 +85,24 @@ export function Home() {
     return (await db.cards.bulkGet(owned.map((o) => o.cardKey))).filter(Boolean) as CardRec[]
   })
 
+  // da fare oggi: investimenti all'obiettivo, piano del mese, sigillati desiderati sotto prezzo
+  const todo = useLiveQuery(async () => {
+    const hs = await loadHoldings()
+    const plan = await getExtra<PlanSnap>(`x:plan:${thisMonth()}`)
+    const keys = new Set(hs.map((h) => h.key))
+    const left = plan ? plan.sell.filter((k) => keys.has(k)).length + plan.buy.filter((b) => !keys.has(b.key)).length : 0
+    return { hits: reached(hs), plan: plan ? { left, month: new Date().toLocaleDateString('it-IT', { month: 'long' }) } : undefined }
+  })
+  const [sealedBelow, setSealedBelow] = useState<string[]>([])
+  useEffect(() => {
+    void (async () => {
+      const ws = await listSealedWishes()
+      if (!ws.length) return
+      const rows = new Map(((await loadSealed()) ?? []).map((r) => [r[0], sealedPrice(r)]))
+      setSealedBelow(ws.filter((w) => ['under', 'shop'].includes(wishState(rows.get(w.id), w).kind)).map((w) => w.name))
+    })().catch(() => {})
+  }, [])
+
   // ogni apertura aggiorna il punto di oggi nello storico del valore
   useEffect(() => {
     if (sum) recordSnapshot(sum.value, sum.copies)
@@ -91,6 +111,8 @@ export function Home() {
   if (!sum) return <PageSkeleton kind="hero" />
 
   const deals = wishes?.filter((w) => w.below) ?? []
+  const todoCount =
+    (solo ? 0 : (todo?.hits.length ?? 0) + (todo?.plan && todo.plan.left > 0 ? 1 : 0) + (risers?.length ? 1 : 0)) + (sealedBelow.length ? 1 : 0) + (deals.length ? 1 : 0)
   const incoming = sum.shipments.filter((s) => s.direction === 'in' && !isDone(s)).length
   const toShip = sum.shipments.filter((s) => s.direction === 'out' && s.status === 0).length
   const recentSets = sum.sets
@@ -106,7 +128,6 @@ export function Home() {
   const ref = history?.find((p) => p.d >= since)
   const delta = ref && history && history.length > 1 ? sum.value - ref.v : undefined
   const backupOld = sync.state === 'off' && !empty && (!lastBackup || Date.now() - lastBackup > 7 * 86400000)
-  const last = recentSets[0]
 
   const today = new Date()
   const dateLabel = today.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -119,9 +140,7 @@ export function Home() {
           <h1>La mia collezione</h1>
           <p className="pg-meta">{dateLabel}</p>
         </div>
-        <Link to="/cerca" className="pg-back" aria-label="Cerca" title="Cerca">
-          <Search />
-        </Link>
+        <TopActions />
       </header>
 
       {/* valore della collezione, dentro l'oblò (in modalità solo collezione: quante carte e quanti set completi) */}
@@ -182,35 +201,49 @@ export function Home() {
 
       <PriceStatus />
 
-      {/* azioni rapide */}
-      <nav className="quick-actions" aria-label="Azioni rapide">
-        {last ? (
-          <Link to={`${setUrl(last.set.key)}?rapido=1`} className="qa main" title={`Inserimento rapido in ${last.set.name}`}>
-            <Zap />
-            <b>Rapido</b>
-          </Link>
-        ) : (
-          <Link to="/esplora/pokemon" className="qa main">
-            <Layers />
-            <b>Scegli set</b>
+      {/* da fare oggi: solo quando c'è qualcosa da fare */}
+      {todoCount > 0 && (
+        <div className="pg-sec-h home-todo-h">
+          <h2>Da fare oggi</h2>
+          <span className="muted small num">{todoCount}</span>
+        </div>
+      )}
+      <div className="alerts">
+        {!solo &&
+          todo?.hits.map((h) => (
+            <Link key={h.key} to="/investimenti" className="alert a-ok">
+              <TrendingUp />
+              <span>
+                <b>{h.name} ha superato l’obiettivo</b>
+                <small>
+                  {euro(h.target!)} → oggi {euro(h.each)}: è il momento di venderla
+                </small>
+              </span>
+              <ChevronRight />
+            </Link>
+          ))}
+        {sealedBelow.length > 0 && (
+          <Link to="/sigillati?tab=desideri" className="alert a-ok">
+            <TrendingDown />
+            <span>
+              <b>{sealedBelow.length === 1 ? `${sealedBelow[0]} è sotto il tuo prezzo` : `${sealedBelow.length} sigillati desiderati sotto il tuo prezzo`}</b>
+              <small>{sealedBelow.slice(0, 2).join(', ')}</small>
+            </span>
+            <ChevronRight />
           </Link>
         )}
-        <Link to="/riconosci" className="qa">
-          <Camera />
-          <b>Foto carta</b>
-        </Link>
-        <Link to="/fiera" className="qa">
-          <Store />
-          <b>Fiera</b>
-        </Link>
-        <Link to="/bluray?scan=1" className="qa">
-          <ScanBarcode />
-          <b>Blu-ray</b>
-        </Link>
-      </nav>
-
-      {/* avvisi: solo quando c'è qualcosa da fare */}
-      <div className="alerts">
+        {!solo && todo?.plan && todo.plan.left > 0 && (
+          <Link to="/piano" className="alert a-info">
+            <CalendarCheck />
+            <span>
+              <b>Piano di {todo.plan.month}</b>
+              <small>
+                {todo.plan.left} {todo.plan.left === 1 ? 'cosa da fare' : 'cose da fare'}
+              </small>
+            </span>
+            <ChevronRight />
+          </Link>
+        )}
         {deals.length > 0 && (
           <Link to="/liste?tab=desideri" className="alert a-ok">
             <TrendingDown />

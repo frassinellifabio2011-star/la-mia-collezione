@@ -50,6 +50,7 @@ jobs:
           npm install --no-save --no-package-lock 7z-wasm@1.2.0
           node scripts/storico.mjs || echo "Storico oggi non aggiornato"
           node --experimental-strip-types --no-warnings scripts/oracolo2.mjs || echo "Oracolo 2 oggi non aggiornato"
+          node scripts/oracoloSig.mjs || echo "Oracolo dei sigillati oggi non aggiornato"
       - name: Mazzi da torneo e Commander
         env:
           OUT: dati

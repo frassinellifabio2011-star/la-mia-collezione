@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Radar, Brush, ChevronRight, Clapperboard, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, Search, ShoppingBag, Store, Tags, BarChart3, Swords, TrendingUp } from 'lucide-react'
+import { ArrowLeftRight, Brush, ChevronRight, Clapperboard, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, ShoppingBag, Store, Tags, Swords } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type React from 'react'
 import { CardSheet } from '../components/CardSheet'
@@ -17,6 +17,7 @@ import { DEFAULT_FEES, planSale, PLATFORM_LABEL, type Platform } from '../lib/se
 import { euro, fitVariant, priceFor } from '../lib/value'
 import type { CardRec, SetRec, ShipmentRec } from '../db'
 import { useWishlist } from '../lib/wishlist'
+import { TopActions } from '../components/SectionNav'
 
 
 /** Collezione: vetrina delle più preziose, ultime arrivate, sezioni e strumenti */
@@ -34,37 +35,31 @@ export function CollectionHub() {
       uniques: await db.uniques.filter((u) => u.kind !== 'sigillato').count(),
       sealed: await db.uniques.where('kind').equals('sigillato').count(),
       binders: await db.binders.count(),
+      decks: (await db.meta.where('key').startsWith('x:deck:').toArray()).length,
       recent,
     }
   })
   const shelf = stats?.top.slice(0, 3) ?? []
   const fan = stats?.top.slice(0, 3).map((t) => t.card) ?? []
   // ogni funzione della collezione sta qui, in tre gruppi corti
+  // i tipi di collezione stanno nelle schede in alto; qui sotto solo gli strumenti per organizzare
   const GROUPS: { title: string; rows: { to: string; label: string; Icon: typeof Layers; count?: number; sub: string }[] }[] = [
     {
-      title: 'Organizza',
+      title: 'Organizza e scopri',
       rows: [
         { to: '/raccoglitori', label: 'Raccoglitori', Icon: Library, count: c?.binders, sub: 'sfoglia le tasche' },
         { to: '/temi', label: 'Collezioni a tema', Icon: Layers3, sub: 'tutti i Charizard, un illustratore…' },
-        { to: '/mazzi', label: 'Mazzi', Icon: Swords, sub: 'i tuoi e quelli da costruire' },
+        { to: '/illustratori', label: 'Illustratori', Icon: Brush, sub: 'cerca per artista' },
         { to: '/nfc', label: 'Etichette NFC', Icon: Nfc, sub: 'appoggi il telefono e si apre' },
       ],
     },
-    {
-      title: 'Scopri',
-      rows: [
-        { to: '/statistiche', label: 'Statistiche', Icon: BarChart3, sub: 'valore nel tempo e carte in salita' },
-        { to: '/illustratori', label: 'Illustratori', Icon: Brush, sub: 'cerca per artista' },
-      ],
-    },
-    {
-      title: 'Altre collezioni',
-      rows: [
-        { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, count: c?.movies, sub: 'film, 4K e DVD' },
-        { to: '/sigillati', label: 'Sigillati', Icon: Package, count: c?.sealed, sub: 'buste, box, display, con il prezzo' },
-        { to: '/unici', label: 'Pezzi unici', Icon: PenTool, count: c?.uniques, sub: 'sketch, custom, artist proof' },
-      ],
-    },
+  ]
+  const KINDS: { to: string; label: string; Icon: typeof Layers; n?: number }[] = [
+    { to: '/carte', label: 'Carte', Icon: Layers, n: c?.copies },
+    { to: '/sigillati', label: 'Sigillati', Icon: Package, n: c?.sealed },
+    { to: '/mazzi', label: 'Mazzi', Icon: Swords, n: c?.decks },
+    { to: '/bluray', label: 'Blu-ray', Icon: Clapperboard, n: c?.movies },
+    { to: '/unici', label: 'Unici', Icon: PenTool, n: c?.uniques },
   ]
   return (
     <div className="page-pad narrow-page coll-hub">
@@ -80,10 +75,18 @@ export function CollectionHub() {
             ) : null}
           </p>
         </div>
-        <Link to="/cerca" className="pg-back" aria-label="Cerca">
-          <Search />
-        </Link>
+        <TopActions />
       </header>
+
+      <nav className="ch-kinds" aria-label="Tipi di collezione">
+        {KINDS.map(({ to, label, Icon, n }) => (
+          <Link key={to} to={to} className="chip">
+            <Icon aria-hidden="true" />
+            {label}
+            {n ? <span className="num">{n.toLocaleString('it-IT')}</span> : null}
+          </Link>
+        ))}
+      </nav>
 
       {shelf.length > 0 && (
         <section className="pg-sec ch-show" aria-label="In vetrina" style={{ '--d': 0 } as CSSProperties}>
@@ -256,8 +259,6 @@ function PhoneTradeHub() {
         },
         { to: '/liste', label: 'Mancolista', sub: 'le carte che ti mancano nei set', Icon: ListChecks },
         { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo prima di comprare', Icon: Tags },
-        { to: '/oracolo', label: 'Oracolo', sub: 'compra adesso o aspetta?', Icon: Radar },
-        { to: '/investimenti', label: 'Investimenti', sub: 'quanto valgono e quanto guadagni', Icon: TrendingUp },
       ],
     },
     {
@@ -292,9 +293,7 @@ function PhoneTradeHub() {
             )}
           </p>
         </div>
-        <Link to="/cerca" className="pg-back" aria-label="Cerca">
-          <Search />
-        </Link>
+        <TopActions />
       </header>
 
       <section className="mk-fair" aria-label="In fiera" style={{ '--d': 0 } as CSSProperties}>
@@ -385,8 +384,6 @@ function PcTradeHub() {
     { to: '/vendi', label: 'Vendi le doppie', sub: 'prezzo consigliato', Icon: Tags },
     { to: '/fiera/lista', label: 'Lista per la fiera', sub: 'con il tuo budget', Icon: ListChecks },
     { to: '/fiera', label: 'Modalità fiera', sub: 'al banco: ce l’ho?', Icon: Store },
-    { to: '/oracolo', label: 'Oracolo', sub: 'compra o aspetta?', Icon: Radar },
-    { to: '/investimenti', label: 'Investimenti', sub: 'valore e guadagno', Icon: TrendingUp },
   ]
   return (
     <div className="page-pad pc-trade">
