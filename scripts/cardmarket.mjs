@@ -71,17 +71,19 @@ try {
   const key = (s) => {
     let x = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     x = x.replace(/\((\d+ boosters?|exclusive)\)/g, ' ').replace(/[’']/g, '').replace(/&/g, ' and ')
-    x = x.replace(/\bpokemon center\b/g, 'pc').replace(/\bbooster pack\b/g, 'booster').replace(/\betb\b/g, 'elite trainer box')
+    x = x.replace(/\bfestival\b/g, 'fest').replace(/\bpokemon center\b/g, 'pc').replace(/\bbooster pack\b/g, 'booster').replace(/\betb\b/g, 'elite trainer box')
     x = x.replace(/\b\d+ (?=(elite trainer box|booster box|sleeved booster|booster bundle)\b.*\bcase\b)/g, '')
     x = x.replace(/^(xy|sm|swsh|sv|me|bw|dp|hgss)\s*[:-]?\s+/, '').replace(/\bpokemon\b|\btcg\b|\bthe\b/g, ' ').replace(/[^a-z0-9]+/g, ' ')
     return x.trim().split(' ').filter(Boolean)
   }
   const exact = new Map()
   const all = []
-  for (const [pid, [set, name]] of Object.entries(tcg)) {
+  // prima i giapponesi, poi gli inglesi: a parità di nome vince il prodotto inglese
+  const entries = Object.entries(tcg).sort((a, b) => (b[1][2] ?? 0) - (a[1][2] ?? 0))
+  for (const [pid, [set, name, jp]] of entries) {
     const k = key(name)
     exact.set(k.join(' '), [Number(pid), set])
-    all.push([Number(pid), set, new Set(k), k.join(' '), k.filter((t) => /\d/.test(t)).sort().join()])
+    all.push([Number(pid), set, new Set(k), k.join(' '), k.filter((t) => /\d/.test(t)).sort().join(), jp ? 0 : 0.001])
   }
   const multi = /\b(case|display)\b/
   let found = 0
@@ -93,11 +95,11 @@ try {
       const a = new Set(k)
       const digits = k.filter((t) => /\d/.test(t)).sort().join()
       let best = 0
-      for (const [pid, set, b, bj, bd] of all) {
+      for (const [pid, set, b, bj, bd, bonus] of all) {
         if (bd !== digits || multi.test(j) !== multi.test(bj) || /\bcase\b/.test(j) !== /\bcase\b/.test(bj)) continue
         let inter = 0
         for (const t of a) if (b.has(t)) inter++
-        const sim = inter / (a.size + b.size - inter)
+        const sim = inter / (a.size + b.size - inter) + bonus
         if (sim > best) [best, hit] = [sim, [pid, set]]
       }
       if (best < 0.8) hit = undefined

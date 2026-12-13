@@ -51,7 +51,7 @@ await mkdir(OUT + '/set', { recursive: true })
 const meta = await readJson(OUT + '/indice.json', { weeks: [], map: { at: 0, groups: {}, products: {} } })
 
 // ---------- 1. collegamento TCGplayer → TCGdex (rifatto ogni settimana: escono set nuovi) ----------
-if (Date.now() - meta.map.at > 6 * DAY || !meta.map.rel || !meta.map.sealed) {
+if (Date.now() - meta.map.at > 6 * DAY || !meta.map.rel || !meta.map.sealed || !meta.map.jp) {
   const groups = (await getJson(`${CSV}/tcgplayer/3/groups`))?.results ?? []
   const en = (await getJson('https://api.tcgdex.net/v2/en/sets')) ?? []
   const catalog = await readJson((process.env.OUT || 'dati') + '/oracolo/catalogo.json', { sets: {} })
@@ -100,7 +100,24 @@ if (Date.now() - meta.map.at > 6 * DAY || !meta.map.rel || !meta.map.sealed) {
     if (id && d && (!rel[id] || d < rel[id])) rel[id] = d
   }
   for (const [id, s] of Object.entries(catalog.sets)) if (s.release && rel[id]) rel[id] = s.release
-  meta.map = { at: Date.now(), groups: gmap, products, rel, sealed }
+  // sigillati giapponesi (categoria "Pokemon Japan"): un "set" per gruppo TCGplayer, "jp-<gruppo>"
+  const jpGroups = (await getJson(`${CSV}/tcgplayer/85/groups`))?.results ?? []
+  const jpIds = jpGroups.map((g) => g.groupId)
+  let j = 0
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (j < jpIds.length) {
+        const gid = jpIds[j++]
+        const res = (await getJson(`${CSV}/tcgplayer/85/${gid}/products`))?.results ?? []
+        for (const p of res) {
+          const ext = Object.fromEntries((p.extendedData ?? []).map((e) => [e.name, e.value]))
+          if (!ext.Number && p.name && !/code card|online code/i.test(p.name)) sealed[p.productId] = [`jp-${gid}`, p.name, 1]
+        }
+      }
+    }),
+  )
+  meta.map = { at: Date.now(), groups: gmap, products, rel, sealed, jp: jpIds.length }
+  console.log(`Sigillati: ${Object.keys(sealed).length} (di cui giapponesi ${Object.values(sealed).filter((x) => x[2]).length})`)
   console.log(`Collegati ${ids.length} set su ${groups.length}, ${Object.keys(products).length} carte`)
 }
 
@@ -167,7 +184,7 @@ for (const date of missing) {
   } catch {
     /* c'è già */
   }
-  sz.callMain(['x', '/a.7z', '-o/x', '-y', '-r', '*/3/*'])
+  sz.callMain(['x', '/a.7z', '-o/x', '-y', '-r', '*/3/*', '*/85/*'])
   const day = sz.FS.readdir('/x').find((n) => /^\d{4}-/.test(n))
   let n = 0
   let ns = 0
@@ -202,6 +219,24 @@ for (const date of missing) {
       const rank = RANK[row.subTypeName] ?? 5
       const prev = best.get(k)
       if (!prev || rank < prev.rank) best.set(k, { rank, price, prod })
+    }
+  }
+  // sigillati giapponesi: solo i prodotti sigillati, niente carte
+  for (const gid of day && needSealed && sz.FS.analyzePath(`/x/${day}/85`).exists ? sz.FS.readdir(`/x/${day}/85`).filter((x) => !x.startsWith('.')) : []) {
+    let rows
+    try {
+      rows = JSON.parse(sz.FS.readFile(`/x/${day}/85/${gid}/prices`, { encoding: 'utf8' })).results ?? []
+    } catch {
+      continue
+    }
+    for (const row of rows) {
+      const sp = meta.map.sealed[row.productId]
+      const price = row.marketPrice ?? row.midPrice
+      if (!sp || !price) continue
+      const s = await sealedData(sp[0])
+      s.n[row.productId] = sp[1]
+      ;(s.p[row.productId] ??= {})[date] = Math.round(price * 100) / 100
+      ns++
     }
   }
   for (const { price, prod } of best.values()) {
