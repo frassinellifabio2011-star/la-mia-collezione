@@ -12,7 +12,7 @@ const DAY = 24 * 3600 * 1000
 
 /** Scarica (se serve) l'elenco dei set di un gioco */
 export async function ensureSetList(game: Exclude<Game, 'custom'>, force = false) {
-  const metaKey = `setlist4:${game}` // "3": anche i set che esistono solo in inglese · "4": anche i giapponesi
+  const metaKey = `setlist5:${game}` // "3": anche i set che esistono solo in inglese · "4"-"5": anche i giapponesi, per epoca
   const last = await getMeta<number>(metaKey)
   if (!force && last && Date.now() - last < WEEK) return
   const fresh =

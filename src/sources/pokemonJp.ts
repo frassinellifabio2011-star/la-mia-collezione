@@ -12,16 +12,19 @@ export const isJpSetId = (id: string) => id.startsWith('jp-')
 type IdxRow = [gid: number, name: string, code: string, date: string, cards: number, official: number]
 type CardRow = [pid: number, name: string, num: string, rarity: string, type: string, prices: { n?: number; h?: number; r?: number; f?: number }]
 
-/** Epoca del set dalla sigla (SV2a → Scarlatto e Violetto) */
-export function jpSerie(code: string): [id: string, name: string] {
-  const c = code.toUpperCase()
-  if (/^M\d|^MBG|^MC|^MG|^MA\b/.test(c)) return ['jp-m', 'Giappone · Mega Evoluzione']
-  if (/^SV/.test(c)) return ['jp-sv', 'Giappone · Scarlatto e Violetto']
-  if (/^SM/.test(c)) return ['jp-sm', 'Giappone · Sole e Luna']
-  if (/^S\d|^S-P|^SA|^SC|^SK|^SN|^SP|^SI|^SJ|^SF|^SL|^SH/.test(c)) return ['jp-s', 'Giappone · Spada e Scudo']
-  if (/^XY|^CP/.test(c)) return ['jp-xy', 'Giappone · XY']
-  if (/^BW/.test(c)) return ['jp-bw', 'Giappone · Nero e Bianco']
-  return ['jp-altri', 'Giappone · Promo e altri']
+/** Epoca del set dalla data di uscita in Giappone (le sigle giapponesi non sono regolari) */
+const ERAS: [from: string, id: string, name: string][] = [
+  ['2025-08-01', 'jp-m', 'Giappone · Mega Evoluzione'],
+  ['2022-12-01', 'jp-sv', 'Giappone · Scarlatto e Violetto'],
+  ['2019-11-29', 'jp-s', 'Giappone · Spada e Scudo'],
+  ['2016-11-18', 'jp-sm', 'Giappone · Sole e Luna'],
+  ['2013-12-06', 'jp-xy', 'Giappone · XY'],
+  ['2010-09-18', 'jp-bw', 'Giappone · Nero e Bianco'],
+  ['0000', 'jp-old', 'Giappone · Epoche precedenti'],
+]
+export function jpSerie(date: string): [id: string, name: string] {
+  const e = ERAS.find((x) => (date || '0000') >= x[0])!
+  return [e[1], e[2]]
 }
 
 export async function fetchJpSets(): Promise<SetRec[]> {
@@ -31,7 +34,7 @@ export async function fetchJpSets(): Promise<SetRec[]> {
   // dal più vecchio al più nuovo: l'ordine sale con la data, come per i set occidentali
   const rows = [...idx.jp].sort((a, b) => a[3].localeCompare(b[3]))
   return rows.map(([gid, name, code, date, cards, official], i) => {
-    const [serieId, serieName] = jpSerie(code)
+    const [serieId, serieName] = jpSerie(date)
     return {
       key: `pokemon:jp-${gid}`,
       game: 'pokemon',

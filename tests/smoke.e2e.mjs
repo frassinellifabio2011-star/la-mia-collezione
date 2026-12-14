@@ -717,7 +717,7 @@ await step('Carte giapponesi: Esplora, set e carta con prezzo', async () => {
   await page.route('**/dati/oriente/idx.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(idx) }))
   await page.route('**/dati/oriente/jp/23599.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cards) }))
   await page.route('**/tcgplayer-cdn.tcgplayer.com/**', (r) => r.abort())
-  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); t.objectStore('meta').delete('setlist4:pokemon'); t.oncomplete = ok } }))
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); t.objectStore('meta').delete('setlist5:pokemon'); t.oncomplete = ok } }))
   await go('/esplora/pokemon')
   await page.locator('.explore-lang button', { hasText: 'Giapponesi' }).click()
   await page.locator('.set-row', { hasText: 'Pokemon Card 151' }).click()
