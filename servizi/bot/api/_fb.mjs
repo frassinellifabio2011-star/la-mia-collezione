@@ -6,8 +6,28 @@ import { createHash } from 'node:crypto'
 
 export const APP_KEY = 'AIzaSyAt9uEmU_t7d8RilcjQzY65Vr9tCVbPjoU' // chiave web pubblica dell'app (non è un segreto)
 
+/** Legge la chiave di Firebase anche se è stata incollata non perfetta (righe in più, graffa mancante…):
+ *  servono solo progetto, email e chiave privata */
+export function saCred(raw = process.env.FIREBASE_SA ?? '') {
+  const t = raw.trim().replace(/^['"`]|['"`]$/g, '')
+  try {
+    const j = JSON.parse(t)
+    if (j.private_key) return { projectId: j.project_id, clientEmail: j.client_email, privateKey: j.private_key }
+  } catch {
+    /* non è JSON perfetto: cerco i tre campi */
+  }
+  const field = (k) => new RegExp(`"${k}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(t)?.[1]
+  const pk = field('private_key')
+  if (!pk || !field('client_email')) return undefined
+  return { projectId: field('project_id'), clientEmail: field('client_email'), privateKey: JSON.parse(`"${pk}"`) }
+}
+
 export function db() {
-  if (!getApps().length) initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SA ?? '{}')) })
+  if (!getApps().length) {
+    const c = saCred()
+    if (!c) throw new Error('FIREBASE_SA non valida: incolla di nuovo tutto il file JSON')
+    initializeApp({ credential: cert(c) })
+  }
   return getFirestore()
 }
 

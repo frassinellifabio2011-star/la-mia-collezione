@@ -30,6 +30,19 @@ function reply(a) {
 }
 
 export async function POST(request) {
+  // se qualcosa va storto rispondiamo comunque ok, altrimenti Telegram rimanda lo stesso messaggio all'infinito
+  const copy = request.clone()
+  try {
+    return await handle(request)
+  } catch (e) {
+    console.error(e)
+    const chat = (await copy.json().catch(() => ({}))).message?.chat?.id
+    if (chat) await say(chat, 'Ho avuto un problema a leggere i tuoi dati. Riprova tra poco.').catch(() => {})
+    return json({ ok: true })
+  }
+}
+
+async function handle(request) {
   if (request.headers.get('x-telegram-bot-api-secret-token') !== hookSecret()) return new Response('no', { status: 401 })
   const up = await request.json().catch(() => ({}))
   const m = up.message
