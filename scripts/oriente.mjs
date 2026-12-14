@@ -1,11 +1,8 @@
-// Carte giapponesi e cinesi (ogni notte, nel workflow oracolo.yml → ramo dati, cartella oriente/).
+// Carte giapponesi (ogni notte, nel workflow oracolo.yml → ramo dati, cartella oriente/).
 // - Giapponesi: catalogo "Pokemon Japan" di TCGplayer tramite TCGCSV (gratuito): tutte le carte, con foto,
 //   nome inglese, numero, rarità e prezzo di mercato americano in dollari.
-// - Cinesi (tradizionale, Taiwan/Hong Kong): catalogo zh-tw di TCGdex. Foto solo per una parte, niente prezzi.
-//   Il cinese semplificato non ha fonti gratuite con le carte.
-// File: oriente/idx.json (elenco dei set), oriente/jp/<gruppo>.json, oriente/tw/<set>.json
+// File: oriente/idx.json (elenco dei set), oriente/jp/<gruppo>.json
 import { mkdir, writeFile } from 'node:fs/promises'
-import { tcgdexFetch } from './tcgdex-fetch.mjs'
 
 const OUT = `${process.env.OUT || 'dati'}/oriente`
 const CSV = 'https://tcgcsv.com/tcgplayer/85'
@@ -14,7 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function getJson(url, tries = 5) {
   for (let i = 0; i < tries; i++) {
     try {
-      const r = url.includes('tcgdex') ? await tcgdexFetch(url) : await fetch(url, { headers: { 'User-Agent': 'LaMiaCollezione/1.0' } })
+      const r = await fetch(url, { headers: { 'User-Agent': 'LaMiaCollezione/1.0' } })
       if (r.ok) return await r.json()
       if (r.status === 404) return undefined
     } catch {
@@ -33,8 +30,7 @@ async function pool(items, n, fn) {
 }
 
 await mkdir(`${OUT}/jp`, { recursive: true })
-await mkdir(`${OUT}/tw`, { recursive: true })
-const idx = { at: Date.now(), jp: [], tw: [] }
+const idx = { at: Date.now(), jp: [] }
 
 // ---------- giapponesi ----------
 const groups = (await getJson(`${CSV}/groups`))?.results ?? []
@@ -73,19 +69,5 @@ await pool(groups, 6, async (g) => {
 })
 idx.jp.sort((a, b) => b[3].localeCompare(a[3]))
 console.log(`Giapponesi: ${idx.jp.length} set, ${nCards} carte`)
-
-// ---------- cinesi (tradizionale) ----------
-const tw = (await getJson('https://api.tcgdex.net/v2/zh-tw/sets')) ?? []
-let nTw = 0
-await pool(tw, 4, async (s) => {
-  const d = await getJson(`https://api.tcgdex.net/v2/zh-tw/sets/${encodeURIComponent(s.id)}`)
-  const cards = (d?.cards ?? []).map((c) => [c.localId, c.name, c.image ? 1 : 0])
-  if (!cards.length) return
-  idx.tw.push([s.id, d.name, d.releaseDate ?? '', cards.length, d.cardCount?.official ?? cards.length, cards.filter((c) => c[2]).length])
-  await writeFile(`${OUT}/tw/${s.id.replace(/[^\w.-]/g, '_')}.json`, JSON.stringify(cards))
-  nTw += cards.length
-})
-idx.tw.sort((a, b) => b[2].localeCompare(a[2]))
-console.log(`Cinesi (tradizionale): ${idx.tw.length} set, ${nTw} carte`)
 
 await writeFile(`${OUT}/idx.json`, JSON.stringify(idx))

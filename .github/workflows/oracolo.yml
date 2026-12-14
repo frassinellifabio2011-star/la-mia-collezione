@@ -60,10 +60,10 @@ jobs:
         env:
           OUT: dati
         run: node scripts/cardmarket.mjs || echo "Listino Cardmarket oggi non aggiornato"
-      - name: Carte giapponesi e cinesi
+      - name: Carte giapponesi
         env:
           OUT: dati
-        run: node scripts/oriente.mjs || echo "Carte orientali oggi non aggiornate"
+        run: node scripts/oriente.mjs || echo "Carte giapponesi oggi non aggiornate"
       - name: Carte dove compare un Pokémon (elenco dei collezionisti)
         env:
           OUT: dati
