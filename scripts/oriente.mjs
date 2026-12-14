@@ -1,7 +1,7 @@
 // Carte giapponesi (ogni notte, nel workflow oracolo.yml → ramo dati, cartella oriente/).
 // - Giapponesi: catalogo "Pokemon Japan" di TCGplayer tramite TCGCSV (gratuito): tutte le carte, con foto,
 //   nome inglese, numero, rarità e prezzo di mercato americano in dollari.
-// File: oriente/idx.json (elenco dei set), oriente/jp/<gruppo>.json
+// File: oriente/idx.json (elenco dei set), oriente/cerca.json (nomi per la ricerca), oriente/jp/<gruppo>.json
 import { mkdir, writeFile } from 'node:fs/promises'
 
 const OUT = `${process.env.OUT || 'dati'}/oriente`
@@ -37,6 +37,9 @@ const groups = (await getJson(`${CSV}/groups`))?.results ?? []
 const r2 = (n) => (n == null ? undefined : Math.round(n * 100) / 100)
 const SUB = { Normal: 'n', Holofoil: 'h', 'Reverse Holofoil': 'r', '1st Edition': 'f', '1st Edition Holofoil': 'f', Unlimited: 'n', 'Unlimited Holofoil': 'h' }
 let nCards = 0
+// indice per la ricerca: nomi una volta sola, poi [gruppo, prodotto, nome, numero]
+const names = new Map()
+const find = []
 await pool(groups, 6, async (g) => {
   const prods = (await getJson(`${CSV}/${g.groupId}/products`))?.results ?? []
   const singles = prods.filter((p) => (p.extendedData ?? []).some((e) => e.name === 'Number'))
@@ -65,9 +68,14 @@ await pool(groups, 6, async (g) => {
   const name = g.name.replace(/^[A-Za-z0-9.\-+ ]{1,12}:\s*/, '')
   idx.jp.push([g.groupId, name, g.abbreviation || '', (g.publishedOn || '').slice(0, 10), cards.length, official])
   await writeFile(`${OUT}/jp/${g.groupId}.json`, JSON.stringify(cards))
+  for (const c of cards) {
+    if (!names.has(c[1])) names.set(c[1], names.size)
+    find.push([g.groupId, c[0], names.get(c[1]), c[2].split('/')[0]])
+  }
   nCards += cards.length
 })
 idx.jp.sort((a, b) => b[3].localeCompare(a[3]))
 console.log(`Giapponesi: ${idx.jp.length} set, ${nCards} carte`)
 
 await writeFile(`${OUT}/idx.json`, JSON.stringify(idx))
+await writeFile(`${OUT}/cerca.json`, JSON.stringify({ n: [...names.keys()], c: find }))

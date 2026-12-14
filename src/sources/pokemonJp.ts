@@ -1,6 +1,6 @@
 // Pokémon giapponesi: catalogo "Pokemon Japan" di TCGplayer, preparato ogni notte da scripts/oriente.mjs
 // nel ramo "dati" (oriente/). Nomi in inglese come sul catalogo americano, prezzi di mercato in dollari.
-import type { CardRec, SetRec, Variant } from '../db'
+import { getMeta, setMeta, type CardRec, type SetRec, type Variant } from '../db'
 import { PRICE_V } from './pokemon'
 
 const BASE = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati/oriente'
@@ -143,3 +143,32 @@ export async function fetchJpCardDetails(card: CardRec, rate: number): Promise<P
   const { prices, variants, usd } = jpPrices(row[5], rate)
   return { prices, variants, usd, rarity: jpRarity(row[3]), priceSrc: 'tcgplayer', priceAt: Date.now(), priceV: PRICE_V }
 }
+
+/** Indice dei nomi di tutte le carte giapponesi, per la ricerca (una volta al giorno, poi offline) */
+export interface JpFind {
+  n: string[]
+  c: [gid: number, pid: number, name: number, num: string][]
+}
+let findMem: Promise<JpFind | undefined> | undefined
+export function jpFindIndex(): Promise<JpFind | undefined> {
+  findMem ??= (async () => {
+    const saved = await getMeta<{ at: number; d: JpFind }>('jp:cerca')
+    if (saved && (Date.now() - saved.at < 86400000 || !navigator.onLine)) return saved.d
+    try {
+      const r = await fetch(`${BASE}/cerca.json`, { cache: 'no-cache' })
+      if (r.ok) {
+        const d = (await r.json()) as JpFind
+        if (Array.isArray(d?.c)) {
+          await setMeta('jp:cerca', { at: Date.now(), d })
+          return d
+        }
+      }
+    } catch {
+      /* offline: va bene quello salvato */
+    }
+    return saved?.d
+  })()
+  findMem.then((d) => d || (findMem = undefined))
+  return findMem
+}
+export const jpImg = (pid: number, big = false) => `${IMG}/${pid}_${big ? '400w' : '200w'}.jpg`

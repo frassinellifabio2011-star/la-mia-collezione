@@ -3,6 +3,7 @@ import { db, type CardRec, type Game, type OwnedRec, type UniqueRec, type Varian
 import { ensureSetList, loadSetCards } from './catalog'
 import { fuzzyMatches, parseQuery, scoreText } from './fuzzy'
 import { isPocketSetId } from '../sources/pokemon'
+import { jpFindIndex, jpImg } from '../sources/pokemonJp'
 import { passes, type NameStat, type SmartPart } from './smartQuery'
 import { priceFor } from './value'
 
@@ -62,13 +63,46 @@ export async function searchPokemon(q: string): Promise<SearchHit[]> {
   }
   const name = pq.words.join(' ')
   if (!name) return []
-  let list = await ask(name)
+  // carte giapponesi: dal nostro indice dei nomi (stesse regole di somiglianza)
+  const jpHits = jpFindIndex()
+    .then((ix) => {
+      if (!ix) return []
+      const nameScore = ix.n.map((n) => (scoreText(pq, n) > 0 ? 1 : 0))
+      const out = []
+      for (const [gid, pid, ni, num] of ix.c) {
+        if (!nameScore[ni]) continue
+        const set = sets.get(`jp-${gid}`)
+        const score = scoreText(pq, ix.n[ni], num, set?.official)
+        if (score <= 0) continue
+        out.push({
+          key: `pokemon:jp-${gid}-${pid}`,
+          setKey: `pokemon:jp-${gid}`,
+          game: 'pokemon' as const,
+          name: ix.n[ni],
+          num,
+          img: jpImg(pid),
+          imgAlt: jpImg(pid, true),
+          setName: `${set?.name ?? 'Set giapponese'} · Giappone`,
+          // a parità di somiglianza prima le occidentali, poi le giapponesi dalla più recente
+          order: (set?.order ?? 0) - 100000,
+          score,
+          pocket: false,
+        })
+      }
+      return out
+    })
+    .catch(() => [])
+  let list = await ask(name).catch(async (e) => {
+    // TCGdex non risponde: restano le giapponesi, se ci sono
+    if ((await jpHits).length) return []
+    throw e
+  })
   // niente risultati? forse c'è un errore di battitura: chiediamo l'inizio della parola più lunga e scegliamo noi
   if (!list.length) {
     const longest = [...pq.words].sort((a, b) => b.length - a.length)[0]
     if (longest.length >= 5) list = await ask(longest.slice(0, 4))
   }
-  return list
+  const western = list
     .map((c) => {
       const setId = c.id.slice(0, c.id.length - c.localId.length - 1)
       const set = sets.get(setId)
@@ -88,9 +122,10 @@ export async function searchPokemon(q: string): Promise<SearchHit[]> {
     })
     // niente carte di Pokémon TCG Pocket (solo digitale)
     .filter((h) => h.score > 0 && !h.pocket)
+  return [...western, ...(await jpHits)]
     // prima i più somiglianti, poi i set più recenti
     .sort((a, b) => b.score - a.score || b.order - a.order)
-    .slice(0, 150)
+    .slice(0, 200)
 }
 
 export async function searchMagic(q: string): Promise<SearchHit[]> {

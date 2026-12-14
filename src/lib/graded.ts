@@ -14,7 +14,9 @@ export async function gradedWatch() {
   const sets = new Map((await db.sets.bulkGet([...new Set(cards.map((c) => c.setKey))])).filter((s) => !!s).map((s) => [s!.key, s!]))
   return cards.map((c) => {
     const s = sets.get(c.setKey)
-    return { k: c.key, name: c.name, num: c.num, tot: s?.official ?? null, set: s?.name ?? '' }
+    // giapponesi: il codice TCGplayer basta a trovarle senza ambiguità
+    const jp = /^jp-\d+-(\d+)$/.exec(c.apiId)
+    return { k: c.key, name: c.name, num: c.num, tot: s?.official ?? null, set: s?.name ?? '', ...(jp ? { t: Number(jp[1]) } : {}) }
   })
 }
 

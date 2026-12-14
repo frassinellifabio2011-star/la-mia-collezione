@@ -41,8 +41,10 @@ for (let i = 0; i < refs.length; i += 300) for (const d of await fs.getAll(...re
 
 let left = 100
 let asked = 0
-async function lookup(search) {
-  const r = await fetch(`${API}/cards?search=${encodeURIComponent(search)}&limit=1&includeEbay=true`, { headers: { Authorization: `Bearer ${KEY}` } })
+async function lookup(search, tcg) {
+  // carte giapponesi: per codice TCGplayer, nel catalogo giapponese
+  const q = tcg ? `tcgPlayerId=${tcg}&language=japanese` : `search=${encodeURIComponent(search)}&limit=1`
+  const r = await fetch(`${API}/cards?${q}&includeEbay=true`, { headers: { Authorization: `Bearer ${KEY}` } })
   const rem = Number(r.headers.get('x-ratelimit-daily-remaining'))
   if (Number.isFinite(rem)) left = rem
   if (r.status === 429) {
@@ -80,6 +82,12 @@ for (const c of todo) {
   try {
     const tries = [`${c.name} ${c.num}${c.tot ? `/${c.tot}` : ''}`, `${norm(c.name).split(' ')[0]} ${c.num}${c.tot ? `/${c.tot}` : ''}`]
     let found
+    if (c.t) {
+      asked++
+      const card = await lookup('', c.t)
+      if (card && String(card.tcgPlayerId ?? c.t) === String(c.t)) found = card
+      tries.length = 0
+    }
     for (const q of tries) {
       asked++
       const card = await lookup(q)
