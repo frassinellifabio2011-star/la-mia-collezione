@@ -16713,3 +16713,108 @@ button.tw-row:hover {
 .auc-v {
   white-space: nowrap;
 }
+
+/* Obiettivi con piano */
+.goal-lab {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  color: var(--muted, #5f636a);
+}
+.goal-form {
+  margin: 12px 0 16px;
+}
+.goal-form select {
+  width: 100%;
+}
+.goal-m {
+  min-width: 0;
+}
+.goal-page .buy-row {
+  grid-template-columns: 1fr 110px;
+}
+.goal-page .buy-where {
+  margin-bottom: 14px;
+}
+.goal-new {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 16px;
+}
+.goal-prog {
+  margin-bottom: 14px;
+  gap: 8px;
+}
+.goal-prog-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+.goal-prog-top .ok {
+  color: var(--good);
+}
+.goal-prog-top .late {
+  color: var(--danger);
+}
+.goal-month {
+  margin-bottom: 12px;
+  gap: 0;
+}
+.goal-month.now {
+  border-color: var(--text, #16181b);
+  border-width: 1.5px;
+}
+.goal-month-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 6px;
+}
+.goal-month-h b {
+  text-transform: capitalize;
+}
+.goal-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.goal-row small {
+  display: block;
+  font-size: 0.75rem;
+}
+.goal-row small.up {
+  color: var(--good);
+}
+.goal-row small.down {
+  color: var(--danger);
+}
+.goal-row.more {
+  color: var(--muted, #5f636a);
+}
+.goal-row b {
+  white-space: nowrap;
+}
+.goal-inplan {
+  margin: 0 0 16px;
+  gap: 6px;
+}
+.goal-inplan p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.goal-inplan .goal-late {
+  color: var(--danger);
+}
+.goal-inplan .chip {
+  align-self: flex-start;
+}

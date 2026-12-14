@@ -837,6 +837,30 @@ await step('Radar dell\'hype e quanto offrire all\'asta', async () => {
   await page.reload()
 })
 
+await step('Obiettivo con piano: mesi, ritardo e piano del mese', async () => {
+  await page.evaluate(() => new Promise((ok) => {
+    const ym = (n) => { const d = new Date(); d.setDate(15); d.setMonth(d.getMonth() + n); return d.toLocaleDateString('sv-SE').slice(0, 7) }
+    const r = indexedDB.open('collefabione')
+    r.onsuccess = () => {
+      const t = r.result.transaction(['meta', 'cards'], 'readwrite')
+      t.objectStore('cards').put({ key: 'custom:goal-1', game: 'custom', setKey: 'custom:goal', num: '1', idx: 0, name: 'Carta obiettivo', manualPrice: 120 })
+      t.objectStore('meta').put({ key: 'x:goal:t1', value: { v: { id: 't1', kind: 'card', name: 'Prendere la carta obiettivo', cardKey: 'custom:goal-1', deadline: ym(1), monthly: 40, made: 1 }, at: Date.now() } })
+      t.oncomplete = ok
+    }
+  }))
+  await page.reload()
+  await go('/obiettivi')
+  await page.click('.lp-row:has-text("Prendere la carta obiettivo")')
+  await expectVisible('.goal-month:has-text("Carta obiettivo")')
+  await expectVisible('.goal-prog:has-text("servono 60,00")') // 120 € in 2 mesi
+  await go('/piano')
+  await expectVisible('.goal-inplan:has-text("Sei indietro")', 15000)
+  await go('/obiettivi/nuovo')
+  await expectVisible('text=Cosa vuoi raggiungere')
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['meta', 'cards'], 'readwrite'); t.objectStore('meta').delete('x:goal:t1'); t.objectStore('cards').delete('custom:goal-1'); t.oncomplete = ok } }))
+  await page.reload()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))
