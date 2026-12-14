@@ -5,16 +5,21 @@ import { fitVariant, VARIANT_LABEL, VARIANTS } from './value'
 import { fetchMagicCardDetails, fetchMagicSetCards, fetchMagicSets } from '../sources/magic'
 import { CARDS_V, fetchPokemonCardDetails, fetchPokemonSetCards, fetchPokemonSets, isPocketSetId, marketOf, PRICE_V, pricesFromCm, usdPrices } from '../sources/pokemon'
 import { cardmarketFor } from './cardmarket'
+import { fetchJpCardDetails, fetchJpSetCards, fetchJpSets, isJpSetId } from '../sources/pokemonJp'
 
 const WEEK = 7 * 24 * 3600 * 1000
 const DAY = 24 * 3600 * 1000
 
 /** Scarica (se serve) l'elenco dei set di un gioco */
 export async function ensureSetList(game: Exclude<Game, 'custom'>, force = false) {
-  const metaKey = `setlist3:${game}` // "3": anche i set che esistono solo in inglese
+  const metaKey = `setlist4:${game}` // "3": anche i set che esistono solo in inglese · "4": anche i giapponesi
   const last = await getMeta<number>(metaKey)
   if (!force && last && Date.now() - last < WEEK) return
-  const fresh = game === 'pokemon' ? await fetchPokemonSets() : await fetchMagicSets()
+  const fresh =
+    game === 'pokemon'
+      ? // giapponesi in coda: se il loro elenco non arriva, restano quelli già salvati
+        [...(await fetchPokemonSets()), ...(await fetchJpSets().catch(() => [] as SetRec[]))]
+      : await fetchMagicSets()
   const existing = await db.sets.bulkGet(fresh.map((s) => s.key))
   const merged = fresh.map((s, i) => {
     const old = existing[i]
@@ -51,9 +56,10 @@ export async function loadSetCards(setKey: string, force = false) {
   }
   if (!set || set.game === 'custom') return
   // i set Pokémon scaricati prima delle carte inglesi di riserva si riscaricano una volta
-  const stale = set.game === 'pokemon' && (set.cardsV ?? 1) < CARDS_V
+  const jp = set.game === 'pokemon' && isJpSetId(set.id)
+  const stale = set.game === 'pokemon' && !jp && (set.cardsV ?? 1) < CARDS_V
   if (set.loadedAt && !force && !stale) return
-  const res = set.game === 'pokemon' ? await fetchPokemonSetCards(set) : await fetchMagicSetCards(set)
+  const res = jp ? await fetchJpSetCards(set, await usdRate()) : set.game === 'pokemon' ? await fetchPokemonSetCards(set) : await fetchMagicSetCards(set)
   const old = await db.cards.bulkGet(res.cards.map((c) => c.key))
   const cards = res.cards.map((c, i) => {
     const o = old[i]
@@ -117,6 +123,7 @@ export async function usdRate(): Promise<number> {
 }
 
 async function cardDetails(card: CardRec): Promise<Partial<CardRec>> {
+  if (card.game === 'pokemon' && isJpSetId(card.setKey.slice(8))) return fetchJpCardDetails(card, await usdRate())
   if (card.game === 'pokemon') {
     const rate = await usdRate()
     const { link, ...upd } = await fetchPokemonCardDetails(card, rate)

@@ -1,4 +1,4 @@
-// Oracolo 2 nella scheda carta: verdetto grande con prezzo obiettivo, grafico del prezzo vero dell'ultimo anno
+// Oracolo 2 nella scheda carta: verdetto grande con prezzo obiettivo, grafico del prezzo vero degli ultimi due anni
 // che continua nella previsione (da toccare), avviso al prezzo obiettivo, pagella e tre motivi.
 import { useRef, useState, type PointerEvent } from 'react'
 import { Bell, BellRing, CalendarDays, Check, Layers, Minus, TrendingDown, TrendingUp, Trophy } from 'lucide-react'
@@ -61,7 +61,7 @@ function Chart({ v, price }: { v: V2Info; price: number }) {
       <svg
         viewBox={`0 0 ${W} 190`}
         role="img"
-        aria-label={`Prezzo dell'ultimo anno e previsione per i prossimi tre mesi. Oggi ${euro(price)}. ${VERDICT[v.verdict]}, ${v.headline}.`}
+        aria-label={`Prezzo degli ultimi due anni e previsione per i prossimi tre mesi. Oggi ${euro(price)}. ${VERDICT[v.verdict]}, ${v.headline}.`}
       >
         {zoneY < H && <rect x="0" y={zoneY} width={W} height={H - zoneY} className="o2-zone" />}
         {zoneY < H - 16 && (

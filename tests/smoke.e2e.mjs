@@ -709,6 +709,29 @@ await step('Dove compare: pagina, filtri e carte fuori catalogo', async () => {
   await noCrash()
 })
 
+await step('Carte giapponesi: Esplora, set e carta con prezzo', async () => {
+  // catalogo finto: niente rete nelle prove
+  const idx = { at: 1, jp: [[23599, 'Pokemon Card 151', 'SV2a', '2023-06-16', 2, 165]] }
+  const cards = [[566544, 'Charizard ex', '201/165', 'Special Art Rare', 'Fire', { h: 225.57 }], [566346, 'Bulbasaur', '001/165', 'Common', 'Grass', { n: 0.21, r: 0.5 }]]
+  await page.route('**/api.tcgdex.net/v2/*/series', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.route('**/dati/oriente/idx.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(idx) }))
+  await page.route('**/dati/oriente/jp/23599.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cards) }))
+  await page.route('**/tcgplayer-cdn.tcgplayer.com/**', (r) => r.abort())
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); t.objectStore('meta').delete('setlist4:pokemon'); t.oncomplete = ok } }))
+  await go('/esplora/pokemon')
+  await page.locator('.explore-lang button', { hasText: 'Giapponesi' }).click()
+  await page.locator('.set-row', { hasText: 'Pokemon Card 151' }).click()
+  await page.waitForURL(/#\/set\//, { timeout: 8000 })
+  await expectVisible('.check-row:has-text("Charizard ex")')
+  await noCrash()
+  await go('/esplora/pokemon')
+  if (await page.locator('.set-row', { hasText: 'Pokemon Card 151' }).count()) throw new Error('il set giapponese compare tra gli occidentali')
+  await page.unroute('**/api.tcgdex.net/v2/*/series')
+  await page.unroute('**/dati/oriente/idx.json')
+  await page.unroute('**/dati/oriente/jp/23599.json')
+  await page.unroute('**/tcgplayer-cdn.tcgplayer.com/**')
+})
+
 await step('Solo collezione: niente euro nella Home e nel set', async () => {
   await go('/profilo')
   await page.locator('button[aria-labelledby="solo-l"]').click()

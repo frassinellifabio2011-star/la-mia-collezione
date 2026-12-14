@@ -183,6 +183,8 @@ export interface Model2 {
   cards: number // carte seguite
   pairs: number // esempi usati per imparare
   h: Record<string, Ridge> // un modello per orizzonte ("4", "8", "13")
+  calJ?: Record<string, number> // taratura verificata sulle carte giapponesi
+  pagJ?: { n: number; right: number } // pagella delle carte giapponesi
   // errori veri della verifica, per famiglia e orizzonte: quantili 10, 25, 75, 90 (fasce oneste)
   band: Record<string, Partial<Record<Cls2 | 'all', [number, number, number, number]>>>
   pagella: Partial<Record<Cls2 | 'all', Pagella>>

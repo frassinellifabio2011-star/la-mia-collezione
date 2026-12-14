@@ -23,6 +23,7 @@ const W = weeks.length
 const wIdx = new Map(weeks.map((d, i) => [d, i]))
 const ms = (d) => new Date(d + 'T12:00:00Z').getTime()
 const rel = meta.map.rel ?? {}
+const jrel = meta.map.jrel ?? {}
 const releases = Object.values(rel).map(ms).sort((a, b) => a - b)
 const sinceNew = weeks.map((d) => {
   const t = ms(d)
@@ -32,8 +33,11 @@ const sinceNew = weeks.map((d) => {
 
 // ---------- serie allineate alle settimane ----------
 const sets = []
+// carte giapponesi: l'Oracolo impara dalle occidentali e prova lo stesso modello sullo storico giapponese
+const jsets = []
 for (const f of await readdir(DIR + '/set')) {
   const id = f.replace(/\.json$/, '')
+  const jp = id.startsWith('jp-')
   const s = await readJson(`${DIR}/set/${f}`)
   const cols = s.d.map((d) => wIdx.get(d))
   const cards = []
@@ -42,10 +46,10 @@ for (const f of await readdir(DIR + '/set')) {
     arr.forEach((v, k) => cols[k] != null && v > 0 && (p[cols[k]] = v))
     cards.push({ num, p, cls: cls2(s.r[num]) })
   }
-  sets.push({ id, file: f, raw: s, cards, rel: rel[id] })
+  ;(jp ? jsets : sets).push({ id, file: f, raw: s, cards, rel: jp ? jrel[id] : rel[id] })
 }
 // andamento di ogni set, settimana per settimana: mediana delle variazioni a 4 settimane
-for (const s of sets) {
+for (const s of [...sets, ...jsets]) {
   s.m = new Array(W).fill(0)
   for (let w = 4; w < W; w++) {
     const xs = []
@@ -78,7 +82,20 @@ for (const s of sets)
       })
       ex.push({ w, f, y, cls: c.cls, c })
     }
-console.log(`Oracolo 2: ${W} settimane, ${sets.length} set, ${ex.length} esempi`)
+const exJ = []
+for (const s of jsets)
+  for (const c of s.cards)
+    for (let w = 13; w < W; w++) {
+      if (rnd() > SAMPLE) continue
+      const f = featAt(s, c, w)
+      if (!f) continue
+      const y = HORIZONS.map((h) => {
+        const v = w + h < W ? near(c.p, w + h) : null
+        return v > 0 ? Math.log(v / c.p[w]) : null
+      })
+      exJ.push({ w, f, y, cls: c.cls, c })
+    }
+console.log(`Oracolo 2: ${W} settimane, ${sets.length} set, ${ex.length} esempi (giapponesi: ${jsets.length} set, ${exJ.length} esempi)`)
 if (ex.length < 5000) {
   console.log('Oracolo 2: troppi pochi esempi, salto')
   process.exit(0)
@@ -90,6 +107,7 @@ const fitH = (rows, hi) => {
 
 // ---------- verifica a ritroso: allenato solo su quello che si sapeva, controllato dopo ----------
 const tests = [] // { e, raw: [p4,p8,p13], future: prezzi delle 13 settimane dopo }
+const testsJ = [] // le stesse prove sulle carte giapponesi
 const first = Math.max(26, W - 13 - 78)
 for (let cut = first; cut <= W - 13; cut += 2) {
   // per l'orizzonte h si usano solo esempi già "chiusi" prima della settimana di prova
@@ -97,12 +115,17 @@ for (let cut = first; cut <= W - 13; cut += 2) {
   if (train[2].length < 2000) continue
   const models = HORIZONS.map((h, hi) => fitH(train[hi], hi))
   for (const e of ex) if (e.w === cut) tests.push({ e, raw: models.map((m) => pred2(m, e.f)), future: e.c.p.slice(cut, cut + 14) })
+  // giapponesi: un modello imparato dal loro storico (se ce n'è abbastanza), altrimenti quello occidentale
+  const trainJ = HORIZONS.map((h) => exJ.filter((e) => e.w + h <= cut))
+  const modelsJ = trainJ[2].length >= 2000 ? HORIZONS.map((h, hi) => fitH(trainJ[hi], hi)) : models
+  for (const e of exJ) if (e.w === cut) testsJ.push({ e, raw: modelsJ.map((m) => pred2(m, e.f)), future: e.c.p.slice(cut, cut + 14) })
 }
 // taratura: quanto della previsione si è dimostrato vero (0 = niente, la previsione viene spenta)
 const r3 = (x) => Math.round(x * 1000) / 1000
+const calOf = (tt) => {
 const cal = {}
 HORIZONS.forEach((h, hi) => {
-  const xs = tests.filter((t) => t.e.y[hi] != null)
+  const xs = tt.filter((t) => t.e.y[hi] != null)
   const sxy = xs.reduce((a, t) => a + t.raw[hi] * t.e.y[hi], 0)
   const sxx = xs.reduce((a, t) => a + t.raw[hi] ** 2, 0)
   let b = sxx ? Math.max(0, Math.min(1, sxy / sxx)) : 0
@@ -112,6 +135,13 @@ HORIZONS.forEach((h, hi) => {
   if (!(err < err0 * 0.995)) b = 0
   cal[h] = r3(b)
 })
+return cal
+}
+const cal = calOf(tests)
+// giapponesi: taratura propria quando le prove bastano (lo storico giapponese si riempie qualche settimana per notte)
+const nJ = testsJ.filter((t) => t.e.y[2] != null).length
+const calJ = nJ >= 300 ? calOf(testsJ) : cal
+console.log(`Taratura giapponesi: ${JSON.stringify(calJ)} su ${nJ} prove${nJ < 300 ? ' (poche: uso quella occidentale)' : ''}`)
 console.log(`Taratura (quanto vale la previsione): ${JSON.stringify(cal)} su ${tests.length} prove`)
 const calib = (raw) => raw.map((v, hi) => v * cal[HORIZONS[hi]])
 
@@ -163,6 +193,16 @@ for (const [k, xs] of Object.entries(dips)) if (xs.length >= 50) {
 }
 const pagella = {}
 for (const [k, p] of Object.entries(pag)) pagella[k] = { n: p.n, right: p.right, skill: r3(1 - p.e / (p.e0 || 1)), byVerdict: p.byVerdict }
+// pagella delle giapponesi: quante volte il verdetto (sale, scende, stabile) è stato giusto
+const pagJ = { n: 0, right: 0 }
+for (const t of testsJ) {
+  const pr = t.raw.map((v, hi) => v * calJ[HORIZONS[hi]])
+  const ok = judge2(verdict2(pr).v, t.future)
+  if (ok == null || t.e.y[2] == null) continue
+  pagJ.n++
+  if (ok) pagJ.right++
+}
+if (pagJ.n) console.log(`Pagella giapponesi: ${pagJ.right} giusti su ${pagJ.n} (${Math.round((pagJ.right / pagJ.n) * 100)}%)`)
 const a = pagella.all
 console.log(`Pagella: ${a ? `${a.right} giusti su ${a.n} (${Math.round((a.right / a.n) * 100)}%), bravura ${a.skill}` : 'niente'}`)
 for (const [k, p] of Object.entries(pagella)) console.log(`  ${k}: ${Math.round((p.right / p.n) * 100)}% su ${p.n} · ${JSON.stringify(p.byVerdict)}`)
@@ -176,7 +216,7 @@ const BUY_THR = 0.65
 // "aspetta" con gli stessi alberi: acceso solo dove ci prende almeno 2 volte su 3 (comuni 61-63%: no; illustrazioni 70-72%: sì; misurato il 10 dicembre 2026)
 const WAIT_THR = 0.7
 const CLS_ORDER = ['base', 'doppia', 'ultra', 'ir', 'sir', 'iper']
-for (const s of sets) {
+for (const s of [...sets, ...jsets]) {
   s.med = new Array(W).fill(null)
   s.m13 = new Array(W).fill(0)
   s.priced = new Array(W).fill(0)
@@ -385,7 +425,33 @@ for (const s of sets) {
   s.raw.v = 2 // previsioni con anche il segnale "aspetta"
   await writeFile(`${DIR}/set/${s.file}`, JSON.stringify(s.raw))
 }
-const model = { v: 3, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM, sig, sx, sinceNewW: Math.round(sinceNew[W - 1]), ...(buy ? { buy, wait, advice } : {}) }
+// giapponesi: modello e taratura propri, niente segnale "compra" (non è stato verificato su di loro)
+const nJ13 = exJ.filter((e) => e.y[2] != null).length
+const finalJ = nJ13 >= 2000 ? Object.fromEntries(HORIZONS.map((h, hi) => [h, fitH(exJ, hi)])) : final
+console.log(`Giapponesi: ${nJ13 >= 2000 ? 'modello proprio' : 'modello occidentale'} (${nJ13} esempi)`)
+for (const s of jsets) {
+  const w = W - 1
+  setM[s.id] = r3(s.m[w])
+  sx[s.id] = [r3(s.m13[w]), Math.round(ageOf(s, w))]
+  const f = {}
+  for (const c of s.cards) {
+    const ft = featAt(s, c, w) ?? (c.p[w - 1] ? featAt(s, { ...c, p: [...c.p.slice(0, w), c.p[w - 1]] }, w) : undefined)
+    if (!ft) continue
+    const pr = HORIZONS.map((h) => r3(pred2(finalJ[h], ft) * calJ[h]))
+    const top = contrib2(finalJ[13], ft)
+      .map((v, j) => [j, r3(v)])
+      .filter(([, v]) => Math.abs(v) >= 0.01)
+      .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
+      .slice(0, 3)
+    f[c.num] = [...pr, top.flat(), null, null]
+    predicted++
+  }
+  s.raw.f = f
+  s.raw.at = weeks[W - 1]
+  s.raw.v = 2
+  await writeFile(`${DIR}/set/${s.file}`, JSON.stringify(s.raw))
+}
+const model = { v: 3, calJ, pagJ, updated: weeks[W - 1], weeks: W, from: weeks[0], cards: predicted, pairs: ex.length, tests: tests.length, cal, h: final, band, dip, pagella, setM, sig, sx, sinceNewW: Math.round(sinceNew[W - 1]), ...(buy ? { buy, wait, advice } : {}) }
 await writeFile(DIR + '/modello.json', JSON.stringify(model))
 
 // ---------- "Da comprare ora": le più probabili, con nome e immagine (TCGdex, prima in italiano) ----------

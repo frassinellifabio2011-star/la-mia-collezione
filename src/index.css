@@ -16520,3 +16520,13 @@ button.tw-row:hover {
 .gr-adv .up {
   color: var(--ok);
 }
+
+/* Esplora: occidentali / giapponesi */
+.explore-lang {
+  width: 100%;
+  max-width: 340px;
+  margin: 0 0 12px;
+}
+.explore-lang button {
+  min-height: 40px;
+}

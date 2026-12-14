@@ -45,13 +45,16 @@ const norm = (s) =>
 const ALIAS = { CCC: 'cel25cc', 'CEL:CC': 'cel25cc', CES: 'sm7' }
 // gruppi con la stessa sigla di un altro: si decide per numero di gruppo
 const GROUP = { 1853: null, 24722: '30th', 24837: '30th-c' }
+// rarità giapponesi con il nome inglese equivalente, così l'Oracolo le mette nella stessa classe
+const JP_RAR = { 'special art rare': 'Special Illustration Rare', 'character super rare': 'Special Illustration Rare', 'art rare': 'Illustration Rare', 'character rare': 'Illustration Rare', 'super rare': 'Ultra Rare', 'ultra rare': 'Hyper Rare', 'shiny super rare': 'Shiny Ultra Rare', 'shiny rare': 'Shiny Rare', 'mega attack rare': 'Hyper Rare', 'ace spec rare': 'ACE SPEC Rare', 'triple rare': 'Double Rare', 'mega ultra rare': 'Hyper Rare' }
+const jpRarity = (r) => JP_RAR[String(r ?? '').toLowerCase()] ?? r ?? ''
 const numOf = (v) => (v ? String(v).split('/')[0].trim().toUpperCase() : undefined)
 
 await mkdir(OUT + '/set', { recursive: true })
 const meta = await readJson(OUT + '/indice.json', { weeks: [], map: { at: 0, groups: {}, products: {} } })
 
 // ---------- 1. collegamento TCGplayer → TCGdex (rifatto ogni settimana: escono set nuovi) ----------
-if (Date.now() - meta.map.at > 6 * DAY || !meta.map.rel || !meta.map.sealed || !meta.map.jp) {
+if (Date.now() - meta.map.at > 6 * DAY || !meta.map.rel || !meta.map.sealed || !meta.map.jp || !meta.map.jpp) {
   const groups = (await getJson(`${CSV}/tcgplayer/3/groups`))?.results ?? []
   const en = (await getJson('https://api.tcgdex.net/v2/en/sets')) ?? []
   const catalog = await readJson((process.env.OUT || 'dati') + '/oracolo/catalogo.json', { sets: {} })
@@ -103,6 +106,10 @@ if (Date.now() - meta.map.at > 6 * DAY || !meta.map.rel || !meta.map.sealed || !
   // sigillati giapponesi (categoria "Pokemon Japan"): un "set" per gruppo TCGplayer, "jp-<gruppo>"
   const jpGroups = (await getJson(`${CSV}/tcgplayer/85/groups`))?.results ?? []
   const jpIds = jpGroups.map((g) => g.groupId)
+  // carte giapponesi: una serie per prodotto TCGplayer (i numeri si ripetono: stessa carta con dorso o motivo diverso)
+  const jpp = {}
+  const jrel = {}
+  for (const g of jpGroups) if (g.publishedOn) jrel[`jp-${g.groupId}`] = g.publishedOn.slice(0, 10)
   let j = 0
   await Promise.all(
     Array.from({ length: 6 }, async () => {
@@ -112,11 +119,12 @@ if (Date.now() - meta.map.at > 6 * DAY || !meta.map.rel || !meta.map.sealed || !
         for (const p of res) {
           const ext = Object.fromEntries((p.extendedData ?? []).map((e) => [e.name, e.value]))
           if (!ext.Number && p.name && !/code card|online code/i.test(p.name)) sealed[p.productId] = [`jp-${gid}`, p.name, 1]
+          else if (ext.Number) jpp[p.productId] = [`jp-${gid}`, jpRarity(ext.Rarity)]
         }
       }
     }),
   )
-  meta.map = { at: Date.now(), groups: gmap, products, rel, sealed, jp: jpIds.length }
+  meta.map = { at: Date.now(), groups: gmap, products, rel, sealed, jp: jpIds.length, jpp, jrel }
   console.log(`Sigillati: ${Object.keys(sealed).length} (di cui giapponesi ${Object.values(sealed).filter((x) => x[2]).length})`)
   console.log(`Collegati ${ids.length} set su ${groups.length}, ${Object.keys(products).length} carte`)
 }
@@ -129,7 +137,8 @@ const wanted = sundays.filter((_, k) => k % STEP === 0 || k === sundays.length -
 // prima le settimane più recenti: servono subito per il grafico e per i motivi
 // i sigillati sono arrivati dopo: per loro lo storico arretrato si recupera a parte (meta.sw)
 meta.sw ??= []
-const missing = wanted.filter((d) => !meta.weeks.includes(d) || !meta.sw.includes(d)).reverse().slice(0, MAX_NEW)
+meta.jw ??= [] // settimane con le carte giapponesi (arrivate dopo: si recuperano a parte)
+const missing = wanted.filter((d) => !meta.weeks.includes(d) || !meta.sw.includes(d) || !meta.jw.includes(d)).reverse().slice(0, MAX_NEW)
 console.log(`Settimane già nello storico: ${meta.weeks.length}, da scaricare: ${missing.length}`)
 
 // serie in memoria: set → numero → { data: prezzo }
@@ -190,6 +199,7 @@ for (const date of missing) {
   let ns = 0
   const needCards = !meta.weeks.includes(date)
   const needSealed = !meta.sw.includes(date)
+  const needJp = !meta.jw.includes(date)
   const best = new Map()
   for (const gid of day ? sz.FS.readdir(`/x/${day}/3`).filter((x) => !x.startsWith('.')) : []) {
     if (!meta.map.groups[gid]) continue
@@ -221,8 +231,10 @@ for (const date of missing) {
       if (!prev || rank < prev.rank) best.set(k, { rank, price, prod })
     }
   }
-  // sigillati giapponesi: solo i prodotti sigillati, niente carte
-  for (const gid of day && needSealed && sz.FS.analyzePath(`/x/${day}/85`).exists ? sz.FS.readdir(`/x/${day}/85`).filter((x) => !x.startsWith('.')) : []) {
+  // giapponesi: sigillati e carte
+  const bestJp = new Map()
+  let nj = 0
+  for (const gid of day && (needSealed || needJp) && sz.FS.analyzePath(`/x/${day}/85`).exists ? sz.FS.readdir(`/x/${day}/85`).filter((x) => !x.startsWith('.')) : []) {
     let rows
     try {
       rows = JSON.parse(sz.FS.readFile(`/x/${day}/85/${gid}/prices`, { encoding: 'utf8' })).results ?? []
@@ -230,14 +242,28 @@ for (const date of missing) {
       continue
     }
     for (const row of rows) {
-      const sp = meta.map.sealed[row.productId]
       const price = row.marketPrice ?? row.midPrice
-      if (!sp || !price) continue
+      if (!price) continue
+      const jc = needJp && meta.map.jpp[row.productId]
+      if (jc) {
+        const rank = RANK[row.subTypeName] ?? 5
+        const prev = bestJp.get(row.productId)
+        if (!prev || rank < prev.rank) bestJp.set(row.productId, { rank, price, jc })
+        continue
+      }
+      const sp = needSealed && meta.map.sealed[row.productId]
+      if (!sp) continue
       const s = await sealedData(sp[0])
       s.n[row.productId] = sp[1]
       ;(s.p[row.productId] ??= {})[date] = Math.round(price * 100) / 100
       ns++
     }
+  }
+  for (const [pid, { price, jc }] of bestJp) {
+    const s = await setData(jc[0])
+    ;(s.p[pid] ??= {})[date] = Math.round(price * 100) / 100
+    if (jc[1]) s.r[pid] = jc[1]
+    nj++
   }
   for (const { price, prod } of best.values()) {
     const s = await setData(prod[0])
@@ -260,10 +286,12 @@ for (const date of missing) {
   sz.FS.unlink('/a.7z')
   if (needCards) meta.weeks.push(date)
   if (needSealed) meta.sw.push(date)
-  console.log(`  ${date}: ${n} carte, ${ns} sigillati`)
+  if (needJp) meta.jw.push(date)
+  console.log(`  ${date}: ${n} carte, ${nj} giapponesi, ${ns} sigillati`)
 }
 meta.weeks.sort()
 meta.sw.sort()
+meta.jw.sort()
 
 // ---------- 3. salvataggio: date comuni, prezzi in colonna ----------
 for (const [id, s] of series) {

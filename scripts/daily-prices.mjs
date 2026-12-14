@@ -117,8 +117,27 @@ async function tcgdex(url) {
   return undefined
 }
 
+// carte giapponesi: prezzo americano dal file del set preparato ogni notte (ramo dati, oriente/jp)
+const jpSets = new Map()
+async function jpPrice(a) {
+  const m = /^jp-(\d+)-(\d+)$/.exec(a)
+  if (!m) return undefined
+  if (!jpSets.has(m[1]))
+    jpSets.set(
+      m[1],
+      fetch(`https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati/oriente/jp/${m[1]}.json`)
+        .then((r) => (r.ok ? r.json() : []))
+        .catch(() => []),
+    )
+  const row = (await jpSets.get(m[1])).find((x) => String(x[0]) === m[2])
+  const pr = row?.[5] ?? {}
+  const usd = pr.h ?? pr.n ?? pr.f ?? pr.r
+  return usd ? { p: Math.round(usd * rate * 100) / 100, usd } : undefined
+}
+
 async function priceOf(c) {
   try {
+    if (c.g === 'pokemon' && c.a?.startsWith('jp-')) return await jpPrice(c.a)
     if (c.g === 'pokemon') {
       let r = await tcgdex(`https://api.tcgdex.net/v2/it/cards/${encodeURIComponent(c.a)}`)
       // carte che esistono solo nel catalogo inglese

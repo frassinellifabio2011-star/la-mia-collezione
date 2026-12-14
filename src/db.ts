@@ -25,6 +25,7 @@ export interface SetRec {
   loadedAt?: number // quando abbiamo scaricato le carte del set
   cardsV?: number // versione dell'elenco carte scaricato (vedi CARDS_V)
   enOnly?: boolean // set che esiste solo nel catalogo inglese
+  jp?: boolean // set giapponese (catalogo Pokemon Japan di TCGplayer)
   userAt?: number // ultima modifica fatta da te (set personalizzati, per la sincronizzazione)
 }
 

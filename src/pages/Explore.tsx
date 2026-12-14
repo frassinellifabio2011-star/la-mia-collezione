@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Camera, FileSpreadsheet, Plus, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, useParams } from 'react-router-dom'
+import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom'
 import { db, type Game, type SetRec } from '../db'
 import { SearchInput, SetRow } from '../components/common'
 import { CatalogSection } from '../components/CatalogSection'
@@ -13,6 +13,8 @@ const GAMES: Game[] = ['pokemon', 'magic', 'custom']
 export function Explore() {
   const game = (useParams().game as Game) ?? 'pokemon'
   const [q, setQ] = useState('')
+  const [params, setParams] = useSearchParams()
+  const jp = game === 'pokemon' && params.get('lingua') === 'jp'
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>(game === 'custom' ? 'idle' : 'loading')
 
   const sets = useLiveQuery(() => db.sets.where('game').equals(game).toArray(), [game])
@@ -44,6 +46,7 @@ export function Explore() {
     if (!sets) return []
     const needle = q.trim().toLowerCase()
     const filtered = sets
+      .filter((s) => game !== 'pokemon' || !!s.jp === jp)
       .filter((s) => !needle || s.name.toLowerCase().includes(needle) || s.code?.toLowerCase() === needle)
       .sort((a, b) => (b.order ?? 0) - (a.order ?? 0))
     const map = new Map<string, SetRec[]>()
@@ -53,7 +56,7 @@ export function Explore() {
       map.get(g)!.push(s)
     }
     return [...map.entries()]
-  }, [sets, q, game])
+  }, [sets, q, game, jp])
 
   let i = 0
 
@@ -80,11 +83,23 @@ export function Explore() {
         ))}
       </div>
 
+      {game === 'pokemon' && (
+        <div className="segmented explore-lang" role="radiogroup" aria-label="Lingua delle carte">
+          <span className="seg-pill" style={{ transform: `translateX(${jp ? 100 : 0}%)` }} />
+          <button role="radio" aria-checked={!jp} className={jp ? '' : 'active'} onClick={() => setParams({}, { replace: true })}>
+            Occidentali
+          </button>
+          <button role="radio" aria-checked={jp} className={jp ? 'active' : ''} onClick={() => setParams({ lingua: 'jp' }, { replace: true })}>
+            Giapponesi
+          </button>
+        </div>
+      )}
+
       <div className="row gap">
         <SearchInput
           value={q}
           onChange={setQ}
-          placeholder={game === 'magic' ? 'Cerca set o sigla (es. FDN)' : 'Cerca un set'}
+          placeholder={game === 'magic' ? 'Cerca set o sigla (es. FDN)' : jp ? 'Cerca un set (es. 151 o SV2a)' : 'Cerca un set'}
         />
         {game === 'custom' ? (
           <Link to="/nuovo-set" className="btn">

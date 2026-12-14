@@ -29,7 +29,7 @@ export interface Why {
 }
 
 export interface V2Info {
-  past: { d: string; p: number }[] // prezzo in euro dell'ultimo anno (una misura a settimana)
+  past: { d: string; p: number }[] // prezzo in euro degli ultimi due anni (una misura a settimana)
   curve: { t: number; e: number; lo: number; hi: number }[] // giorni da oggi
   verdict: Verdict2
   target: number // prezzo obiettivo (per l'avviso)
@@ -193,10 +193,12 @@ export function cardV2(apiId: string, eurNow: number, deckShare?: number): V2Inf
   const k = eurNow / lastUsd
   const past: V2Info['past'] = []
   h.usd.forEach((v, i) => {
-    if (v && v > 0 && Date.now() - new Date(h.weeks[i]).getTime() <= 372 * DAY) past.push({ d: h.weeks[i], p: r2(v * k) })
+    if (v && v > 0 && Date.now() - new Date(h.weeks[i]).getTime() <= 738 * DAY) past.push({ d: h.weeks[i], p: r2(v * k) })
   })
   const m = h.model
-  const active = HORIZONS.some((x) => (m.cal?.[x] ?? 0) > 0)
+  // carte giapponesi: conta la verifica fatta sul loro storico
+  const cal = h.setId.startsWith('jp-') && m.calJ ? m.calJ : m.cal
+  const active = HORIZONS.some((x) => (cal?.[x] ?? 0) > 0)
   const pred = h.pred
   const band = (x: number) => m.band[x]?.[h.cls] ?? m.band[x]?.all ?? [-0.3, -0.12, 0.12, 0.3]
   const curve: V2Info['curve'] = []
