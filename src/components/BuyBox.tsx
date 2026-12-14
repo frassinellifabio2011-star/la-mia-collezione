@@ -1,9 +1,11 @@
 // Scheda carta: segna un acquisto (prezzo, dove) per la pagella dei tuoi acquisti
 import { ShoppingBag } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { db, type CardRec } from '../db'
 import { changeQty } from '../lib/catalog'
 import { addPurchase } from '../lib/purchases'
+import { cachedCoach, ensureHist, riseBefore } from '../lib/coach'
+import { coachWarning, type Coach } from '../lib/coachCore'
 import { overPct, pctLabel, WHERE_LABEL, WHERES, type Where } from '../lib/purchasesCore'
 import { haptic, showToast } from '../lib/toast'
 import { euro, fitVariant, priceFor } from '../lib/value'
@@ -16,6 +18,19 @@ export function BuyBox({ card }: { card: CardRec }) {
   const market = priceFor(card)
   const paid = Number(price.replace(',', '.'))
   const pct = market && paid > 0 ? overPct(paid, market * n) : undefined
+  // l'allenatore: se stai per ripetere un'abitudine che ti è costata, te lo dice (una cosa sola)
+  const [coach, setCoach] = useState<{ c: Coach; rise?: number }>()
+  useEffect(() => {
+    if (!open) return
+    let on = true
+    Promise.all([cachedCoach(), ensureHist([card])]).then(([c]) => {
+      if (on) setCoach({ c, rise: card.game === 'pokemon' ? riseBefore(card.apiId, new Date().toLocaleDateString('sv-SE')) : undefined })
+    })
+    return () => {
+      on = false
+    }
+  }, [open, card])
+  const warn = coach ? coachWarning(coach.c, { w: where, paid: paid > 0 ? paid / n : 0, market, rise: coach.rise }) : undefined
 
   if (!open)
     return (
@@ -68,6 +83,11 @@ export function BuyBox({ card }: { card: CardRec }) {
               Hai pagato <b>{pct > 0 ? `il ${pctLabel(pct).slice(1)} sopra` : `il ${pctLabel(pct).slice(1)} sotto`}</b> il mercato di oggi ({euro(market * n)}).
             </>
           )}
+        </p>
+      )}
+      {warn && (
+        <p className="coach-warn" role="note">
+          <b>Attento: la solita trappola.</b> {warn}
         </p>
       )}
       <div className="row gap">

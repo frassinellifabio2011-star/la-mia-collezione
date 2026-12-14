@@ -861,6 +861,27 @@ await step('Obiettivo con piano: mesi, ritardo e piano del mese', async () => {
   await page.reload()
 })
 
+await step('Il tuo allenatore: pochi dati, poi le abitudini', async () => {
+  await go('/allenatore')
+  await expectVisible('text=Mi servono ancora un po')
+  await page.evaluate(() => new Promise((ok) => {
+    const r = indexedDB.open('collefabione')
+    r.onsuccess = () => {
+      const t = r.result.transaction('meta', 'readwrite')
+      for (let i = 0; i < 10; i++) {
+        const fiera = i < 5
+        t.objectStore('meta').put({ key: 'x:acq:c' + i, value: { v: { id: 'c' + i, k: 'custom:coach-' + i, n: 1, p: fiera ? 12 : 9.5, w: fiera ? 'fiera' : 'cardmarket', d: '2026-12-01', m: 10 }, at: Date.now() } })
+      }
+      t.oncomplete = ok
+    }
+  }))
+  await page.reload()
+  await expectVisible('.coach-habit:has-text("Alle fiere paghi troppo"):has-text("+20%")')
+  await expectVisible('.acq-hero:has-text("Alla prossima fiera")')
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); for (let i = 0; i < 10; i++) t.objectStore('meta').delete('x:acq:c' + i); t.oncomplete = ok } }))
+  await page.reload()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

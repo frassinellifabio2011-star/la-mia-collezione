@@ -1,7 +1,7 @@
 // Valore (nuova scheda della barra in basso): quanto vale la collezione, cosa succederà, investimenti,
 // piano del mese, Oracolo, occasioni e statistiche, tutto in un posto.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BarChart3, CalendarCheck, ChevronRight, MessageCircleQuestion, Radar, ShoppingBag, TrendingUp, Receipt, Radio, Target } from 'lucide-react'
+import { BarChart3, CalendarCheck, ChevronRight, MessageCircleQuestion, Radar, ShoppingBag, TrendingUp, Receipt, Radio, Target, GraduationCap } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { FutureChart } from '../components/FutureChart'
@@ -121,6 +121,14 @@ export function ValuePage() {
           <span className="lp-t">
             <b>Piano del mese</b>
             <small>cosa vendere, comprare e tenere</small>
+          </span>
+          <ChevronRight className="chev" />
+        </Link>
+        <Link to="/allenatore" className="lp-row">
+          <GraduationCap />
+          <span className="lp-t">
+            <b>Il tuo allenatore</b>
+            <small>le abitudini che ti costano, e cosa fare</small>
           </span>
           <ChevronRight className="chev" />
         </Link>

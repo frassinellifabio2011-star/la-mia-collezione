@@ -30,7 +30,7 @@ import {
   TrendingUp,
   CalendarCheck,
   Telescope,
-  Gem, Receipt, Radio, Target } from 'lucide-react'
+  Gem, Receipt, Radio, Target, GraduationCap } from 'lucide-react'
 import { parseQuery, scoreText } from './fuzzy'
 
 export type PlaceGroup = 'add' | 'coll' | 'buy' | 'sell' | 'value' | 'data'
@@ -61,6 +61,7 @@ export const PLACES: Place[] = [
   { group: 'sell', label: 'Vendi le doppie', to: '/vendi', Icon: Tags, hint: 'Prezzo consigliato e guadagno netto', words: 'vendere vendita prezzo cardmarket vinted ebay annuncio doppie' },
   { group: 'coll', label: 'Mazzi', to: '/mazzi', Icon: Swords, hint: 'Mazzi Pokémon e Magic che puoi fare con le tue carte', words: 'mazzo mazzi deck torneo limitless commander gioca costruire lista' },
   { group: 'value', label: 'Oracolo', to: '/oracolo', Icon: Radar, hint: 'Compra adesso o aspetta? Previsioni dei prezzi', words: 'oracolo previsione prezzi aspetta compra vendi curva set' },
+  { group: 'value', label: 'Il tuo allenatore', to: '/allenatore', Icon: GraduationCap, hint: 'Le abitudini che ti costano, e cosa fare', words: 'allenatore consigli errori abitudini paghi troppo vendi presto' },
   { group: 'value', label: 'Obiettivi', to: '/obiettivi', Icon: Target, hint: 'Un traguardo e un piano mese per mese', words: 'obiettivo traguardo completare set piano budget mesi risparmio' },
   { group: 'value', label: 'Radar dell’hype', to: '/hype', Icon: Radio, hint: 'I Pokémon di cui si parla di più adesso', words: 'hype radar moda notizie wikipedia salita tendenza' },
   { group: 'value', label: 'I tuoi acquisti', to: '/acquisti', Icon: Receipt, hint: 'Paghi sopra o sotto il mercato, e dove', words: 'pagella acquisti comprato pagato fiera spesa affari' },

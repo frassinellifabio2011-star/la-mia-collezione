@@ -16818,3 +16818,57 @@ button.tw-row:hover {
 .goal-inplan .chip {
   align-self: flex-start;
 }
+
+/* Il tuo allenatore */
+.coach-advice {
+  margin: 6px 0 0 !important;
+  font-size: 1.15rem !important;
+  font-weight: 600;
+  line-height: 1.35 !important;
+  color: #ecece8 !important;
+}
+.coach-habit {
+  margin-bottom: 12px;
+  gap: 6px;
+}
+.coach-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.coach-h span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.coach-h .bad {
+  color: var(--danger);
+}
+.coach-h .good {
+  color: var(--good);
+}
+.coach-habit p,
+.coach-start p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.coach-fix {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.coach-start {
+  gap: 10px;
+}
+.coach-bar span {
+  background: var(--text, #16181b);
+}
+.coach-warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
