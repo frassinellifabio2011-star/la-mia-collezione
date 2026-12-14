@@ -43,6 +43,7 @@ const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m
 const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
 const RecognizeSettingsPage = page(() => import('./pages/RecognizeSettingsPage').then((m) => ({ default: m.RecognizeSettingsPage })))
+const PurchasesPage = page(() => import('./pages/PurchasesPage').then((m) => ({ default: m.PurchasesPage })))
 const StatsPage = page(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
 const NfcPage = page(() => import('./pages/NfcPage').then((m) => ({ default: m.NfcPage })))
 const ThemesPage = page(() => import('./pages/ThemesPage').then((m) => ({ default: m.ThemesPage })))
@@ -225,6 +226,7 @@ function Shell() {
               <Route path="/telegram" element={<TelegramPage />} />
               <Route path="/piano" element={<PlanPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
+              <Route path="/acquisti" element={<PurchasesPage />} />
               <Route path="/oracolo" element={<OraclePage />} />
               <Route path="/oracolo/compra" element={<BuyNowPage />} />
               <Route path="/investimenti" element={<InvestPage />} />

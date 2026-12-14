@@ -12,6 +12,7 @@ import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
 import { euro, fullValue, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { InvestBox } from './InvestBox'
+import { BuyBox } from './BuyBox'
 import { GradedBox } from './GradedBox'
 import { useSolo } from '../lib/solo'
 import { CameoBox } from './CameoBox'
@@ -276,6 +277,8 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                 </label>
               </div>
             </div>
+
+            {card.game !== 'custom' && <BuyBox card={card} />}
 
             {owned && owned.total > 0 && card.game !== 'custom' && <InvestBox card={card} owned={owned} listing={`${card.name} ${card.num}${set ? ` – ${set.name}` : ""}`} />}
 

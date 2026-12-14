@@ -64,6 +64,10 @@ jobs:
         env:
           OUT: dati
         run: node scripts/oriente.mjs || echo "Carte giapponesi oggi non aggiornate"
+      - name: Radar dell'hype
+        env:
+          OUT: dati
+        run: node scripts/hype.mjs || echo "Radar dell'hype oggi non aggiornato"
       - name: Carte dove compare un Pokémon (elenco dei collezionisti)
         env:
           OUT: dati

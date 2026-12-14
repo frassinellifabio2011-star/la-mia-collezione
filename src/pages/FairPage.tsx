@@ -1,3 +1,4 @@
+import { addPurchase } from '../lib/purchases'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Camera, Check, ChevronLeft, ExternalLink, Heart, Loader2, MapPin, ScanBarcode, Search, ShoppingBag, Wifi, WifiOff, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -8,7 +9,7 @@ import { BarcodeScanner } from '../components/BarcodeScanner'
 import { CardImage, type CardLike } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { Photo } from '../components/Photo'
-import { changeQty, refreshCard, updateOwnedInfo } from '../lib/catalog'
+import { changeQty, refreshCard } from '../lib/catalog'
 import { findByEan, FORMAT_LABEL, movieLinks, movieValue } from '../lib/movies'
 import { identifyPhoto } from '../lib/recognize'
 import { prepareHit, searchCatalogLocal, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
@@ -211,7 +212,8 @@ function CardVerdict({ cardKey, onReset }: { cardKey: string; onReset: () => voi
 
   const bought = async () => {
     await changeQty(card, 'normal', 1)
-    if (num(price) > 0) await updateOwnedInfo(card, { paid: Math.round(((owned?.paid ?? 0) + num(price)) * 100) / 100 })
+    // nella pagella dei tuoi acquisti, col prezzo di mercato di oggi (aggiunge anche il «pagata in totale»)
+    if (num(price) > 0) await addPurchase(card, num(price), 'fiera')
     haptic(30)
     showToast(`${card.name} aggiunta${num(price) ? ` (pagata ${euro(num(price))})` : ''}`)
   }

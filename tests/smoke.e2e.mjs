@@ -640,8 +640,9 @@ await step('Stesso disegno e uguale per giocare: scheda carta e mazzo', async ()
   const fake = { v: 1, updated: '2026-12-09', img: '', sets: { 'zz8': 'ZZA' }, cards, arts: [[info.apiId, 'zz9-999']], plays }
   await page.route('**/dati/gemelle/v1/gemelle.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fake) }))
   await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'); t.objectStore('meta').delete('gemelle'); t.oncomplete = ok } }))
-  await page.goto(BASE + '#/set/' + encodeURIComponent(info.setKey) + '?carta=' + encodeURIComponent(info.key))
+  // prima si ricarica (via i dati vecchi dalla memoria), poi si apre la carta: la ricarica chiuderebbe la scheda
   await page.reload()
+  await page.goto(BASE + '#/set/' + encodeURIComponent(info.setKey) + '?carta=' + encodeURIComponent(info.key))
   await expectVisible('.tw-box:has-text("Stesso disegno in altri set")')
   if ((await page.locator('.tw-row').count()) !== 2) throw new Error('dovrebbero esserci 2 versioni')
   await expectVisible('.tw-row .tw-p.low:has-text("la più economica")')
@@ -790,6 +791,33 @@ await step('Valore: futuro della collezione e piano del mese', async () => {
   await go('/investimenti/occasioni')
   await expectVisible('.chip:has-text("Sigillati")')
   await noCrash()
+})
+
+await step('Pagella dei tuoi acquisti: media, posti e affari', async () => {
+  await go('/acquisti')
+  await expectVisible('text=Ancora nessun acquisto segnato')
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['meta', 'cards'], 'readwrite')
+          const put = (id, v) => tx.objectStore('meta').put({ key: 'x:acq:' + id, value: { v: { id, ...v }, at: Date.now() } })
+          put('a1', { k: 'pokemon:acq-1', n: 1, p: 110, w: 'fiera', d: '2026-12-01', m: 100 })
+          put('a2', { k: 'pokemon:acq-2', n: 2, p: 18, w: 'cardmarket', d: '2026-11-20', m: 10 })
+          put('a3', { k: 'custom:acq-3', n: 1, p: 30, w: 'fiera', d: '2026-12-10', m: 20 })
+          tx.objectStore('cards').put({ key: 'custom:acq-3', game: 'custom', setKey: 'custom:acq', num: '3', idx: 0, name: 'Carta pagata cara' })
+          tx.oncomplete = res
+        }
+      }),
+  )
+  await page.reload()
+  await expectVisible('.acq-big:has-text("+13%")')
+  await expectVisible('.acq-where:has-text("Fiera"):has-text("+17%")')
+  await expectVisible('.acq-row:has-text("Carta pagata cara"):has-text("+50%")')
+  // via i dati di prova, per non disturbare le altre prove
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['meta', 'cards'], 'readwrite'); for (const id of ['a1', 'a2', 'a3']) t.objectStore('meta').delete('x:acq:' + id); t.objectStore('cards').delete('custom:acq-3'); t.oncomplete = ok } }))
+  await page.reload()
 })
 
 await step('Nessun errore JavaScript', async () => {
