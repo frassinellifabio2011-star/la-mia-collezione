@@ -323,6 +323,8 @@ for (const [hash, sel] of [
   ['/piano', '.pg-head h1'],
   ['/investimenti/occasioni', '.invest-page'],
   ['/vendi', '.sell-page'],
+  ['/chiedi', '.ask-form'],
+  ['/telegram', '.tg-page'],
   ['/fiera/lista', '.fair-list-page'],
   ['/temi', '.themes-page'],
   ['/nfc', '.nfc-page'],
@@ -341,6 +343,14 @@ for (const [hash, sel] of [
     await noCrash()
   })
 }
+
+await step('Chiedi alla collezione risponde senza internet', async () => {
+  await go('/chiedi')
+  await page.fill('.ask-form input', 'quanto vale la mia collezione')
+  await page.press('.ask-form input', 'Enter')
+  await expectVisible('text=La collezione oggi vale')
+  await noCrash()
+})
 
 await step('La ricerca trova anche le funzioni', async () => {
   await go('/cerca')

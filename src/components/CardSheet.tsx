@@ -12,6 +12,7 @@ import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
 import { euro, fullValue, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { InvestBox } from './InvestBox'
+import { GradedBox } from './GradedBox'
 import { useSolo } from '../lib/solo'
 import { CameoBox } from './CameoBox'
 import { TwinsBox } from './TwinsBox'
@@ -228,6 +229,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
 
             {card.game !== 'custom' && !solo && <PriceTrend card={card} />}
             {card.game === 'pokemon' && !solo && <OraclePanel card={card} />}
+            {card.game === 'pokemon' && !solo && <GradedBox card={card} owned={owned} />}
 
             <div>
               <label className="field">

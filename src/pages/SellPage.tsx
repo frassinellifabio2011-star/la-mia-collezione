@@ -1,6 +1,6 @@
 // "Vendi le doppie": prezzo consigliato per Cardmarket, Vinted o eBay, guadagno netto e cosa conviene fare.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronLeft, ClipboardCopy, ImageDown, Loader2, Settings2, Package } from 'lucide-react'
+import { Check, ChevronLeft, ClipboardCopy, ImageDown, Loader2, Settings2, Package, Tags } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { deckLocks, spareOf } from '../lib/myDecks'
@@ -9,7 +9,9 @@ import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
 import { cardOracle, useOracle } from '../lib/oracleData'
-import { DEFAULT_FEES, LOT_UNDER, PLATFORM_LABEL, planSale, type Fees, type Platform, type SellInput } from '../lib/sell'
+import { DEFAULT_FEES, LOT_UNDER, MIN_SALES, myRatio, paceFactor, PLATFORM_LABEL, planSale, type Fees, type Pace, type Platform, type SellInput } from '../lib/sell'
+import { askText } from '../components/Ask'
+import { loadPastSales, sellSpare } from '../lib/invest'
 import { shareAsImages } from '../lib/shareImage'
 import { showToast } from '../lib/toast'
 import { euro, fitVariant, priceFor, VARIANT_LABEL } from '../lib/value'
@@ -27,6 +29,14 @@ export function SellPage() {
   const [sharing, setSharing] = useState(false)
   const m = useOracle()
   const fees = allFees[platform]
+  const [pace, setPaceState] = useState<Pace>(() => (localStorage.getItem('sell-pace') as Pace) || 'solito')
+  const setPace = (p: Pace) => {
+    setPaceState(p)
+    localStorage.setItem('sell-pace', p)
+  }
+  const past = useLiveQuery(loadPastSales)
+  const mine = useMemo(() => (past ? myRatio(past, allFees) : undefined), [past, allFees])
+  const factor = mine ? paceFactor(pace, mine.ratio) : undefined
   const setPlatform = (p: Platform) => {
     setPlatformState(p)
     localStorage.setItem('sell-platform', p)
@@ -66,8 +76,8 @@ export function SellPage() {
         pct90: oracle?.f.pct90,
       }
     })
-    return { ...planSale(inputs, platform, fees), byKey }
-  }, [data, m, platform, fees])
+    return { ...planSale(inputs, platform, fees, factor), byKey }
+  }, [data, m, platform, fees, factor])
 
   const line = (key: string) => {
     const x = plan?.byKey.get(key)
@@ -112,13 +122,29 @@ export function SellPage() {
     setSharing(false)
   }
 
+  const markSold = async (key: string, price: number) => {
+    const x = plan?.byKey.get(key)
+    if (!x) return
+    const f = fees
+    const net = Math.max(0, Math.round((price * (1 - f.pct) - f.fixed - f.pack) * 100) / 100)
+    const v = await askText({ title: 'Quanto hai incassato?', text: 'Per una copia, già tolte commissioni e spese. L’app impara a che prezzo vendi di solito.', initial: String(net).replace('.', ','), ok: 'Segna venduta' })
+    if (v == null) return
+    const got = Number(v.replace(',', '.'))
+    if (!(got >= 0)) return
+    const variant = (Object.entries(x.o.qty).find(([, q]) => (q ?? 0) > 0)?.[0] ?? 'normal') as Parameters<typeof sellSpare>[1]
+    const ref = x.card.prices?.[fitVariant(x.card, 'normal')] ?? priceFor(x.card) ?? price
+    await sellSpare(x.card, variant, got, ref, platform)
+    showToast(`${x.card.name}: vendita segnata`)
+  }
+
   const chip = (v: string) => (v === 'vendi' ? 'Vendi ora' : v === 'tieni' ? 'Tieni' : 'Nel lotto')
 
   type Row = NonNullable<typeof plan>['rows'][number]
   const row = (r: Row, i: number, why: boolean) => {
     const x = plan!.byKey.get(r.key)!
     return (
-      <button key={r.key} className="lp-row sell-r" style={idx(i)} onClick={() => setOpen(r.key)}>
+      <div key={r.key} className="lp-row sell-r sell-r2" style={idx(i)}>
+        <button className="sell-open" onClick={() => setOpen(r.key)}>
         <CardImage card={x.card} className="thumb" />
         <span className="lp-t">
           <b>{x.card.name}</b>
@@ -136,7 +162,11 @@ export function SellPage() {
           <b className="num">{euro(r.price)}</b>
           <small className="num">netto {euro(r.net)}</small>
         </span>
-      </button>
+        </button>
+        <button className="sell-mark" onClick={() => void markSold(r.key, r.price)} aria-label={`Segna venduta ${x.card.name}`} title="Segna venduta">
+          <Tags aria-hidden="true" />
+        </button>
+      </div>
     )
   }
 
@@ -160,6 +190,39 @@ export function SellPage() {
           </button>
         ))}
       </div>
+
+      <section className="sell-mine" aria-label="Il tuo prezzo">
+        {mine ? (
+          <>
+            <p>
+              Le tue ultime <b>{mine.n} vendite</b> sono andate in media al <b className="gold-text">{Math.round(mine.ratio * 100)}%</b> del prezzo di tendenza.
+            </p>
+            <svg className="sell-mine-dots" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true">
+              <line x1="0" y1="20" x2="300" y2="20" />
+              {mine.points.map((r, i) => (
+                <circle key={i} cx={10 + (i * 280) / Math.max(1, mine.points.length - 1)} cy={20 - Math.max(-18, Math.min(18, (r - 1) * 120))} r="4" />
+              ))}
+            </svg>
+            <div className="row gap filters" role="radiogroup" aria-label="Quanto in fretta vuoi vendere">
+              {(
+                [
+                  ['veloce', 'Veloce'],
+                  ['solito', 'Come al solito'],
+                  ['paziente', 'Paziente'],
+                ] as [Pace, string][]
+              ).map(([k, label]) => (
+                <button key={k} role="radio" aria-checked={pace === k} className={`chip ${pace === k ? 'active' : ''}`} onClick={() => setPace(k)}>
+                  {label} · {Math.round(paceFactor(k, mine.ratio) * 100)}%
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="muted small">
+            Quando vendi una carta toccala con <Tags className="inline-ico" aria-hidden="true" /> «Segna venduta»: dopo {MIN_SALES} vendite l’app impara a che prezzo vendi di solito e corregge i consigli{past?.length ? ` (ne hai segnate ${past.length})` : ''}.
+          </p>
+        )}
+      </section>
 
       {plan && (
         <section className="sell-summary">

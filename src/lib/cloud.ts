@@ -97,6 +97,29 @@ export async function saveMyDoc(data: Record<string, unknown>) {
   if (!res.ok) throw new Error(`Firebase: ${res.status}`)
 }
 
+/** Come saveMyDoc, ma per campi dentro una mappa ("tg.opt"): gli altri campi della mappa restano com'erano.
+ *  Un valore undefined cancella il campo. */
+export async function saveMyFields(fields: Record<string, unknown>) {
+  const s = await session()
+  const body: Record<string, unknown> = {}
+  for (const [path, v] of Object.entries(fields)) {
+    if (v === undefined) continue
+    const parts = path.split('.')
+    let o = body
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {}) as Record<string, unknown>
+    o[parts[parts.length - 1]] = v
+  }
+  const mask = Object.keys(fields)
+    .map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`)
+    .join('&')
+  const res = await fetch(`${DOCS}/users/${s.uid}?${mask}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.idToken}` },
+    body: JSON.stringify({ fields: (toFs(body) as { mapValue: { fields?: Record<string, FsValue> } }).mapValue.fields ?? {} }),
+  })
+  if (!res.ok) throw new Error(`Firebase: ${res.status}`)
+}
+
 export async function readMyDoc(): Promise<Record<string, unknown> | undefined> {
   const s = await session()
   const res = await fetch(`${DOCS}/users/${s.uid}`, { headers: { Authorization: `Bearer ${s.idToken}` } })

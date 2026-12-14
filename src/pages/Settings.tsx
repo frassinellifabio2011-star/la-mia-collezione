@@ -1,7 +1,7 @@
 import { askChoice } from '../components/Ask'
 import { CondOffSection } from '../components/CondOffSection'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Disc3, Download, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Upload } from 'lucide-react'
+import { ChevronRight, Disc3, Download, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Upload, Send } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { getMeta } from '../db'
@@ -225,6 +225,14 @@ export function Settings() {
             <span className="lp-t">
               <b>Importa</b>
               <small>Cardmarket, UnaCollezione, Kyub, un tuo foglio</small>
+            </span>
+            <ChevronRight className="chev" />
+          </Link>
+          <Link to="/telegram" className="lp-row">
+            <Send />
+            <span className="lp-t">
+              <b>Telegram</b>
+              <small>il tuo bot: foto, domande e avvisi in chat</small>
             </span>
             <ChevronRight className="chev" />
           </Link>

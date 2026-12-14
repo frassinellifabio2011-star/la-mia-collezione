@@ -72,17 +72,23 @@ async function sealedWatch() {
 export async function pushWatch() {
   const watch = await watchList()
   const sealed = await sealedWatch()
+  const { gradedWatch } = await import('./graded')
+  const gr = await gradedWatch()
   // quanti investimenti hai: il 1° del mese arriva l'avviso del piano del mese
   const inv = (await db.owned.filter((o) => !!o.inv && o.total > 0).count()) + (await db.uniques.filter((u) => !!u.inv).count())
   await saveMyDoc({
     watch,
     ...sealed,
     inv,
+    gr,
     push: getSub() ?? null,
     prefs: getPrefs(),
     updatedAt: Date.now(),
   })
   await setMeta('cloudAt', Date.now())
+  // riassunto della collezione per le domande al bot di Telegram (solo se è collegato)
+  const { uploadAsk } = await import('./telegram')
+  await uploadAsk().catch(() => undefined)
 }
 
 /** Prende lo storico dei prezzi salvato ogni giorno da GitHub e lo unisce a quello del telefono */
@@ -113,7 +119,7 @@ export async function pullPrices() {
 }
 
 /** All'apertura dell'app, al massimo due volte al giorno; silenzioso se Firebase non risponde */
-const WATCH_V = 5 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese
+const WATCH_V = 6 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese; 6: gradate
 export async function cloudSync(force = false) {
   if ((await getMeta<number>('watchV')) !== WATCH_V) force = true
   const last = (await getMeta<number>('cloudAt')) ?? 0
@@ -124,6 +130,8 @@ export async function cloudSync(force = false) {
     await setMeta('watchV', WATCH_V)
     await pullPrices()
     await pullDeals()
+    const { pullGraded } = await import('./graded')
+    await pullGraded().catch(() => undefined)
   } catch {
     /* Firebase non ancora pronto o offline: riproviamo alla prossima apertura */
   }

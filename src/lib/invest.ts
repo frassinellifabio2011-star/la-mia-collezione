@@ -3,6 +3,7 @@ import { db, type CardRec, type InvInfo, type Variant } from '../db'
 import { changeQty } from './catalog'
 import { deleteExtra, getExtra, listExtras, putExtra } from './extras'
 import { holdingOfCard, holdingOfSealed, today, type Holding, type Sale } from './investCore'
+import type { PastSale, Platform } from './sell'
 import { deleteUnique } from './uniques'
 
 export * from './investCore'
@@ -58,7 +59,7 @@ export async function buyCardInvest(card: CardRec, price: number, variant: Varia
 /** «Segna venduta»: un pezzo in meno, la vendita resta nel registro con il guadagno */
 export async function sellOne(h: Holding, got: number) {
   const paidEach = h.paid != null ? r2(h.paid / h.n) : 0
-  const sale: Sale = { id: Math.random().toString(36).slice(2, 10), key: h.key, name: h.name, kind: h.kind, paid: paidEach, got: r2(got), at: today(), bought: h.at }
+  const sale: Sale = { id: Math.random().toString(36).slice(2, 10), key: h.key, name: h.name, kind: h.kind, paid: paidEach, got: r2(got), at: today(), bought: h.at, ref: h.each }
   await putExtra(`x:invsale:${sale.id}`, sale)
   if (h.card) {
     const o = await db.owned.get(h.key)
@@ -75,3 +76,41 @@ export async function sellOne(h: Holding, got: number) {
 }
 
 export const deleteSale = (id: string) => deleteExtra(`x:invsale:${id}`)
+
+// ---------- vendite delle doppie (Vendi) e il tuo prezzo ----------
+
+interface SpareSale {
+  id: string
+  key: string
+  name: string
+  got: number
+  ref: number
+  at: string
+  platform: Platform
+}
+
+/** Segna venduta una doppia dalla pagina Vendi: una copia in meno e l'app impara a che prezzo vendi */
+export async function sellSpare(card: CardRec, variant: Variant, got: number, ref: number, platform: Platform) {
+  const sale: SpareSale = { id: Math.random().toString(36).slice(2, 10), key: card.key, name: card.name, got: r2(got), ref, at: today(), platform }
+  await putExtra(`x:sale:${sale.id}`, sale)
+  await changeQty(card, variant, -1)
+}
+
+/** Tutte le vendite segnate (doppie e investimenti di carte), con il prezzo di mercato di quel giorno */
+export async function loadPastSales(): Promise<PastSale[]> {
+  const spare = (await listExtras<SpareSale>('x:sale:')).map((x) => x.v)
+  const inv = (await loadSales()).filter((s) => s.kind !== 'sigillato')
+  const missing = inv.filter((s) => s.ref == null)
+  const hist = new Map((await db.prices.bulkGet(missing.map((s) => s.key))).filter((x) => !!x).map((x) => [x!.key, x!.points]))
+  const out: PastSale[] = spare.map((x) => ({ got: x.got, ref: x.ref, at: x.at, platform: x.platform }))
+  for (const s of inv) {
+    let ref = s.ref
+    if (ref == null) {
+      // vendite vecchie: il prezzo di quel giorno dallo storico della carta
+      const pts = hist.get(s.key)
+      ref = pts?.filter((p) => p.d <= s.at).pop()?.p
+    }
+    if (ref) out.push({ got: s.got, ref, at: s.at, platform: 'cardmarket' })
+  }
+  return out
+}

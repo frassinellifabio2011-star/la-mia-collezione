@@ -5,6 +5,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarCheck,
+  Send,
   Brush,
   ChevronRight,
   Clapperboard,
@@ -42,6 +43,7 @@ import { loadHoldings, reached } from '../lib/invest'
 import { thisMonth, type PlanSnap } from '../lib/plan'
 import { listSealedWishes, loadSealed, sealedPrice } from '../lib/sealed'
 import { wishState } from '../lib/sealedCore'
+import { tgLinkedHere, tgState } from '../lib/telegram'
 
 // stelle lontane nell'oblò (fisse: niente casuale, così non saltano a ogni apertura)
 const STARS: [number, number, number][] = [
@@ -94,6 +96,14 @@ export function Home() {
     return { hits: reached(hs), plan: plan ? { left, month: new Date().toLocaleDateString('it-IT', { month: 'long' }) } : undefined }
   })
   const [sealedBelow, setSealedBelow] = useState<string[]>([])
+  // foto mandate al bot di Telegram, da confermare
+  const [tgIn, setTgIn] = useState(0)
+  useEffect(() => {
+    if (!tgLinkedHere()) return
+    tgState()
+      .then((s) => setTgIn(s.inbox.length))
+      .catch(() => {})
+  }, [])
   useEffect(() => {
     void (async () => {
       const ws = await listSealedWishes()
@@ -112,7 +122,7 @@ export function Home() {
 
   const deals = wishes?.filter((w) => w.below) ?? []
   const todoCount =
-    (solo ? 0 : (todo?.hits.length ?? 0) + (todo?.plan && todo.plan.left > 0 ? 1 : 0) + (risers?.length ? 1 : 0)) + (sealedBelow.length ? 1 : 0) + (deals.length ? 1 : 0)
+    (solo ? 0 : (todo?.hits.length ?? 0) + (todo?.plan && todo.plan.left > 0 ? 1 : 0) + (risers?.length ? 1 : 0)) + (sealedBelow.length ? 1 : 0) + (deals.length ? 1 : 0) + (tgIn > 0 ? 1 : 0)
   const incoming = sum.shipments.filter((s) => s.direction === 'in' && !isDone(s)).length
   const toShip = sum.shipments.filter((s) => s.direction === 'out' && s.status === 0).length
   const recentSets = sum.sets
@@ -222,6 +232,18 @@ export function Home() {
               <ChevronRight />
             </Link>
           ))}
+        {tgIn > 0 && (
+          <Link to="/telegram" className="alert a-info">
+            <Send />
+            <span>
+              <b>
+                {tgIn} {tgIn === 1 ? 'carta arrivata' : 'carte arrivate'} da Telegram
+              </b>
+              <small>controlla e aggiungi</small>
+            </span>
+            <ChevronRight />
+          </Link>
+        )}
         {sealedBelow.length > 0 && (
           <Link to="/sigillati?tab=desideri" className="alert a-ok">
             <TrendingDown />

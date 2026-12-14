@@ -9,6 +9,7 @@
 //   set      avvisa dei nuovi set Tomodachi Press (NAMES = elenco dei nomi)
 //
 // Segreti richiesti: FIREBASE_SERVICE_ACCOUNT (JSON), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+// Facoltativo: TELEGRAM_BOT_TOKEN (gli stessi avvisi anche nella chat del bot, se collegato e acceso nell'app)
 import admin from 'firebase-admin'
 import webpush from 'web-push'
 import { tcgdexFetch } from './tcgdex-fetch.mjs'
@@ -29,16 +30,38 @@ const APP = 'https://frassinellifabio2011-star.github.io/la-mia-collezione/'
 const users = (await fs.collection('users').get()).docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }))
 console.log(`Dispositivi collegati: ${users.length}, con notifiche: ${users.filter((u) => u.push).length}`)
 
-/** Manda una notifica; se il telefono non c'è più, toglie l'iscrizione */
+const TG = process.env.TELEGRAM_BOT_TOKEN || ''
+/** Il bot di Telegram è collegato e gli avvisi in chat sono accesi */
+const tgOn = (u) => !!(TG && u.tg?.chat && u.tg?.opt?.avvisi !== false)
+/** Si può avvisare: notifiche del telefono o chat di Telegram */
+const reach = (u) => !!u.push || tgOn(u)
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+async function sendTg(u, msg) {
+  try {
+    const link = msg.url ? `\n<a href="${esc(msg.url)}">Apri nell’app</a>` : ''
+    const r = await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: u.tg.chat, text: `<b>${esc(msg.title)}</b>\n${esc(msg.body)}${link}`, parse_mode: 'HTML', disable_web_page_preview: true }),
+    }).then((x) => x.json())
+    return !!r.ok
+  } catch {
+    return false
+  }
+}
+
+/** Manda una notifica (telefono e/o Telegram); se il telefono non c'è più, toglie l'iscrizione */
 async function send(u, msg) {
-  if (!u.push) return false
+  const viaTg = tgOn(u) && msg.tag !== 'prova' ? await sendTg(u, msg) : false
+  if (!u.push) return viaTg
   try {
     await webpush.sendNotification(JSON.parse(u.push), JSON.stringify(msg), { TTL: 12 * 3600 })
     return true
   } catch (e) {
     console.log(`  invio non riuscito (${e.statusCode ?? e.message})`)
     if (e.statusCode === 404 || e.statusCode === 410) await u.ref.update({ push: null })
-    return false
+    return viaTg
   }
 }
 
@@ -180,7 +203,7 @@ const getDati = async (path) => {
     return undefined
   }
 }
-const needSealed = users.some((u) => u.push && (u.sw?.length || u.so?.length))
+const needSealed = users.some((u) => reach(u) && (u.sw?.length || u.so?.length))
 const sealedNow = new Map()
 let reprints = {}
 if (needSealed) {
@@ -202,7 +225,7 @@ for (const u of users) {
   const recently = (id, days) => sent[id] && Date.now() - sent[id] < days * DAY
   const msgs = []
 
-  if (u.push && u.prefs?.wishes !== false) {
+  if (reach(u) && u.prefs?.wishes !== false) {
     const deals = (u.watch ?? []).filter((c) => c.t != null && todayPrice.has(c.k) && todayPrice.get(c.k).p <= c.t && !recently(`w:${c.k}`, 7))
     if (deals.length) {
       const d = deals[0]
@@ -216,7 +239,7 @@ for (const u of users) {
     }
   }
 
-  if (u.push && u.prefs?.risers !== false) {
+  if (reach(u) && u.prefs?.risers !== false) {
     const risers = (u.watch ?? [])
       .filter((c) => c.n > 0 && !c.manual && todayPrice.has(c.k) && !recently(`r:${c.k}`, 14))
       .map((c) => {
@@ -242,7 +265,7 @@ for (const u of users) {
   }
 
   // investimenti: la carta ha raggiunto il prezzo a cui volevi venderla
-  if (u.push && u.prefs?.risers !== false) {
+  if (reach(u) && u.prefs?.risers !== false) {
     const hits = (u.watch ?? []).filter((c) => c.s != null && c.n > 0 && todayPrice.has(c.k) && todayPrice.get(c.k).p >= c.s && !recently(`s:${c.k}`, 14))
     if (hits.length) {
       const h = hits[0]
@@ -257,7 +280,7 @@ for (const u of users) {
   }
 
   // desideri sigillati: sotto il tuo prezzo o sotto il prezzo di negozio
-  if (u.push && u.prefs?.wishes !== false && sealedNow.size) {
+  if (reach(u) && u.prefs?.wishes !== false && sealedNow.size) {
     const deals = (u.sw ?? [])
       .map((w) => ({ w, p: sealedNow.get(w.id) }))
       .filter(({ w, p }) => p != null && ((w.t != null && p <= w.t) || (w.shop != null && p <= w.shop)) && !recently(`sw:${w.id}`, 7))
@@ -275,7 +298,7 @@ for (const u of users) {
   }
 
   // possibile ristampa di un set di cui hai dei sigillati
-  if (u.push && u.prefs?.risers !== false) {
+  if (reach(u) && u.prefs?.risers !== false) {
     const hits = (u.so ?? []).filter((s) => reprints[s.e] && !recently(`rp:${s.e}`, 21))
     if (hits.length) {
       const s = hits[0]
@@ -293,7 +316,7 @@ for (const u of users) {
   // il 1° del mese: il piano del mese è pronto (solo a chi ha degli investimenti)
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Rome' }))
   const planId = `plan:${now.getFullYear()}-${now.getMonth() + 1}`
-  if (u.push && u.prefs?.risers !== false && now.getDate() === 1 && u.inv > 0 && !sent[planId]) {
+  if (reach(u) && u.prefs?.risers !== false && now.getDate() === 1 && u.inv > 0 && !sent[planId]) {
     const mese = now.toLocaleDateString('it-IT', { month: 'long' })
     msgs.push({
       title: `Il piano di ${mese} è pronto`,
@@ -302,6 +325,26 @@ for (const u of users) {
       tag: 'piano',
     })
     sent[planId] = Date.now()
+  }
+
+  // riepilogo della domenica, solo su Telegram (se acceso)
+  if (tgOn(u) && u.tg?.opt?.settimana && now.getDay() === 0 && !recently('settimana', 6)) {
+    try {
+      const snap = JSON.parse(u.askJson ?? 'null')
+      if (snap?.total) {
+        const prev = u.weekTotal
+        const d = prev ? snap.total - prev : 0
+        await sendTg(u, {
+          title: 'La tua settimana',
+          body: `La collezione vale ${euro(snap.total)}${prev ? ` (${d >= 0 ? '+' : ''}${euro(d)} rispetto a domenica scorsa)` : ''}.`,
+          url: `${APP}#/valore`,
+        })
+        sent.settimana = Date.now()
+        await u.ref.update({ weekTotal: snap.total })
+      }
+    } catch {
+      /* riassunto non valido: niente riepilogo */
+    }
   }
 
   let ok = 0

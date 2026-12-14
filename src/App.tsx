@@ -70,6 +70,8 @@ const CollectionHub = page(() => import('./pages/Hubs').then((m) => ({ default: 
 const TradeHub = page(() => import('./pages/Hubs').then((m) => ({ default: m.TradeHub })))
 const ValuePage = page(() => import('./pages/ValuePage').then((m) => ({ default: m.ValuePage })))
 const FuturePage = page(() => import('./pages/FuturePage').then((m) => ({ default: m.FuturePage })))
+const TelegramPage = page(() => import('./pages/TelegramPage').then((m) => ({ default: m.TelegramPage })))
+const AskPage = page(() => import('./pages/AskPage').then((m) => ({ default: m.AskPage })))
 const PlanPage = page(() => import('./pages/PlanPage').then((m) => ({ default: m.PlanPage })))
 const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
@@ -86,7 +88,7 @@ const NAV: NavItem[] = [
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
   { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|bilancia|fiera|vendi)/.test(p) },
-  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti)/.test(p) },
+  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -219,6 +221,8 @@ function Shell() {
               <Route path="/report" element={<ReportPage />} />
               <Route path="/valore" element={<ValuePage />} />
               <Route path="/futuro" element={<FuturePage />} />
+              <Route path="/chiedi" element={<AskPage />} />
+              <Route path="/telegram" element={<TelegramPage />} />
               <Route path="/piano" element={<PlanPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
               <Route path="/oracolo" element={<OraclePage />} />

@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 /** Intestazione delle pagine dentro Collezione e Scambi: indietro, titolo, una riga che dice a cosa serve, pulsanti a destra */
-export function PageHead({ section, title, meta, children }: { section: 'collezione' | 'scambi' | 'valore'; title: ReactNode; meta?: ReactNode; children?: ReactNode }) {
-  const to = section === 'scambi' ? '/scambi' : section === 'valore' ? '/valore' : '/collezione'
+export function PageHead({ section, title, meta, children }: { section: 'collezione' | 'scambi' | 'valore' | 'profilo'; title: ReactNode; meta?: ReactNode; children?: ReactNode }) {
+  const to = section === 'scambi' ? '/scambi' : section === 'valore' ? '/valore' : section === 'profilo' ? '/profilo' : '/collezione'
   return (
     <header className="pg-head">
-      <Link to={to} className="pg-back" aria-label={`Torna a ${section === 'scambi' ? 'Mercato' : section === 'valore' ? 'Valore' : 'Collezione'}`}>
+      <Link to={to} className="pg-back" aria-label={`Torna a ${section === 'scambi' ? 'Mercato' : section === 'valore' ? 'Valore' : section === 'profilo' ? 'Profilo' : 'Collezione'}`}>
         <ChevronLeft />
       </Link>
       <div className="pg-head-t">

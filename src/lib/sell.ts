@@ -66,11 +66,52 @@ export interface SellRow extends SellInput {
 
 const eur = (n: number) => n.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 
-export function planSale(items: SellInput[], platform: Platform, fees: Fees) {
+// ---------- il tuo prezzo (idea 54): le tue vendite passate correggono il prezzo consigliato ----------
+
+/** Una vendita segnata nell'app: incasso netto e prezzo di mercato di quel giorno */
+export interface PastSale {
+  got: number // incassato, già tolte commissioni e spese
+  ref: number // prezzo di tendenza della carta quel giorno
+  at: string // AAAA-MM-GG
+  platform?: Platform
+}
+export const MIN_SALES = 5
+
+/** A che percentuale del prezzo di tendenza vendi di solito (mediana delle ultime 12 vendite) */
+export function myRatio(sales: PastSale[], fees: Record<Platform, Fees> = DEFAULT_FEES): { n: number; ratio: number; points: number[] } | undefined {
+  const pts = [...sales]
+    .filter((x) => x.ref > 0 && x.got >= 0)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((x) => {
+      const f = fees[x.platform ?? 'cardmarket']
+      // dal netto torniamo al prezzo a cui l'hai venduta
+      const gross = (x.got + f.fixed + f.pack) / (1 - f.pct)
+      return gross / x.ref
+    })
+    .filter((r) => r > 0.4 && r < 1.6)
+    .slice(0, 12)
+  if (pts.length < MIN_SALES) return undefined
+  const sorted = [...pts].sort((a, b) => a - b)
+  const mid = sorted.length % 2 ? sorted[sorted.length >> 1] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
+  return { n: pts.length, ratio: Math.round(Math.min(1.15, Math.max(0.75, mid)) * 100) / 100, points: pts.reverse() }
+}
+
+export type Pace = 'veloce' | 'solito' | 'paziente'
+/** Percentuale del prezzo di tendenza per ogni ritmo */
+export const paceFactor = (pace: Pace, ratio: number) => (pace === 'veloce' ? Math.min(0.9, Math.round((ratio - 0.04) * 100) / 100) : pace === 'paziente' ? Math.max(1, ratio) : ratio)
+
+/** Prezzo dalla tendenza per una percentuale, arrotondato come gli altri */
+export function priceAt(trend: number, factor: number) {
+  const base = trend * factor
+  const step = base < 1 ? 0.01 : base < 10 ? 0.05 : base < 50 ? 0.1 : 0.5
+  return Math.max(0.02, r2(down(base, step)))
+}
+
+export function planSale(items: SellInput[], platform: Platform, fees: Fees, factor?: number) {
   const rows: SellRow[] = items
     .filter((i) => i.trend > 0 && i.extra > 0)
     .map((i) => {
-      const price = suggestPrice(platform, i.trend, platform === 'cardmarket' ? i.low : undefined)
+      const price = factor ? priceAt(i.trend, factor) : suggestPrice(platform, i.trend, platform === 'cardmarket' ? i.low : undefined)
       const net = netOf(price, fees)
       let verdict: SellVerdict = 'vendi'
       let why = ''
@@ -80,6 +121,8 @@ export function planSale(items: SellInput[], platform: Platform, fees: Fees) {
       } else if (price < LOT_UNDER || net <= 0.2) {
         verdict = 'lotto'
         why = `Sotto i ${LOT_UNDER} €: meglio venderla in un lotto`
+      } else if (factor) {
+        why = `Il ${Math.round(factor * 100)}% del prezzo di tendenza (${eur(i.trend)}), come le tue vendite`
       } else if (platform === 'cardmarket' && i.low != null && price < i.low) {
         why = `Offerta più bassa ${eur(i.low)}: un po’ sotto, si vende in fretta`
       } else if (i.oracleSell === 'vendi') {

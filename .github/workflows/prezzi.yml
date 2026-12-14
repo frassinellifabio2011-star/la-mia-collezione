@@ -26,5 +26,13 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           MODE: ${{ inputs.prova && 'prova' || '' }}
         run: node scripts/daily-prices.mjs
+      - name: Prezzi delle gradate
+        if: ${{ !inputs.prova }}
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PPT_API_KEY: ${{ secrets.PPT_API_KEY }}
+        run: node scripts/gradate.mjs
