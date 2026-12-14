@@ -12,6 +12,7 @@ import { showToast } from '../lib/toast'
 import { euro, fitVariant, GAME_LABEL, priceFor } from '../lib/value'
 import { CardImage } from './CardImage'
 import { CardSheet } from './CardSheet'
+import { TrustDot } from './PriceTrust'
 
 type SortKey = 'name' | 'set' | 'num' | 'rarity' | 'qty' | 'price' | 'delta' | 'oracle'
 const PAGE = 300
@@ -267,7 +268,10 @@ export function CardsTable() {
                   <td className="mono">{r.card.num}</td>
                   <td className="muted ct-rar">{r.card.rarity}</td>
                   <td className="r mono">{r.owned.total}</td>
-                  <td className="r mono ct-price sp">{r.price != null ? euro(r.price) : '—'}</td>
+                  <td className="r mono ct-price sp">
+                    {r.price != null ? euro(r.price) : '—'}
+                    {r.price != null && <TrustDot card={r.card} />}
+                  </td>
                   <td className={`r mono sp ${r.delta != null && r.delta > 0.005 ? 'ct-up' : 'muted'}`}>
                     {r.delta != null ? `${r.delta > 0 ? '+' : r.delta < 0 ? '−' : ''}${Math.abs(Math.round(r.delta * 100))} %` : ''}
                   </td>

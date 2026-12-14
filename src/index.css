@@ -17029,3 +17029,181 @@ button.tw-row:hover {
   flex-direction: column;
   gap: 6px;
 }
+
+/* Perché è cambiato il valore */
+.vw-periods {
+  margin-bottom: 12px;
+}
+.vw-total {
+  display: block;
+  font-size: 2.1rem;
+  color: #ecece8;
+  font-variant-numeric: tabular-nums;
+}
+.vw-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 12px 0 10px;
+  background: rgba(255, 255, 255, 0.08);
+  gap: 2px;
+}
+.vw-seg {
+  transform-origin: left;
+  animation: vw-grow 0.6s ease-out both;
+}
+@keyframes vw-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.vw-seg.add,
+.vw-legend i.add {
+  background: #e9b02a;
+}
+.vw-seg.up,
+.vw-legend i.up {
+  background: #7fc49b;
+}
+.vw-seg.down,
+.vw-legend i.down {
+  background: #e08a76;
+}
+.vw-seg.out,
+.vw-legend i.out {
+  background: #9aa3ad;
+}
+.vw-seg.oth,
+.vw-legend i.oth {
+  background: #5c6670;
+}
+.vw-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: #c9cbcf;
+}
+.vw-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 4px;
+}
+.vw-legend b {
+  color: #ecece8;
+  font-variant-numeric: tabular-nums;
+}
+.vw-say {
+  margin: 12px 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.vw-list {
+  gap: 0;
+}
+.vw-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.vw-row:last-child {
+  border-bottom: 0;
+}
+.vw-row .lp-t {
+  flex: 1;
+  min-width: 0;
+}
+.vw-amt {
+  font-variant-numeric: tabular-nums;
+}
+.vw-amt.up {
+  color: var(--good);
+}
+.vw-amt.down {
+  color: var(--danger);
+}
+.vw-amt.add {
+  color: #8a6200;
+}
+.vw-link {
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Quanto è sicuro il prezzo */
+.pt-box {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.pt-box summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  min-height: 32px;
+}
+.pt-box summary::-webkit-details-marker {
+  display: none;
+}
+.pt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.pt-badge i,
+.pt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  background: currentColor;
+}
+.pt-badge.ok {
+  background: #e3f2e9;
+  color: #1f7a4d;
+}
+.pt-badge.check {
+  background: #fbf0d6;
+  color: #8a6200;
+}
+.pt-badge.weak {
+  background: #f8e4e0;
+  color: #b4432f;
+}
+.pt-box ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.pt-advice {
+  margin: 8px 0 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.pt-dot {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.pt-dot.check {
+  color: #c79a1c;
+}
+.pt-dot.weak {
+  color: #b4432f;
+}

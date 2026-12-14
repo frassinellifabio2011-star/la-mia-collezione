@@ -12,6 +12,7 @@ import { DEFAULT_PREFS, isDeal, planFair, type FairCand, type FairPrefs, type Fa
 import { cardOracle, useOracle } from '../lib/oracleData'
 import { euro, fitVariant, priceFor } from '../lib/value'
 import { getExtra, putExtra } from '../lib/extras'
+import { TrustDot } from '../components/PriceTrust'
 
 const BUDGETS = [20, 50, 100, 200]
 export interface SavedFairList {
@@ -236,7 +237,10 @@ export function FairListPage() {
                 </span>
                 <span className="fl-max">
                   <span className="muted small">max</span>
-                  <b className="num">{euro(p.max)}</b>
+                  <b className="num">
+                    {euro(p.max)}
+                    <TrustDot card={c} />
+                  </b>
                   {deal && <span className="muted small">oggi</span>}
                 </span>
               </button>

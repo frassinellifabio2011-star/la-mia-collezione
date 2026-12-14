@@ -12,6 +12,7 @@ import { idx, setUrl } from '../components/common'
 import { WishlistView } from '../components/WishlistView'
 import { euro, priceFor } from '../lib/value'
 import { PageHead } from '../components/SectionNav'
+import { TrustDot } from '../components/PriceTrust'
 
 interface Group {
   set: SetRec
@@ -172,6 +173,7 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
                   <span className="mini-label num">
                     {it.card.num}
                     <span className="sp"> · {euro(priceFor(it.card))}</span>
+                    <TrustDot card={it.card} />
                   </span>
                 </button>
                 {tab === 'doppie' && it.owned && (

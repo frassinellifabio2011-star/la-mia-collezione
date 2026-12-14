@@ -24,6 +24,7 @@ import { PriceTrend } from './PriceTrend'
 import { OraclePanel } from './Oracle'
 import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
+import { TrustBox } from './PriceTrust'
 
 /** Scheda di dettaglio di una carta (si apre dal basso) */
 export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void; docked?: boolean }) {
@@ -226,6 +227,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                   {card.manualPrice != null ? ' · stai usando il prezzo manuale' : ''}
                 </p>
               )}
+              {card.game !== 'custom' && <TrustBox card={card} />}
               {error && <p className="error small">{error}</p>}
             </div>
 

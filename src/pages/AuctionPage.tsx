@@ -8,6 +8,7 @@ import { auction, type AuctionIn } from '../lib/auctionCore'
 import { cardV2 } from '../lib/oracle2Card'
 import { useOracle2For } from '../lib/oracleData'
 import { euro, priceFor } from '../lib/value'
+import { trustOf } from '../components/PriceTrust'
 
 const WHERE = [
   { id: 'ebay', label: 'eBay', fees: 5 },
@@ -37,7 +38,8 @@ export function AuctionPage() {
       </div>
     )
 
-  const market = priceFor(card) ?? 0
+  const trust = trustOf(card)
+  const market = (trust?.safe != null && card.manualPrice == null ? trust.safe : priceFor(card)) ?? 0
   const v = card.game === 'pokemon' && market > 0 ? cardV2(card.apiId, market) : undefined
   let oracle: number | undefined
   if (v?.active && v.curve.length) {
@@ -52,6 +54,7 @@ export function AuctionPage() {
     <div className="page-pad auc-page">
       <PageHead section="scambi" title="Quanto offrire" meta={`${card.name} · ${set?.name ?? ''} · ${card.num}`} />
       <div className="segmented auc-mode" role="radiogroup" aria-label="Perché la compri">
+        <span className="seg-pill" style={{ transform: `translateX(${mode === 'rivendi' ? 100 : 0}%)` }} />
         <button role="radio" aria-checked={mode === 'tieni'} className={mode === 'tieni' ? 'active' : ''} onClick={() => setMode('tieni')}>
           Per tenerla
         </button>
@@ -94,6 +97,11 @@ export function AuctionPage() {
               Oltre, {mode === 'tieni' ? 'la paghi più di quanto vale' : 'non ci guadagni più'}. Fino a <b className="num">{euro(out.good)}</b> è un buon affare.
             </p>
           </section>
+          {trust?.safe != null && card.manualPrice == null && (
+            <p className="coach-warn" role="note">
+              <b>Attento:</b> il prezzo di mercato di questa carta oggi non è sicuro. Ho usato le vendite del mese ({euro(trust.safe)}) invece della tendenza ({euro(priceFor(card))}).
+            </p>
+          )}
           <div className="lp auc-lines">
             {out.lines.map((l) => (
               <div key={l.label} className="lp-row">

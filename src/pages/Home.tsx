@@ -116,6 +116,7 @@ export function Home() {
   // ogni apertura aggiorna il punto di oggi nello storico del valore
   useEffect(() => {
     if (sum) recordSnapshot(sum.value, sum.copies)
+    if (sum) import('../lib/valueWhy').then((m) => m.recordQty()).catch(() => {})
   }, [sum])
 
   if (!sum) return <PageSkeleton kind="hero" />

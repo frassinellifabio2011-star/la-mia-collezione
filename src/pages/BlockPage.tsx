@@ -290,6 +290,7 @@ export function BlockPage() {
       <PageHead section="scambi" title="Valuta un blocco" meta="raccoglitore o scatola di carte" />
       {inputs}
       <div className="segmented auc-mode" role="radiogroup" aria-label="Come fotografi">
+        <span className="seg-pill" style={{ transform: `translateX(${mode === 'sparse' ? 100 : 0}%)` }} />
         <button role="radio" aria-checked={mode === 'pagina'} className={mode === 'pagina' ? 'active' : ''} onClick={() => setMode('pagina')}>
           Pagina da 9
         </button>

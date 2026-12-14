@@ -43,6 +43,7 @@ const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m
 const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
 const RecognizeSettingsPage = page(() => import('./pages/RecognizeSettingsPage').then((m) => ({ default: m.RecognizeSettingsPage })))
+const ValueWhyPage = page(() => import('./pages/ValueWhyPage').then((m) => ({ default: m.ValueWhyPage })))
 const BlockPage = page(() => import('./pages/BlockPage').then((m) => ({ default: m.BlockPage })))
 const CoachPage = page(() => import('./pages/CoachPage').then((m) => ({ default: m.CoachPage })))
 const GoalsPage = page(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })))
@@ -235,6 +236,7 @@ function Shell() {
               <Route path="/hype" element={<HypePage />} />
               <Route path="/allenatore" element={<CoachPage />} />
               <Route path="/blocco" element={<BlockPage />} />
+              <Route path="/perche-valore" element={<ValueWhyPage />} />
               <Route path="/obiettivi" element={<GoalsPage />} />
               <Route path="/obiettivi/:id" element={<GoalsPage />} />
               <Route path="/asta" element={<AuctionPage />} />

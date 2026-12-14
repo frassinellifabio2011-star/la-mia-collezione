@@ -890,6 +890,39 @@ await step('Valuta un blocco: pagina vuota e modalità', async () => {
   await expectVisible('text=Fotografa le carte una alla volta')
 })
 
+await step('Prezzi sicuri e perché è cambiato il valore', async () => {
+  await page.evaluate(() => new Promise((ok) => {
+    const day = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('sv-SE')
+    const r = indexedDB.open('collefabione')
+    r.onsuccess = () => {
+      const t = r.result.transaction(['meta', 'cards', 'owned', 'prices'], 'readwrite')
+      const c = t.objectStore('cards'), o = t.objectStore('owned')
+      c.put({ key: 'magic:fake-1', game: 'magic', setKey: 'magic:fake', apiId: 'fake-1', num: '1', idx: 0, name: 'Carta gonfiata', prices: { normal: 48 }, market: { avg1: 47, avg7: 40, avg30: 30 }, priceAt: Date.now() })
+      c.put({ key: 'magic:fake-2', game: 'magic', setKey: 'magic:fake', apiId: 'fake-2', num: '2', idx: 1, name: 'Carta salita', prices: { normal: 30 }, priceAt: Date.now() })
+      c.put({ key: 'magic:fake-3', game: 'magic', setKey: 'magic:fake', apiId: 'fake-3', num: '3', idx: 2, name: 'Carta nuova', prices: { normal: 15 }, priceAt: Date.now() })
+      o.put({ cardKey: 'magic:fake-2', setKey: 'magic:fake', game: 'magic', qty: { normal: 1 }, total: 1, updatedAt: Date.now() })
+      o.put({ cardKey: 'magic:fake-3', setKey: 'magic:fake', game: 'magic', qty: { normal: 1 }, total: 1, updatedAt: Date.now() })
+      t.objectStore('prices').put({ key: 'magic:fake-2', points: [{ d: day(10), p: 20 }, { d: day(0), p: 30 }] })
+      const m = t.objectStore('meta')
+      m.put({ key: 'history', value: [{ d: day(8), v: 100, n: 1, t: 1 }, { d: day(0), v: 130, n: 2, t: 2 }] })
+      m.put({ key: 'qtylogStart', value: day(30) })
+      m.put({ key: 'qtylog', value: [{ d: day(1), k: 'magic:fake-3', delta: 1 }] })
+      const all = o.getAll()
+      all.onsuccess = () => { const q = {}; for (const x of all.result) if (x.total > 0) q[x.cardKey] = x.total; m.put({ key: 'qtylast', value: { d: day(0), q } }) }
+      t.oncomplete = ok
+    }
+  }))
+  await page.reload()
+  await go('/perche-valore')
+  await expectVisible('.vw-row:has-text("Carta nuova"):has-text("+15,00")')
+  await expectVisible('.vw-row:has-text("Carta salita"):has-text("+10,00")')
+  await go('/asta?card=' + encodeURIComponent('magic:fake-1'))
+  await expectVisible('.coach-warn:has-text("non è sicuro")')
+  await expectVisible('.auc-hero:has-text("25,00")') // vendite del mese 30 meno 5 di spedizione
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['meta', 'cards', 'owned', 'prices'], 'readwrite'); for (const k of ['magic:fake-1', 'magic:fake-2', 'magic:fake-3']) { t.objectStore('cards').delete(k); t.objectStore('owned').delete(k); t.objectStore('prices').delete(k) } for (const k of ['qtylog', 'qtylast', 'qtylogStart']) t.objectStore('meta').delete(k); t.oncomplete = ok } }))
+  await page.reload()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

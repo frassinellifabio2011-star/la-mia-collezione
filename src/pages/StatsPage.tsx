@@ -68,6 +68,11 @@ export function StatsPage() {
                 {euro(Math.abs(delta))} dal {new Date(ref.d + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}
               </span>
             )}
+            {delta != null && (
+              <Link to="/perche-valore" className="vw-link">
+                Perché?
+              </Link>
+            )}
           </div>
           <div className="st-chart">
             {history.length < 2 ? (
