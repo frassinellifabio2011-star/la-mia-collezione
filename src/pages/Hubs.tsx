@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Brush, ChevronRight, Clapperboard, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, ShoppingBag, Store, Tags, Swords } from 'lucide-react'
+import { ArrowLeftRight, Brush, ChevronRight, Clapperboard, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, ShoppingBag, Store, Tags, Swords, Grid3x3 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type React from 'react'
 import { CardSheet } from '../components/CardSheet'
@@ -384,6 +384,7 @@ function PcTradeHub() {
     { to: '/vendi', label: 'Vendi le doppie', sub: 'prezzo consigliato', Icon: Tags },
     { to: '/fiera/lista', label: 'Lista per la fiera', sub: 'con il tuo budget', Icon: ListChecks },
     { to: '/fiera', label: 'Modalità fiera', sub: 'al banco: ce l’ho?', Icon: Store },
+    { to: '/blocco', label: 'Valuta un blocco', sub: 'raccoglitore intero: quanto offro?', Icon: Grid3x3 },
   ]
   return (
     <div className="page-pad pc-trade">

@@ -30,7 +30,7 @@ import {
   TrendingUp,
   CalendarCheck,
   Telescope,
-  Gem, Receipt, Radio, Target, GraduationCap } from 'lucide-react'
+  Gem, Receipt, Radio, Target, GraduationCap, Grid3x3 } from 'lucide-react'
 import { parseQuery, scoreText } from './fuzzy'
 
 export type PlaceGroup = 'add' | 'coll' | 'buy' | 'sell' | 'value' | 'data'
@@ -74,6 +74,7 @@ export const PLACES: Place[] = [
   { group: 'value', label: 'Occasioni', to: '/investimenti/occasioni', Icon: TrendingUp, hint: 'Carte e sigillati da comprare con il budget', words: 'occasioni affari comprare budget sigillati' },
   { group: 'coll', label: 'Sigillati', to: '/sigillati', Icon: Gem, hint: 'Buste, box, display, con il prezzo e i desideri', words: 'sigillati buste box display etb tin bundle' },
   { group: 'add', label: 'Riconosci dalla foto', to: '/riconosci', Icon: Camera, hint: 'Fotografa una carta', words: 'foto fotocamera scansiona' },
+  { group: 'buy', label: 'Valuta un blocco', to: '/blocco', Icon: Grid3x3, hint: 'Fotografa un raccoglitore: quanto vale e quanto offrire', words: 'blocco raccoglitore lotto scatola collezione intera offerta pagina' },
   { group: 'buy', label: 'Modalità fiera', to: '/fiera', Icon: Store, hint: 'Al banco: ce l’ho? quanto vale?', words: 'fiera negozio banco' },
   { group: 'add', label: 'Inserimento rapido', to: '/rapido', Icon: Zap, hint: 'Scrivi i numeri e premi Invio', words: 'veloce rapido aggiungi' },
   { group: 'add', label: 'Crea un tuo set', to: '/nuovo-set', Icon: FolderPlus, hint: 'Carte fatte da te o serie non catalogate', words: 'nuovo set personale custom crea serie mio' },

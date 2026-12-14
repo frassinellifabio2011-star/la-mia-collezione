@@ -882,6 +882,14 @@ await step('Il tuo allenatore: pochi dati, poi le abitudini', async () => {
   await page.reload()
 })
 
+await step('Valuta un blocco: pagina vuota e modalità', async () => {
+  await go('/blocco')
+  await expectVisible('h1:has-text("Valuta un blocco")')
+  if (!(await page.locator('.blk-done').isDisabled())) throw new Error('«Ho finito» attivo senza carte')
+  await page.click('.auc-mode button:has-text("Una carta per foto")')
+  await expectVisible('text=Fotografa le carte una alla volta')
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

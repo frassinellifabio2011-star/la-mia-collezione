@@ -43,6 +43,7 @@ const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m
 const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
 const RecognizeSettingsPage = page(() => import('./pages/RecognizeSettingsPage').then((m) => ({ default: m.RecognizeSettingsPage })))
+const BlockPage = page(() => import('./pages/BlockPage').then((m) => ({ default: m.BlockPage })))
 const CoachPage = page(() => import('./pages/CoachPage').then((m) => ({ default: m.CoachPage })))
 const GoalsPage = page(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })))
 const HypePage = page(() => import('./pages/HypePage').then((m) => ({ default: m.HypePage })))
@@ -92,7 +93,7 @@ const NAV: NavItem[] = [
     match: (p) => /^\/(collezione|carte|esplora|set|nuovo-set|cerca|riconosci|importa|bluray|unici|sigillati|raccoglitori|illustratori|temi|mazz|nfc|scatola|compare|rapido)/.test(p),
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
-  { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|asta|bilancia|fiera|vendi)/.test(p) },
+  { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|asta|blocco|bilancia|fiera|vendi)/.test(p) },
   { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi)/.test(p) },
 ]
 
@@ -233,6 +234,7 @@ function Shell() {
               <Route path="/acquisti" element={<PurchasesPage />} />
               <Route path="/hype" element={<HypePage />} />
               <Route path="/allenatore" element={<CoachPage />} />
+              <Route path="/blocco" element={<BlockPage />} />
               <Route path="/obiettivi" element={<GoalsPage />} />
               <Route path="/obiettivi/:id" element={<GoalsPage />} />
               <Route path="/asta" element={<AuctionPage />} />
