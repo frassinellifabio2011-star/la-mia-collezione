@@ -30,7 +30,7 @@ import {
   TrendingUp,
   CalendarCheck,
   Telescope,
-  Gem, Receipt } from 'lucide-react'
+  Gem, Receipt, Radio } from 'lucide-react'
 import { parseQuery, scoreText } from './fuzzy'
 
 export type PlaceGroup = 'add' | 'coll' | 'buy' | 'sell' | 'value' | 'data'
@@ -61,6 +61,7 @@ export const PLACES: Place[] = [
   { group: 'sell', label: 'Vendi le doppie', to: '/vendi', Icon: Tags, hint: 'Prezzo consigliato e guadagno netto', words: 'vendere vendita prezzo cardmarket vinted ebay annuncio doppie' },
   { group: 'coll', label: 'Mazzi', to: '/mazzi', Icon: Swords, hint: 'Mazzi Pokémon e Magic che puoi fare con le tue carte', words: 'mazzo mazzi deck torneo limitless commander gioca costruire lista' },
   { group: 'value', label: 'Oracolo', to: '/oracolo', Icon: Radar, hint: 'Compra adesso o aspetta? Previsioni dei prezzi', words: 'oracolo previsione prezzi aspetta compra vendi curva set' },
+  { group: 'value', label: 'Radar dell’hype', to: '/hype', Icon: Radio, hint: 'I Pokémon di cui si parla di più adesso', words: 'hype radar moda notizie wikipedia salita tendenza' },
   { group: 'value', label: 'I tuoi acquisti', to: '/acquisti', Icon: Receipt, hint: 'Paghi sopra o sotto il mercato, e dove', words: 'pagella acquisti comprato pagato fiera spesa affari' },
   { group: 'value', label: 'Statistiche', to: '/statistiche', Icon: BarChart3, hint: 'Valore nel tempo e carte in salita', words: 'grafico valore andamento salita' },
   { group: 'value', label: 'Investimenti', to: '/investimenti', Icon: TrendingUp, hint: 'Quanto valgono e quanto guadagni', words: 'investire investimento guadagno rivendere budget obiettivo' },

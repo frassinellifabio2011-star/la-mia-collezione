@@ -1,7 +1,7 @@
 import { ask } from './Ask'
 import { spotText, spotsFor, useBinderLayouts } from '../lib/binders'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Brush, Camera, ChevronLeft, ChevronRight, ExternalLink, Heart, Minus, Pencil, Plus, RefreshCw, Scale, Trash2 } from 'lucide-react'
+import { BookOpen, Brush, Camera, ChevronLeft, ChevronRight, ExternalLink, Heart, Minus, Pencil, Plus, RefreshCw, Scale, Trash2, Gavel } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { addTombstones, db, type CardRec, type Variant } from '../db'
@@ -13,6 +13,7 @@ import { marketLinks } from '../lib/links'
 import { euro, fullValue, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { InvestBox } from './InvestBox'
 import { BuyBox } from './BuyBox'
+import { HypeBox } from './HypeBox'
 import { GradedBox } from './GradedBox'
 import { useSolo } from '../lib/solo'
 import { CameoBox } from './CameoBox'
@@ -278,6 +279,8 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
               </div>
             </div>
 
+            {card.game === 'pokemon' && <HypeBox card={card} />}
+
             {card.game !== 'custom' && <BuyBox card={card} />}
 
             {owned && owned.total > 0 && card.game !== 'custom' && <InvestBox card={card} owned={owned} listing={`${card.name} ${card.num}${set ? ` – ${set.name}` : ""}`} />}
@@ -294,6 +297,10 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
               <button className="chip accent-chip" onClick={() => navigate(`/conviene?card=${encodeURIComponent(card.key)}`, { replace: true })}>
                 <Scale />
                 Mi conviene?
+              </button>
+              <button className="chip" onClick={() => navigate(`/asta?card=${encodeURIComponent(card.key)}`, { replace: true })}>
+                <Gavel />
+                Quanto offrire
               </button>
             </div>
 

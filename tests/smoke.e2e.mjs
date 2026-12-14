@@ -820,6 +820,23 @@ await step('Pagella dei tuoi acquisti: media, posti e affari', async () => {
   await page.reload()
 })
 
+await step('Radar dell\'hype e quanto offrire all\'asta', async () => {
+  const fake = { at: Date.now(), giorno: '2026-12-13', specie: 568, titoli: 120, hot: [{ n: 'Mimikyu', last: 900, base: 300, r: 3, v: [3, 3, 4, 3, 5, 9, 12], news: 4, t: [{ title: 'Trailer del nuovo film', link: 'https://example.com', at: '2026-12-12' }] }] }
+  await page.route('**/dati/hype/oggi.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fake) }))
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['meta', 'cards'], 'readwrite'); t.objectStore('meta').delete('hype:oggi'); t.objectStore('cards').put({ key: 'custom:asta-1', game: 'custom', setKey: 'custom:asta', num: '1', idx: 0, name: 'Carta da asta', manualPrice: 100 }); t.oncomplete = ok } }))
+  await page.reload()
+  await go('/hype')
+  await expectVisible('.acq-big:has-text("Mimikyu")')
+  await expectVisible('.hy-row:has-text("Mimikyu"):has-text("×3")')
+  await go('/asta?card=' + encodeURIComponent('custom:asta-1'))
+  await expectVisible('.auc-hero:has-text("95,00")') // 100 di mercato meno 5 di spedizione eBay
+  await page.click('.auc-mode button:has-text("Per rivenderla")')
+  await expectVisible('.auc-hero:has-text("80,00")')
+  await page.unroute('**/dati/hype/oggi.json')
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['meta', 'cards'], 'readwrite'); t.objectStore('meta').delete('hype:oggi'); t.objectStore('cards').delete('custom:asta-1'); t.oncomplete = ok } }))
+  await page.reload()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))
