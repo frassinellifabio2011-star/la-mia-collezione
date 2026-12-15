@@ -6,7 +6,7 @@ import { session } from './cloud'
 import { loadHoldings, loadSales, summarize } from './invest'
 import { uniqueValue } from './uniques'
 import { movieValue } from './movies'
-import { ownedValue, priceFor } from './value'
+import { ownedValue, priceFor, histOf, mainLang } from './value'
 
 const r2 = (x: number) => Math.round(x * 100) / 100
 
@@ -57,7 +57,7 @@ export async function buildSnap(): Promise<AskSnap> {
     const c = cards[i]
     if (!c) return
     const p = r2(ownedValue(c, o) / o.total)
-    const old = hist[i]?.points.filter((x) => x.d <= monthAgo).pop()?.p
+    const old = histOf(c, hist[i]?.points)?.filter((x) => x.d <= monthAgo).pop()?.p
     const x = o.keep ? 0 : o.total - Math.max(0, (locks.get(o.cardKey) ?? 0) - 1) - 1
     out.push({ k: c.key, name: c.name, num: c.num, set: c.setKey, n: o.total, p, p30: old, ...(x > 0 ? { x } : {}) })
   })
@@ -86,6 +86,7 @@ export async function buildSnap(): Promise<AskSnap> {
   return {
     at: Date.now(),
     total: r2(total),
+    lg: mainLang(),
     cards: out,
     sets: snapSets,
     sealed,

@@ -822,8 +822,8 @@ await step('Pagella dei tuoi acquisti: media, posti e affari', async () => {
         r.onsuccess = () => {
           const tx = r.result.transaction(['meta', 'cards'], 'readwrite')
           const put = (id, v) => tx.objectStore('meta').put({ key: 'x:acq:' + id, value: { v: { id, ...v }, at: Date.now() } })
-          put('a1', { k: 'pokemon:acq-1', n: 1, p: 110, w: 'fiera', d: '2026-12-01', m: 100 })
-          put('a2', { k: 'pokemon:acq-2', n: 2, p: 18, w: 'cardmarket', d: '2026-11-20', m: 10 })
+          put('a1', { k: 'pokemon:acq-1', n: 1, p: 110, w: 'fiera', d: '2026-12-01', m: 100, l: 'IT' })
+          put('a2', { k: 'pokemon:acq-2', n: 2, p: 18, w: 'cardmarket', d: '2026-11-20', m: 10, l: 'IT' })
           put('a3', { k: 'custom:acq-3', n: 1, p: 30, w: 'fiera', d: '2026-12-10', m: 20 })
           tx.objectStore('cards').put({ key: 'custom:acq-3', game: 'custom', setKey: 'custom:acq', num: '3', idx: 0, name: 'Carta pagata cara' })
           tx.oncomplete = res
@@ -1030,6 +1030,40 @@ await step('Dati fermi: avviso in Home e date nel Profilo; voce Valore accesa', 
   await page.evaluate(() => localStorage.removeItem('stato-dati'))
   await go('/allenatore')
   await expectVisible('.nav-item.active:has-text("Valore")')
+})
+
+await step('Prezzo italiano e inglese: scheda, lingua della copia e lingua principale', async () => {
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['cards', 'owned', 'sets'], 'readwrite')
+          tx.objectStore('sets').put({ key: 'pokemon:zzl', game: 'pokemon', id: 'zzl', name: 'Set lingua', total: 1, loadedAt: Date.now() })
+          tx.objectStore('cards').put({ key: 'pokemon:zzl-1', game: 'pokemon', setKey: 'pokemon:zzl', apiId: 'zzl-1', num: '1', idx: 0, name: 'Carta lingua', variants: ['normal'], prices: { normal: 10 }, priceAt: Date.now() })
+          tx.objectStore('owned').put({ cardKey: 'pokemon:zzl-1', setKey: 'pokemon:zzl', game: 'pokemon', qty: { normal: 1 }, total: 1, updatedAt: Date.now() })
+          tx.oncomplete = res
+        }
+      }),
+  )
+  const url = BASE + '#/set/' + encodeURIComponent('pokemon:zzl') + '?carta=' + encodeURIComponent('pokemon:zzl-1')
+  await page.goto(url)
+  await expectVisible('.lang-tiles .on:has-text("6,40")')
+  await expectVisible('.lang-tiles:has-text("10,00")')
+  await expectVisible('.price-box .big:has-text("6,40")')
+  if (!(await page.locator('.lang-links a:has-text("Cerca in italiano")').getAttribute('href')).includes('language=5')) throw new Error('il link non cerca in italiano')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/lingua.png' })
+  await page.click('.lang-mark button:has-text("Inglese")')
+  await expectVisible('.price-box .big:has-text("10,00")')
+  if (await page.locator('.lang-mark').count()) throw new Error('la domanda sulla lingua resta')
+  await go('/profilo')
+  await page.click('.lang-set button:has-text("Inglese")')
+  await page.waitForTimeout(1500)
+  await page.goto(url)
+  await expectVisible('.lang-tiles .on:has-text("10,00")')
+  await page.evaluate(() => new Promise((ok) => { localStorage.removeItem('main-lang'); const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['cards', 'sets', 'owned'], 'readwrite'); t.objectStore('cards').delete('pokemon:zzl-1'); t.objectStore('owned').delete('pokemon:zzl-1'); t.objectStore('sets').delete('pokemon:zzl'); t.oncomplete = ok } }))
+  await go('/')
+  await page.reload()
 })
 
 await step('Nessun errore JavaScript', async () => {

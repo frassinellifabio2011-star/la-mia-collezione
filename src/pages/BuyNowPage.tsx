@@ -1,5 +1,6 @@
 // Pagina "Da comprare ora": le carte che l'Oracolo 2 pensa saliranno nei prossimi 3 mesi,
 // dai tuoi desideri, dai set che collezioni o da tutti i set. Dice anche quanto ci ha preso sul passato.
+import { langPrice } from '../lib/langPriceCore'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, TrendingUp } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
@@ -13,7 +14,7 @@ import type { Cls2 } from '../lib/oracle2'
 import { cardV2, month, nice } from '../lib/oracle2Card'
 import { cardHist2, getModel2, loadBuyList, splitId, type BuyList } from '../lib/oracle2Data'
 import { useOracle } from '../lib/oracleData'
-import { euro, fitVariant, priceFor } from '../lib/value'
+import { euro, fitVariant, priceFor, inLang, mainLang } from '../lib/value'
 
 type Tab = 'desideri' | 'set' | 'tutte'
 const TABS: [Tab, string][] = [
@@ -51,7 +52,7 @@ function itemOf(c: CardRec, set: SetRec | undefined, rate: number): Item | undef
   let lastUsd = 0
   for (let i = h.usd.length - 1; i >= 0 && !lastUsd; i--) lastUsd = h.usd[i] ?? 0
   const own = priceFor(c, fitVariant(c, 'normal'))
-  const eur = own ?? lastUsd * rate
+  const eur = own ?? inLang(c, lastUsd * rate)
   if (!(eur > 0)) return undefined
   const v = cardV2(c.apiId, eur)
   if (v?.verdict !== 'compra') return undefined
@@ -94,7 +95,7 @@ export function BuyNowPage() {
     const key = `pokemon:${apiId}`
     const c = listDb?.get(key)
     const own = c ? priceFor(c, fitVariant(c, 'normal')) : undefined
-    const eur = own ?? cm ?? usd * rate
+    const eur = own ?? langPrice(cm ?? usd * rate, mainLang())
     return {
       key,
       card: c ?? { key, name, num: apiId.slice(apiId.lastIndexOf('-') + 1), img: image ? `${image}/low.webp` : undefined },

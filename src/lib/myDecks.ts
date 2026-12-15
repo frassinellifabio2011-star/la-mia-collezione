@@ -5,7 +5,7 @@ import { db, getMeta, setMeta, type CardRec } from '../db'
 import { deleteExtra, getExtra, listExtras, putExtra } from './extras'
 import { loadSetCards } from './catalog'
 import { addWish } from './wishlist'
-import { priceFor } from './value'
+import { rawPrice } from './value'
 import type { PkCard, PkDeck } from './deckMatch'
 import { isBasicEnergy, type MyCard, type MyDeck, type ParsedLine } from './deckText'
 
@@ -98,6 +98,8 @@ async function setCode(setId: string): Promise<string | undefined> {
 }
 
 const KIND: Record<string, PkCard['k']> = { Pokemon: 'p', Trainer: 't', Energy: 'e' }
+/** Nei mazzi il prezzo si salva senza lingua (come nelle liste dei tornei): la lingua si applica quando si mostra */
+const rawOf = (c: CardRec | undefined) => (c ? (rawPrice(c) ?? 0) : 0)
 const numOf = (localId: string) => localId.replace(/^0+(?=\d)/, '')
 
 /** Una carta dal catalogo (id TCGdex) pronta per il mazzo. Senza rete usa quello che c'è sul telefono */
@@ -107,7 +109,7 @@ export async function cardForDeck(id: string, count = 1): Promise<MyCard | null>
     const local = await db.cards.get(`pokemon:${id}`)
     if (!local) return null
     const set = await db.sets.get(local.setKey)
-    return { k: 'p', c: count, n: local.name, s: set?.code ? `${set.code} ${numOf(local.num)}` : '', id, ids: [id], eur: priceFor(local) ?? 0, img: local.img?.replace(/\/low\.(webp|png|jpg)$/, '') ?? null }
+    return { k: 'p', c: count, n: local.name, s: set?.code ? `${set.code} ${numOf(local.num)}` : '', id, ids: [id], eur: rawPrice(local) ?? 0, img: local.img?.replace(/\/low\.(webp|png|jpg)$/, '') ?? null }
   }
   const k = KIND[en.category ?? ''] ?? 'p'
   const code = en.set ? await setCode(en.set.id) : undefined
@@ -120,7 +122,7 @@ export async function cardForDeck(id: string, count = 1): Promise<MyCard | null>
     s: code ? `${code} ${numOf(en.localId)}` : '',
     id,
     ids: [id, ...same.map((x) => x.id).filter((x) => x !== id)],
-    eur: priceFor((await db.cards.get(`pokemon:${id}`)) as CardRec | undefined) ?? 0,
+    eur: rawOf(await db.cards.get(`pokemon:${id}`)),
     img: en.image ?? null,
     ...(basic ? { b: 1 as const } : {}),
     reg: en.regulationMark,

@@ -14,7 +14,7 @@ import { askText } from '../components/Ask'
 import { loadPastSales, sellSpare } from '../lib/invest'
 import { shareAsImages } from '../lib/shareImage'
 import { showToast } from '../lib/toast'
-import { euro, fitVariant, priceFor, VARIANT_LABEL } from '../lib/value'
+import { euro, fitVariant, priceFor, VARIANT_LABEL, marketOf } from '../lib/value'
 
 const PLATFORMS: Platform[] = ['cardmarket', 'vinted', 'ebay']
 const loadFees = (): Record<Platform, Fees> => ({ ...DEFAULT_FEES, ...JSON.parse(localStorage.getItem('sell-fees') ?? '{}') })
@@ -66,12 +66,12 @@ export function SellPage() {
     const byKey = new Map(data.map((x) => [x.card.key, x]))
     const inputs: SellInput[] = data.map(({ o, card, hist, set }) => {
       const oracle = cardOracle(m, card, set, hist)
-      const trend = card.prices?.[fitVariant(card, 'normal')] ?? priceFor(card) ?? 0
+      const trend = priceFor(card, fitVariant(card, 'normal')) ?? 0
       return {
         key: card.key,
         extra: o.spare,
         trend,
-        low: card.market?.low,
+        low: marketOf(card)?.low,
         oracleSell: oracle?.f.sell,
         pct90: oracle?.f.pct90,
       }
@@ -132,7 +132,7 @@ export function SellPage() {
     const got = Number(v.replace(',', '.'))
     if (!(got >= 0)) return
     const variant = (Object.entries(x.o.qty).find(([, q]) => (q ?? 0) > 0)?.[0] ?? 'normal') as Parameters<typeof sellSpare>[1]
-    const ref = x.card.prices?.[fitVariant(x.card, 'normal')] ?? priceFor(x.card) ?? price
+    const ref = priceFor(x.card, fitVariant(x.card, 'normal')) ?? price
     await sellSpare(x.card, variant, got, ref, platform)
     showToast(`${x.card.name}: vendita segnata`)
   }

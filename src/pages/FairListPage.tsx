@@ -10,7 +10,7 @@ import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
 import { DEFAULT_PREFS, isDeal, planFair, type FairCand, type FairPrefs, type FairSet } from '../lib/fairList'
 import { cardOracle, useOracle } from '../lib/oracleData'
-import { euro, fitVariant, priceFor } from '../lib/value'
+import { euro, fitVariant, priceFor, marketOf } from '../lib/value'
 import { getExtra, putExtra } from '../lib/extras'
 import { TrustDot } from '../components/PriceTrust'
 
@@ -106,8 +106,8 @@ export function FairListPage() {
         return {
           key: c.key,
           setKey: c.setKey,
-          price: c.prices?.[fitVariant(c, 'normal')] ?? priceFor(c) ?? 0,
-          low: c.market?.low,
+          price: priceFor(c, fitVariant(c, 'normal')) ?? 0,
+          low: marketOf(c)?.low,
           wish: !!w,
           wishMax: w?.targetPrice,
           up: o?.f.verdict === 'compra',

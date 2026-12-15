@@ -86,12 +86,11 @@ export function MyDeckPage() {
   const swapRows = swaps.map((sw, i) => (sw ? { i, sw, miss: m.rows[i].missing } : undefined)).filter(Boolean) as { i: number; sw: NonNullable<(typeof swaps)[number]>; miss: number }[]
   const missingCost = missingRows.reduce((a, r) => {
     const i = m.rows.indexOf(r)
-    const c = deck.cards[i]
-    const now = swaps[i]?.now.eur ?? c?.eur ?? 0
+    const now = swaps[i]?.now.eur ?? r.eur
     return a + now * r.missing
   }, 0)
   const saving = swapRows.reduce((a, r) => a + ((r.sw.now.eur ?? 0) - (r.sw.cheap.eur ?? 0)) * r.miss, 0)
-  const asVersion = (c: MyCard, v: Version): MyCard => ({ ...c, id: v.id, s: v.code ? `${v.code} ${v.num}` : c.s, img: v.img || c.img, eur: v.eur ?? c.eur, reg: v.reg || c.reg, std: v.std, exp: v.exp })
+  const asVersion = (c: MyCard, v: Version): MyCard => ({ ...c, id: v.id, s: v.code ? `${v.code} ${v.num}` : c.s, img: v.img || c.img, eur: v.raw ?? c.eur, reg: v.reg || c.reg, std: v.std, exp: v.exp })
   const applyCheap = (only?: number) => {
     change((x) => ({ ...x, cards: x.cards.map((c, j) => (swaps[j] && (only === undefined || only === j) ? asVersion(c, swaps[j]!.cheap) : c)) }))
     showToast(only === undefined ? 'Messe le versioni più economiche' : 'Versione cambiata')

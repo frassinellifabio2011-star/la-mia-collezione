@@ -1,3 +1,4 @@
+import { pairText, PriceText } from '../components/LangPrices'
 import { DropdownMenu } from 'radix-ui'
 import { ask, askText } from '../components/Ask'
 import { PageSkeleton } from '../components/Skeleton'
@@ -224,7 +225,7 @@ export function SetPage() {
                     await shareAsImages(
                       `Cerco: ${set.name}`,
                       `${miss.length} carte mancanti${set.code ? ` · ${set.code}` : ''}`,
-                      miss.map((c) => ({ card: c, line1: `${c.num} ${c.name}`, line2: priceFor(c) != null ? euro(priceFor(c)) : undefined })),
+                      miss.map((c) => ({ card: c, line1: `${c.num} ${c.name}`, line2: pairText(c) })),
                     ).catch(() => showToast('Non riesco a creare l’immagine', { tone: 'error' }))
                   }}
                 >
@@ -422,7 +423,7 @@ function CheckRow({ card, owned, onOpen, priceMode }: { card: CardRec; owned?: O
             {extraVariants.length > 0 && <span className="muted small"> · {extraVariants.join(', ')}</span>}
             {printTags.length > 0 && <span className="print-tag on">{printTags.join(' · ')}</span>}
           </span>
-          {!priceMode && p != null && <span className="check-price num sp">{euro(p)}</span>}
+          {!priceMode && p != null && <span className="check-price num sp"><PriceText card={card} variant={main} /></span>}
         </span>
       </button>
       {priceMode && (

@@ -1,3 +1,4 @@
+import { pairText } from '../components/LangPrices'
 import { Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, Plus, ScanSearch, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -11,7 +12,6 @@ import { quickAdd, setCardLocation } from '../lib/catalog'
 import { findCandidates, identifyPhoto, lookPool, recognizeCustomCard, SIM_SURE, type Candidate } from '../lib/recognize'
 import { rankByLook, rememberLook } from '../lib/visual'
 import { showToast } from '../lib/toast'
-import { euro, priceFor } from '../lib/value'
 
 type GameChoice = 'pokemon' | 'magic' | 'both' | 'custom'
 
@@ -295,7 +295,7 @@ export function RecognizePage() {
                   {!!c.why?.length && <span className="muted small">Corrisponde: {c.why.join(' · ')}</span>}
                   <span className="muted small">
                     {c.set.name} · {c.card.num}
-                    {priceFor(c.card) != null ? ` · ${euro(priceFor(c.card))}` : ''}
+                    {pairText(c.card) ? ` · ${pairText(c.card)}` : ''}
                   </span>
                   <button
                     className="btn small"

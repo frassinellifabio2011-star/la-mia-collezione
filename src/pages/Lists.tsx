@@ -1,3 +1,4 @@
+import { pairText, PriceText } from '../components/LangPrices'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ClipboardCopy, ImageDown, Loader2 } from 'lucide-react'
 import { MAX_SHARE, shareAsImages } from '../lib/shareImage'
@@ -78,7 +79,7 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
       offered(g).map((i) => ({
         card: i.card,
         line1: `${i.card.num} ${i.card.name}`,
-        line2: [g.set.code ?? g.set.name, priceFor(i.card) != null ? euro(priceFor(i.card)) : ''].filter(Boolean).join(' · '),
+        line2: [g.set.code ?? g.set.name, pairText(i.card) ?? ''].filter(Boolean).join(' · '),
         badge: tab === 'doppie' && i.extra > 1 ? `×${i.extra}` : undefined,
       })),
     )
@@ -172,7 +173,7 @@ function SetLists({ tab }: { tab: 'mancanti' | 'doppie' }) {
                   {tab === 'doppie' && <span className="badge">+{it.extra}</span>}
                   <span className="mini-label num">
                     {it.card.num}
-                    <span className="sp"> · {euro(priceFor(it.card))}</span>
+                    <span className="sp"> · <PriceText card={it.card} /></span>
                     <TrustDot card={it.card} />
                   </span>
                 </button>

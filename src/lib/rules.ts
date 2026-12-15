@@ -1,4 +1,5 @@
 // «Le tue regole» sul telefono: record sincronizzati "x:rule:<id>", elenco dei nomi e storico per la prova sull'ultimo anno.
+import { langPrice } from './langPriceCore'
 import { db, type CardRec } from '../db'
 import { load } from './cardmarket'
 import { usdRate } from './catalog'
@@ -9,7 +10,7 @@ import { deleteExtra, listExtras, putExtra } from './extras'
 import { numKey } from './oracle2'
 import { loadSets2, rawSet2, splitId } from './oracle2Data'
 import { nameHit, trial, type Rule, type Series, type Trial } from './rulesCore'
-import { fitVariant } from './value'
+import { fitVariant, inLang, mainLang } from './value'
 
 const PREFIX = 'x:rule:'
 export const listRules = async (): Promise<Rule[]> =>
@@ -63,11 +64,12 @@ export async function ruleCards(r: Rule): Promise<{ id: string; name: string }[]
 /** Prezzo di oggi in euro: dalla carta sul telefono o dal listino di stanotte */
 export async function eurNow(id: string, own: CardRec | undefined): Promise<number | undefined> {
   const p = own?.prices?.[fitVariant(own, 'normal')]
-  if (p) return p
+  if (p) return inLang(own, p)
   const cm = (await pairsOf(id.slice(0, id.lastIndexOf('-'))))?.[id]
   const e = cm ? await expansionOf(cm) : undefined
   const row = e ? (await expansion(e))?.find((x) => x[0] === cm) : undefined
-  return row && stablePrice(rowFields(row)).price
+  const eur = row && stablePrice(rowFields(row)).price
+  return eur && langPrice(eur, mainLang())
 }
 
 /** La prova sull'ultimo anno. Lo storico è quello settimanale americano, riportato al prezzo europeo di oggi */
@@ -92,7 +94,7 @@ export async function tryRule(r: Rule, onStep?: (done: number, tot: number) => v
     const usd = h.c[key]
     const last = usd.findLast((v) => !!v)
     if (!last) continue
-    const eur = (await eurNow(c.id, own.get(c.id)).catch(() => undefined)) ?? last * rate
+    const eur = (await eurNow(c.id, own.get(c.id)).catch(() => undefined)) ?? langPrice(last * rate, mainLang())
     // set con meno settimane: allineati alla fine
     if (h.d.length > weeks.length) weeks = h.d
     const k = eur / last

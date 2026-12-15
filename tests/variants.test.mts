@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import { fitVariant, priceFor, variantsOf } from '../src/lib/value.ts'
 import { fetchPokemonCardDetails, isPocketSetId, printsOf } from '../src/sources/pokemon.ts'
 import { ownedValue } from '../src/lib/value.ts'
+import { atLang } from '../src/lib/value.ts'
+// prezzi senza lingua: qui si provano i conti, la lingua ha la sua prova (langPrice.test.mts)
+const priceFor0: typeof priceFor = (...a) => atLang('raw', () => priceFor(...a))
+const ownedValue0: typeof ownedValue = (...a) => atLang('raw', () => ownedValue(...a))
 
 const card0 = () => ({ key: 'pokemon:x', game: 'pokemon', setKey: 's', apiId: 'x', num: '4', idx: 0, name: 'X' })
 const card = (variants?: string[], prices = {}) => ({ key: 'pokemon:x', game: 'pokemon', setKey: 's', apiId: 'x', num: '4', idx: 0, name: 'X', variants, prices }) as any
@@ -29,7 +33,7 @@ const z = { ...zard, ...d1 }
 assert.deepEqual(variantsOf(z), ['holo'])
 assert.equal(fitVariant(z, 'reverse'), 'holo')
 assert.equal(fitVariant(z, 'normal'), 'holo')
-assert.equal(priceFor(z), 372.28, 'nell\'elenco si vede il prezzo della holo')
+assert.equal(priceFor0(z), 372.28, 'nell\'elenco si vede il prezzo della holo')
 // copie già segnate come "Normale": restano visibili finché non vengono spostate
 assert.deepEqual(variantsOf(z, { qty: { normal: 1 } } as any), ['normal', 'holo'])
 console.log('OK Charizard set base: solo Holo')
@@ -78,7 +82,7 @@ console.log('OK set di Pokémon TCG Pocket riconosciuti')
   // valore: 1 copia normale a 387 € + 1 prima edizione a 3096 €
   const card = { ...card0(), prices: { holo: 387 }, variants: ['holo'], prints: zard } as any
   const owned = { qty: { holo: 1 }, total: 2, prints: { fe: 1 } } as any
-  assert.equal(Math.round(ownedValue(card, owned)), 3483)
+  assert.equal(Math.round(ownedValue0(card, owned)), 3483)
   console.log('OK stampe speciali: nomi, etichette e valore')
 }
 console.log('VERSIONI OK')

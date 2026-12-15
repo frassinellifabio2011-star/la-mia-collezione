@@ -18,6 +18,7 @@ export interface Purchase {
   p: number // pagato in tutto (€)
   w: Where
   d: string // AAAA-MM-GG
+  l?: string // lingua del prezzo di mercato (manca negli acquisti vecchi)
   m?: number // prezzo di mercato per copia quel giorno (€): senza, l'acquisto non entra nella pagella
 }
 

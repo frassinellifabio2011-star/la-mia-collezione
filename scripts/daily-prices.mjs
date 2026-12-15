@@ -16,6 +16,7 @@ import { tcgdexFetch } from './tcgdex-fetch.mjs'
 import { rowFields, stablePrice } from '../src/lib/cmCore.ts'
 import { cls2, numKey, shown2 } from '../src/lib/oracle2.ts'
 import { holdText, stratTitle, turns } from '../src/lib/strategyCore.ts'
+import { isWestKey, langFactor, langPrice } from '../src/lib/langPriceCore.ts'
 import { matches, nameHit, onlyNew, ruleText } from '../src/lib/rulesCore.ts'
 
 const MODE = process.env.MODE || ''
@@ -278,6 +279,12 @@ const priceMonthAgo = (k) => {
   return h.avg30
 }
 
+// l'app dice in che lingua sono i prezzi (u.lg): italiano stimato o inglese, come li mostra lei.
+// Telefoni con l'app vecchia: prezzo unico, come prima
+const langOf = (u, k, en) => (u.lg === 'IT' && isWestKey(k) && !en ? 'IT' : 'EN')
+const priceOn = (u, c) => langPrice(todayPrice.get(c.k).p, langOf(u, c.k, c.en))
+const lab = (u, c) => (u.lg && isWestKey(c.k) ? (langOf(u, c.k, c.en) === 'IT' ? ' in italiano (stima)' : ' in inglese') : '')
+
 // sigillati: listino Cardmarket e possibili ristampe, preparati la notte nel ramo "dati"
 const getDati = async (path) => {
   try {
@@ -338,16 +345,17 @@ async function ruleMsgs(u, sent, state) {
   const msgs = []
   const mute = new Set(u.ruleMute ?? [])
   const copies = new Map((u.watch ?? []).map((c) => [c.k, c.n]))
+  const onlyEn = new Set((u.watch ?? []).filter((c) => c.en).map((c) => c.k))
   for (const r of u.ruleList) {
     const items =
       r.who === 'sealed'
         ? (u.sw ?? []).map((w) => ({ k: `cm:${w.id}`, name: w.name, p: sealedNow.get(w.id), url: `${APP}#/sigillati?tab=desideri` }))
-        : r.cards.map(([k, name]) => ({ k, name: `${name} ${k.slice(k.lastIndexOf('-') + 1)}`, p: todayPrice.get(k)?.p, url: `${APP}#/set/${encodeURIComponent(k.slice(0, k.lastIndexOf('-')))}?carta=${encodeURIComponent(k)}` }))
+        : r.cards.map(([k, name]) => ({ k, name: `${name} ${k.slice(k.lastIndexOf('-') + 1)}`, raw: todayPrice.get(k)?.p, p: todayPrice.has(k) ? priceOn(u, { k, en: onlyEn.has(k) }) : undefined, url: `${APP}#/set/${encodeURIComponent(k.slice(0, k.lastIndexOf('-')))}?carta=${encodeURIComponent(k)}` }))
     const on = []
     for (const it of items) {
       if (!it.p) continue
       const x = { p: it.p, n: copies.get(it.k) ?? 0 }
-      if (r.move && r.who !== 'sealed') x.old = await priceAgo(it.k, r.move.days, it.p)
+      if (r.move && r.who !== 'sealed') x.old = ((await priceAgo(it.k, r.move.days, it.raw)) ?? 0) * (it.p / it.raw) || undefined
       // l'Oracolo costa più lavoro: solo se il resto è vero
       if (r.oracle && matches({ ...r, oracle: undefined }, x)) x.verdict = await verdictOf(it.k)
       if (matches(r, x)) on.push({ ...it, ...x })
@@ -365,7 +373,7 @@ async function ruleMsgs(u, sent, state) {
     const rule = `Dalla tua regola «${ruleText(r)}».`
     const line = (x) => {
       const ch = x.old ? Math.round((x.p / x.old - 1) * 100) : undefined
-      return `Ora costa ${euro(x.p)}${x.old ? `, ${{ 7: 'una settimana', 30: 'un mese', 90: 'tre mesi' }[r.move.days]} fa ${euro(x.old)} (${ch > 0 ? '+' : ''}${ch}%)` : ''}.${x.verdict ? ` L’Oracolo dice: ${x.verdict}.` : ''}`
+      return `Ora costa ${euro(x.p)}${lab(u, { k: x.k, en: onlyEn.has(x.k) })}${x.old ? `, ${{ 7: 'una settimana', 30: 'un mese', 90: 'tre mesi' }[r.move.days]} fa ${euro(x.old)} (${ch > 0 ? '+' : ''}${ch}%)` : ''}.${x.verdict ? ` L’Oracolo dice: ${x.verdict}.` : ''}`
     }
     if (news.length <= 2)
       for (const x of news) {
@@ -421,7 +429,7 @@ async function stratMsgs(u, sent) {
       for (const c of news.slice(0, 8)) {
         const card = byId.get(`${t.set}|${numKey(c.num)}`)
         const p = (card && (await listPrice(card.id))?.p) ?? Math.round(c.usd * rate * 100) / 100
-        lines.push(`${card?.name ?? 'Carta'} ${c.num}: ${euro(p)}`)
+        lines.push(`${card?.name ?? 'Carta'} ${c.num}: ${euro(langPrice(p, u.lg === 'IT' ? 'IT' : 'EN'))}`)
       }
       msgs.push({
         title: `${out.s?.[t.set] ?? t.set}: è il momento`,
@@ -440,14 +448,18 @@ for (const u of users) {
   const sent = { ...(u.sent ?? {}) }
   const recently = (id, days) => sent[id] && Date.now() - sent[id] < days * DAY
   const msgs = []
+  const switched = (u.lg ?? null) !== (u.lgSeen ?? null)
 
   if (reach(u) && u.prefs?.wishes !== false) {
-    const deals = (u.watch ?? []).filter((c) => c.t != null && todayPrice.has(c.k) && todayPrice.get(c.k).p <= c.t && !recently(`w:${c.k}`, 7))
-    if (deals.length) {
+    const deals = (u.watch ?? []).filter((c) => c.t != null && todayPrice.has(c.k) && priceOn(u, c) <= c.t && !recently(`w:${c.k}`, 7))
+    if (deals.length && switched) {
+      // è cambiata la lingua dei prezzi, non il mercato: niente raffica di avvisi
+      deals.forEach((x) => (sent[`w:${x.k}`] = Date.now()))
+    } else if (deals.length) {
       const d = deals[0]
       msgs.push({
         title: deals.length === 1 ? `${d.name} è sotto il tuo prezzo` : `${deals.length} desideri sotto il tuo prezzo`,
-        body: deals.length === 1 ? `Oggi ${euro(todayPrice.get(d.k).p)} (il tuo prezzo: ${euro(d.t)}).` : deals.slice(0, 3).map((x) => `${x.name} ${euro(todayPrice.get(x.k).p)}`).join(' · '),
+        body: deals.length === 1 ? `Oggi ${euro(priceOn(u, d))}${lab(u, d)} (il tuo prezzo: ${euro(d.t)}).` : deals.slice(0, 3).map((x) => `${x.name} ${euro(priceOn(u, x))}`).join(' · '),
         url: `${APP}#/liste?tab=desideri`,
         tag: 'desideri',
       })
@@ -464,7 +476,8 @@ for (const u of users) {
         const avg = todayPrice.get(c.k).avg30
         // salto non confermato dalle vendite del mese, o carta da pochi spiccioli: niente avviso
         if (now < 3 || (avg && now / avg >= 1.35)) return undefined
-        return old ? { c, now, pct: ((now - old) / old) * 100, gain: now - old } : undefined
+        const k = langFactor(now, langOf(u, c.k, c.en))
+        return old ? { c, now: now * k, pct: ((now - old) / old) * 100, gain: (now - old) * k } : undefined
       })
       .filter((r) => r && r.pct >= 25 && r.gain >= 1)
       .sort((a, b) => b.gain * b.c.n - a.gain * a.c.n)
@@ -474,7 +487,7 @@ for (const u of users) {
       msgs.push({
         title: risers.length === 1 ? `${r.c.name} è salita del ${Math.round(r.pct)}%` : `${risers.length} tue carte sono salite di valore`,
         body:
-          (risers.length === 1 ? `Ora vale ${euro(r.now)}.` : risers.slice(0, 3).map((x) => `${x.c.name} +${Math.round(x.pct)}%`).join(' · ')) +
+          (risers.length === 1 ? `Ora vale ${euro(r.now)}${lab(u, r.c)}.` : risers.slice(0, 3).map((x) => `${x.c.name} +${Math.round(x.pct)}%`).join(' · ')) +
           (spare ? ' Hai delle doppie: buon momento per venderle.' : ''),
         url: `${APP}#/statistiche#in-salita`,
         tag: 'salita',
@@ -485,12 +498,12 @@ for (const u of users) {
 
   // investimenti: la carta ha raggiunto il prezzo a cui volevi venderla
   if (reach(u) && u.prefs?.risers !== false) {
-    const hits = (u.watch ?? []).filter((c) => c.s != null && c.n > 0 && todayPrice.has(c.k) && todayPrice.get(c.k).p >= c.s && !recently(`s:${c.k}`, 14))
+    const hits = (u.watch ?? []).filter((c) => c.s != null && c.n > 0 && todayPrice.has(c.k) && priceOn(u, c) >= c.s && !recently(`s:${c.k}`, 14))
     if (hits.length) {
       const h = hits[0]
       msgs.push({
         title: hits.length === 1 ? `${h.name} ha raggiunto il tuo obiettivo` : `${hits.length} investimenti hanno raggiunto l'obiettivo`,
-        body: hits.length === 1 ? `Oggi ${euro(todayPrice.get(h.k).p)} (obiettivo: ${euro(h.s)}). Buon momento per venderla.` : hits.slice(0, 3).map((x) => `${x.name} ${euro(todayPrice.get(x.k).p)}`).join(' · '),
+        body: hits.length === 1 ? `Oggi ${euro(priceOn(u, h))}${lab(u, h)} (obiettivo: ${euro(h.s)}). Buon momento per venderla.` : hits.slice(0, 3).map((x) => `${x.name} ${euro(priceOn(u, x))}`).join(' · '),
         url: `${APP}#/investimenti`,
         tag: 'obiettivo',
       })
@@ -551,7 +564,7 @@ for (const u of users) {
     try {
       const snap = JSON.parse(u.askJson ?? 'null')
       if (snap?.total) {
-        const prev = u.weekTotal
+        const prev = u.weekLg === (snap.lg ?? null) || (!u.weekLg && !snap.lg) ? u.weekTotal : undefined // altra lingua: cifre non confrontabili
         const d = prev ? snap.total - prev : 0
         await sendTg(u, {
           title: 'La tua settimana',
@@ -559,7 +572,7 @@ for (const u of users) {
           url: `${APP}#/valore`,
         })
         sent.settimana = Date.now()
-        await u.ref.update({ weekTotal: snap.total })
+        await u.ref.update({ weekTotal: snap.total, weekLg: snap.lg ?? null })
       }
     } catch {
       /* riassunto non valido: niente riepilogo */
@@ -590,6 +603,6 @@ for (const u of users) {
   sentTotal += ok
   // dimentica gli avvisi vecchi di più di 60 giorni
   for (const [k, ts] of Object.entries(sent)) if (Date.now() - ts > (k.startsWith('st:') ? 200 : 60) * DAY) delete sent[k]
-  await u.ref.update({ sent, ruleNow, lastRun: Date.now() })
+  await u.ref.update({ sent, ruleNow, lgSeen: u.lg ?? null, lastRun: Date.now() })
 }
 console.log(`Notifiche inviate: ${sentTotal}`)

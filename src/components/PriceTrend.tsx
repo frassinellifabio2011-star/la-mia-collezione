@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { useState } from 'react'
 import { db, type CardRec } from '../db'
-import { euro, fitVariant, priceFor } from '../lib/value'
+import { euro, fitVariant, histOf, inLang, isWest, mainLang, marketOf, rawPrice } from '../lib/value'
 import { ADVICE_LABEL, forecast } from '../lib/forecast'
 import { cardOracle, useOracle } from '../lib/oracleData'
 
@@ -18,11 +18,12 @@ export function PriceTrend({ card }: { card: CardRec }) {
   const oracleModel = useOracle()
   const set = useLiveQuery(() => db.sets.get(card.setKey), [card.setKey])
   // prezzo della versione base della carta (Holo per le carte solo holo), senza il prezzo manuale
-  const now = card.prices?.[fitVariant(card, 'normal')] ?? card.prices?.normal ?? card.prices?.foil ?? (card.manualPrice == null ? priceFor(card) : undefined)
-  const m = card.market
-  const ref = m?.avg30 ?? (hist && hist.points.length > 1 ? hist.points[0].p : undefined)
+  const raw = rawPrice(card, fitVariant(card, 'normal')) ?? card.prices?.foil
+  const now = raw != null ? inLang(card, raw) : undefined
+  const m = marketOf(card)
+  const pts = histOf(card, hist?.points) ?? []
+  const ref = m?.avg30 ?? (pts.length > 1 ? pts[0].p : undefined)
   const pct = now != null && ref ? ((now - ref) / ref) * 100 : undefined
-  const pts = hist?.points ?? []
 
   if (now == null && !pts.length) return null
 
@@ -45,7 +46,7 @@ export function PriceTrend({ card }: { card: CardRec }) {
   return (
     <div className="price-trend">
       <div className="trend-head">
-        <span className="eyebrow">Andamento del prezzo</span>
+        <span className="eyebrow">Andamento del prezzo{isWest(card) && card.lang !== 'en' ? (mainLang() === 'IT' ? ' italiano (stima)' : ' inglese') : ''}</span>
         {pct != null && Math.abs(pct) >= 0.5 ? (
           <span className={`trend-pct ${pct > 0 ? 'up' : 'down'}`}>
             {pct > 0 ? <ArrowUpRight /> : <ArrowDownRight />}

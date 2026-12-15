@@ -9,9 +9,10 @@ import { addToBinder, spotsFor, useBinderLayouts } from '../lib/binders'
 import { parseQuery, scoreText } from '../lib/fuzzy'
 import { cardOracle, useOracle } from '../lib/oracleData'
 import { showToast } from '../lib/toast'
-import { euro, fitVariant, GAME_LABEL, priceFor } from '../lib/value'
+import { euro, fitVariant, GAME_LABEL, histOf, marketOf, priceFor } from '../lib/value'
 import { CardImage } from './CardImage'
 import { CardSheet } from './CardSheet'
+import { PriceText } from './LangPrices'
 import { TrustDot } from './PriceTrust'
 
 type SortKey = 'name' | 'set' | 'num' | 'rarity' | 'qty' | 'price' | 'delta' | 'oracle'
@@ -60,8 +61,8 @@ export function CardsTable() {
   const rows: Row[] = useMemo(() => {
     if (!data) return []
     return data.map(({ o, card, hist, set }) => {
-      const price = card.prices?.[fitVariant(card, 'normal')] ?? priceFor(card)
-      const ref = card.market?.avg30 ?? hist?.[0]?.p
+      const price = priceFor(card, fitVariant(card, 'normal'))
+      const ref = marketOf(card)?.avg30 ?? histOf(card, hist)?.[0]?.p
       const oracle = cardOracle(m, card, set, hist)
       return { card, owned: o, set, price, delta: price != null && ref ? price / ref - 1 : undefined, sell: oracle?.f.sell }
     })
@@ -269,7 +270,7 @@ export function CardsTable() {
                   <td className="muted ct-rar">{r.card.rarity}</td>
                   <td className="r mono">{r.owned.total}</td>
                   <td className="r mono ct-price sp">
-                    {r.price != null ? euro(r.price) : '—'}
+                    {r.price != null ? <PriceText card={r.card} variant={fitVariant(r.card, 'normal')} /> : '—'}
                     {r.price != null && <TrustDot card={r.card} />}
                   </td>
                   <td className={`r mono sp ${r.delta != null && r.delta > 0.005 ? 'ct-up' : 'muted'}`}>

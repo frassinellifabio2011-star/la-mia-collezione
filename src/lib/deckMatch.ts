@@ -1,4 +1,6 @@
-// Confronto tra una lista di mazzo e le tue carte (senza import: lo usano anche le prove automatiche)
+// Confronto tra una lista di mazzo e le tue carte (lo usano anche le prove automatiche)
+import { langPrice } from './langPriceCore.ts'
+import { mainLang } from './value.ts'
 
 export interface PkCard {
   k: 'p' | 't' | 'e' // Pokémon, Allenatore, Energia
@@ -68,7 +70,7 @@ export function matchPokemon(deck: PkDeck, mine: Map<string, number>): Match {
         }
         if (have >= c.c) break
       }
-    return { kind: c.k, count: c.c, name: c.n, code: c.s, have, missing: c.c - have, eur: c.eur, img: c.img ? `${c.img}/low.webp` : null, id: c.id, basic: !!c.b }
+    return { kind: c.k, count: c.c, name: c.n, code: c.s, have, missing: c.c - have, eur: langPrice(c.eur, mainLang()), img: c.img ? `${c.img}/low.webp` : null, id: c.id, basic: !!c.b }
   })
   return summary(rows)
 }

@@ -1,0 +1,119 @@
+// I due prezzi delle carte occidentali: italiano (stimato) e inglese. Magic, giapponesi e prezzi scritti da te ne hanno uno solo.
+import { ExternalLink } from 'lucide-react'
+import { setMeta, type CardRec, type OwnedRec, type SetRec, type Variant } from '../db'
+import { newLotId, saveLot } from '../lib/catalog'
+import { CARD_LANGS, LANG_LABEL, type CardLang } from '../lib/langPriceCore'
+import { langLink } from '../lib/links'
+import { haptic, showToast } from '../lib/toast'
+import { euro, fitVariant, mainLang, pairOf, priceFor, saveMainLang, variantsOf } from '../lib/value'
+import { useState } from 'react'
+
+interface P {
+  card: CardRec
+  variant?: Variant
+  raw?: number // un prezzo del listino da usare al posto di quello della versione (stampe speciali)
+}
+
+/** «IT 12,00 € · EN 18,00 €», con in evidenza la tua lingua principale */
+export function PriceText({ card, variant, raw }: P) {
+  const pair = pairOf(card, variant, raw)
+  if (!pair) return <>{euro(raw ?? priceFor(card, variant))}</>
+  const main = pair.IT == null ? 'EN' : mainLang()
+  return (
+    <span className="lang-pair">
+      {CARD_LANGS.filter((l) => pair[l] != null).map((l) => (
+        <span key={l} className={l === main ? 'on' : ''} title={l === 'IT' ? 'Prezzo italiano, stimato' : 'Prezzo inglese'}>
+          <abbr aria-label={LANG_LABEL[l]}>{l}</abbr> {euro(pair[l])}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** Gli stessi prezzi come testo semplice (messaggi e immagini da condividere); undefined = nessun prezzo */
+export function pairText(card: CardRec | undefined, variant?: Variant): string | undefined {
+  const pair = pairOf(card, variant)
+  if (pair) return CARD_LANGS.flatMap((l) => (pair[l] != null ? [`${l} ${euro(pair[l])}`] : [])).join(' · ')
+  const p = priceFor(card, variant)
+  return p != null ? euro(p) : undefined
+}
+
+/** Scheda carta: quanto costa in italiano e in inglese, dove cercarla e la lingua delle tue copie */
+export function LangBox({ card, set, owned }: { card: CardRec; set?: SetRec; owned?: OwnedRec }) {
+  const pair = pairOf(card, fitVariant(card, 'normal'))
+  if (!pair) return null
+  const main = pair.IT == null ? 'EN' : mainLang()
+  // copie di cui non hai ancora segnato la lingua
+  const free = variantsOf(card, owned)
+    .map((v) => ({ v, n: (owned?.qty[v] ?? 0) - (owned?.lots ?? []).filter((l) => l.variant === v).reduce((a, l) => a + l.n, 0) }))
+    .filter((x) => x.n > 0)
+  const copies = free.reduce((a, x) => a + x.n, 0)
+  const mark = async (lang: CardLang) => {
+    for (const x of free) await saveLot(card, { id: newLotId(), variant: x.v, n: x.n, lang })
+    haptic()
+    showToast(`${copies === 1 ? 'Copia segnata' : `${copies} copie segnate`} in ${LANG_LABEL[lang].toLowerCase()}`)
+  }
+  return (
+    <section className="lang-box" aria-label="Prezzo italiano e inglese">
+      <div className="lang-tiles sp">
+        {CARD_LANGS.map((l) => (
+          <div key={l} className={l === main ? 'on' : ''}>
+            <small>In {LANG_LABEL[l].toLowerCase()}</small>
+            <b className="num">{pair[l] != null ? euro(pair[l]) : 'non disponibile'}</b>
+            <small>{pair[l] == null ? 'uscita solo in inglese' : l === 'IT' ? 'stima' : card.priceSrc === 'tcgplayer' ? 'mercato americano' : 'tendenza Cardmarket'}</small>
+          </div>
+        ))}
+      </div>
+      {pair.IT != null && (
+        <p className="muted small sp">
+          L’italiano è una stima: il prezzo inglese meno lo sconto medio delle copie italiane. Su alcune carte conviene l’inglese: prima di comprare, confronta gli annunci veri.
+        </p>
+      )}
+      <div className="lang-links">
+        {CARD_LANGS.filter((l) => pair[l] != null).map((l) => (
+          <a key={l} className={`btn ${l === main ? '' : 'ghost'}`} href={langLink(card, set, l)} target="_blank" rel="noreferrer">
+            Cerca in {LANG_LABEL[l].toLowerCase()}
+            <ExternalLink />
+          </a>
+        ))}
+      </div>
+      {copies > 0 && pair.IT != null && (
+        <div className="lang-mark">
+          <span className="small">{copies === 1 ? 'In che lingua è la tua copia?' : `In che lingua sono le tue ${copies} copie?`}</span>
+          {CARD_LANGS.map((l) => (
+            <button key={l} className="chip" onClick={() => mark(l)}>
+              {LANG_LABEL[l]}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Impostazioni: la lingua dei totali e delle copie di cui non hai segnato la lingua */
+export function MainLangSection() {
+  const [lang, setLang] = useState(mainLang)
+  const change = async (l: CardLang) => {
+    if (l === lang) return
+    setLang(l)
+    saveMainLang(l)
+    await setMeta('watchV', 0) // alla riapertura gli avvisi ricevono la nuova lingua
+    location.reload() // tutti i totali si rifanno con l'altra lingua
+  }
+  return (
+    <div className="cond-off">
+      <p className="muted small">
+        Le copie Pokémon senza lingua valgono come quelle della lingua scelta qui. Vale anche per totali, consigli, obiettivi e avvisi. Magic e carte giapponesi non cambiano.
+      </p>
+      <div className="lang-set" role="radiogroup" aria-label="Lingua principale">
+        {CARD_LANGS.map((l) => (
+          <button key={l} role="radio" aria-checked={l === lang} className={`chip ${l === lang ? 'active' : ''}`} onClick={() => change(l)}>
+            {LANG_LABEL[l]}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Il prezzo inglese è la tendenza di Cardmarket. Quello italiano è una stima, calcolata togliendo lo sconto medio delle copie italiane.</p>
+    </div>
+  )
+}

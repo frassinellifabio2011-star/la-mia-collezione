@@ -1,3 +1,4 @@
+import { PriceText } from '../components/LangPrices'
 import { PageSkeleton } from '../components/Skeleton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { EyeOff, ArrowDownRight, ArrowUpRight, CalendarCheck, Send, Brush, ChevronRight, Clapperboard, CloudOff, Layers, Package, Plus, Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
@@ -391,7 +392,7 @@ export function Home() {
               return (
                 <button key={c.key} className="home-dealt" style={idx(i)} onClick={() => setOpenCard(c.key)} title={`${c.num} ${c.name}`}>
                   <CardImage card={c} />
-                  <span className="num">{p != null && !solo ? euro(p) : c.num}</span>
+                  <span className="num">{p != null && !solo ? <PriceText card={c} /> : c.num}</span>
                 </button>
               )
             })}

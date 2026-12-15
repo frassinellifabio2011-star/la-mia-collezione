@@ -2,20 +2,23 @@
 import { ShoppingBag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { db, type CardRec } from '../db'
-import { changeQty } from '../lib/catalog'
+import { changeQty, newLotId, saveLot } from '../lib/catalog'
+import { CARD_LANGS, LANG_LABEL, type CardLang } from '../lib/langPriceCore'
 import { addPurchase } from '../lib/purchases'
 import { cachedCoach, ensureHist, riseBefore } from '../lib/coach'
 import { coachWarning, type Coach } from '../lib/coachCore'
 import { overPct, pctLabel, WHERE_LABEL, WHERES, type Where } from '../lib/purchasesCore'
 import { haptic, showToast } from '../lib/toast'
-import { euro, fitVariant, priceFor } from '../lib/value'
+import { euro, fitVariant, mainLang, pairOf, priceFor } from '../lib/value'
 
 export function BuyBox({ card }: { card: CardRec }) {
   const [open, setOpen] = useState(false)
   const [price, setPrice] = useState('')
   const [n, setN] = useState(1)
   const [where, setWhere] = useState<Where>(() => (localStorage.getItem('acq-where') as Where) || 'cardmarket')
-  const market = priceFor(card)
+  const two = pairOf(card)?.IT != null // carta con prezzo italiano e inglese: conta la lingua che hai comprato
+  const [lang, setLang] = useState<CardLang>(mainLang)
+  const market = priceFor(card, 'normal', lang)
   const paid = Number(price.replace(',', '.'))
   const pct = market && paid > 0 ? overPct(paid, market * n) : undefined
   // l'allenatore: se stai per ripetere un'abitudine che ti è costata, te lo dice (una cosa sola)
@@ -45,7 +48,9 @@ export function BuyBox({ card }: { card: CardRec }) {
     // non l'avevi ancora: entra nella collezione
     const have = (await db.owned.get(card.key))?.total ?? 0
     if (!have) await changeQty(card, fitVariant(card, 'normal'), n)
-    await addPurchase(card, paid, where, n)
+    await addPurchase(card, paid, where, n, undefined, lang)
+    // lingua diversa dalla principale: la copia va segnata, altrimenti conterebbe come le altre
+    if (two && !have && lang !== mainLang()) await saveLot(card, { id: newLotId(), variant: fitVariant(card, 'normal'), n, lang })
     localStorage.setItem('acq-where', where)
     haptic(30)
     showToast(`Acquisto segnato: ${euro(paid)}`)
@@ -67,6 +72,15 @@ export function BuyBox({ card }: { card: CardRec }) {
           <input type="number" inputMode="numeric" min="1" value={n} onChange={(e) => setN(Math.max(1, Number(e.target.value) || 1))} />
         </label>
       </div>
+      {two && (
+        <div className="buy-where" role="radiogroup" aria-label="Lingua">
+          {CARD_LANGS.map((l) => (
+            <button key={l} role="radio" aria-checked={l === lang} className={`chip ${l === lang ? 'active' : ''}`} onClick={() => setLang(l)}>
+              {LANG_LABEL[l]}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="buy-where" role="radiogroup" aria-label="Dove">
         {WHERES.map((w) => (
           <button key={w} role="radio" aria-checked={w === where} className={`chip ${w === where ? 'active' : ''}`} onClick={() => setWhere(w)}>

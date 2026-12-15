@@ -1,5 +1,7 @@
 // «Stesso disegno, altri set» e «uguale per giocare»: gruppi preparati ogni notte da scripts/gemelle.mjs
 // (impronte del disegno + testo delle carte di TCGdex + listino di Cardmarket).
+import { langPrice } from './langPriceCore'
+import { mainLang } from './value'
 import { useEffect, useState } from 'react'
 import { getMeta, setMeta } from '../db'
 
@@ -23,7 +25,8 @@ export interface Version {
   setId: string
   num: string
   code: string // sigla del set (PAF…)
-  eur: number | null
+  eur: number | null // nella lingua principale
+  raw: number | null // come nel listino, senza lingua
   img: string
   reg: string
   std: boolean
@@ -82,7 +85,8 @@ export function version(d: TwinData, id: string): Version | undefined {
     setId,
     num: num.replace(/^0+(?=\d)/, ''),
     code: d.sets[setId] ?? '',
-    eur: r[0],
+    raw: r[0],
+    eur: r[0] == null ? r[0] : langPrice(r[0], mainLang()),
     img: r[5] ? d.img + r[5] : '',
     reg: r[1],
     std: (r[2] & 1) > 0,

@@ -2,9 +2,9 @@
 import { db, getMeta, setMeta, type CardRec, type OwnedRec } from '../db'
 import { loadSales } from './invest'
 import { listPurchases } from './purchases'
-import type { HistoryPoint } from './stats'
+import { loadHistory } from './stats'
 import { explain, priceAt, qtyChanges, type Why, type WhyCard, type WhyEvent } from './valueWhyCore'
-import { ownedValue, priceFor } from './value'
+import { histOf, ownedValue, priceFor } from './value'
 
 const today = () => new Date().toLocaleDateString('sv-SE')
 interface QtyLast {
@@ -45,7 +45,7 @@ export interface WhyData {
 }
 
 export async function loadWhy(days: number): Promise<WhyData | undefined> {
-  const hist = (await getMeta<HistoryPoint[]>('history')) ?? []
+  const hist = await loadHistory()
   if (hist.length < 2) return undefined
   const since = new Date(Date.now() - days * 86400000).toLocaleDateString('sv-SE')
   // partenza: l'ultimo valore registrato entro l'inizio del periodo (altrimenti il primo che c'è)
@@ -93,7 +93,7 @@ export async function loadWhy(days: number): Promise<WhyData | undefined> {
     const c = cards.get(o.cardKey)
     if (!c) continue
     const value = ownedValue(c, o)
-    const pts = prices.get(o.cardKey)
+    const pts = histOf(c, prices.get(o.cardKey))
     const pThen = priceAt(pts, ref.d)
     const pNow = pts?.length ? pts[pts.length - 1].p : undefined
     const ratio = c.manualPrice == null && pThen && pNow ? pThen / pNow : undefined

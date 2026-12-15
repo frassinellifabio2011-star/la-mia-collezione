@@ -1,5 +1,7 @@
 // Collezioni a tema: carte scelte per nome ("tutti i Charizard") o per illustratore, attraverso tutti i set.
 // Le carte del tema vengono da TCGdex (Pokémon, in italiano) e restano salvate sul telefono; si aggiornano ogni settimana.
+import { langPrice } from './langPriceCore'
+import { inLang, mainLang } from './value'
 import { db, getMeta, setMeta, type CardRec } from '../db'
 import { deleteExtra, listExtras, putExtra } from './extras'
 import { parseQuery, scoreText } from './fuzzy'
@@ -80,19 +82,21 @@ async function prices() {
 
 /** Prezzo di una carta del tema: dal catalogo se c'è, altrimenti da TCGdex (salvato per 3 giorni) */
 export async function themePrice(c: ThemeCard, card?: CardRec): Promise<number | undefined> {
-  const known = card?.manualPrice ?? (card?.prices ? Object.values(card.prices).find((x) => x != null) : undefined)
-  if (known != null) return known
+  if (card?.manualPrice != null) return card.manualPrice
+  const known = card?.prices ? Object.values(card.prices).find((x) => x != null) : undefined
+  if (card && known != null) return inLang(card, known)
+  const it = (p?: number) => (p == null ? p : langPrice(p, mainLang()))
   const cache = await prices()
   const hit = cache[c.id]
-  if (hit && Date.now() - hit.at < PRICE_TTL) return hit.p
+  if (hit && Date.now() - hit.at < PRICE_TTL) return it(hit.p)
   try {
     const r = await fetch(`${API}/cards/${encodeURIComponent(c.id)}`)
     const cm = r.ok ? (await r.json()).pricing?.cardmarket : undefined
     const p = [cm?.trend, cm?.avg30, cm?.avg].find((x) => typeof x === 'number' && x > 0)
     cache[c.id] = { p, at: Date.now() }
-    return p
+    return it(p)
   } catch {
-    return hit?.p
+    return it(hit?.p)
   }
 }
 export async function flushPrices() {

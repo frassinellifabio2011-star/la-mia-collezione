@@ -37,6 +37,7 @@ export interface AskSet {
 export interface AskSnap {
   at: number
   total: number // valore di tutta la collezione
+  lg?: string // lingua dei prezzi (IT = italiani stimati)
   cards: AskCard[]
   sets: AskSet[]
   sealed?: { name: string; n: number; p: number }[]

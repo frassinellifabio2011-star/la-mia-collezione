@@ -4,7 +4,7 @@ import type { FutItem } from './futureCore'
 import { movieValue } from './movies'
 import { loadReprints, sealedHistory } from './sealed'
 import { uniqueValue } from './uniques'
-import { ownedValue } from './value'
+import { histOf, ownedValue } from './value'
 
 export async function loadFutureItems(): Promise<FutItem[]> {
   const items: FutItem[] = []
@@ -15,7 +15,7 @@ export async function loadFutureItems(): Promise<FutItem[]> {
     const c = cards[i] as CardRec | undefined
     const value = ownedValue(c, o)
     if (!c || value <= 0) return
-    items.push({ key: c.key, name: c.name, value, kind: o.lots?.some((l) => l.grade) ? 'graded' : 'card', pts: prices[i]?.points ?? [] })
+    items.push({ key: c.key, name: c.name, value, kind: o.lots?.some((l) => l.grade) ? 'graded' : 'card', pts: histOf(c, prices[i]?.points) ?? [] })
   })
   const reprints = await loadReprints().catch(() => ({}) as Record<string, unknown>)
   for (const u of await db.uniques.toArray()) {

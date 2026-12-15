@@ -1,4 +1,5 @@
 // Radar dell'hype (Valore › Radar dell'hype): i Pokémon di cui si parla di più adesso
+import { pairText } from '../components/LangPrices'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Radio } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -6,7 +7,7 @@ import { db, type CardRec } from '../db'
 import { CardSheet } from '../components/CardSheet'
 import { PageHead } from '../components/SectionNav'
 import { hypeFor, loadHype, timesLabel, type Hype, type HypeRow } from '../lib/hype'
-import { euro, priceFor } from '../lib/value'
+import { priceFor } from '../lib/value'
 
 function Spark({ v }: { v: number[] }) {
   const w = 96
@@ -114,7 +115,7 @@ export function HypePage() {
                         {c.name} {c.num}
                       </b>
                       <small>
-                        ce l’hai{priceFor(c) ? ` · ${euro(priceFor(c)!)}` : ''} · {row!.n} {timesLabel(row!.r)}
+                        ce l’hai{pairText(c) ? ` · ${pairText(c)}` : ''} · {row!.n} {timesLabel(row!.r)}
                       </small>
                     </span>
                   </button>

@@ -7,7 +7,7 @@ import type { RarityClass } from '../lib/oracle'
 import { cardOracle, recentPrices, useOracle, useOracle2For, whenIn, type CardOracle } from '../lib/oracleData'
 import { Oracle2Panel } from './Oracle2'
 import { showToast } from '../lib/toast'
-import { euro } from '../lib/value'
+import { euro, histOf } from '../lib/value'
 import { addWish, updateWish, useWish } from '../lib/wishlist'
 
 /** Le famiglie al plurale, per le frasi */
@@ -188,7 +188,7 @@ export function OraclePanel({ card }: { card: CardRec }) {
   const m = useOracle()
   const set = useLiveQuery(() => db.sets.get(card.setKey), [card.setKey])
   const hist = useLiveQuery(() => db.prices.get(card.key), [card.key, card.priceAt])
-  const past = useLiveQuery(() => recentPrices(card.key), [card.key, card.priceAt]) ?? []
+  const past = histOf(card, useLiveQuery(() => recentPrices(card.key), [card.key, card.priceAt])) ?? []
   const wish = useWish(card.key)
   const [busy, setBusy] = useState(false)
   useOracle2For(card.apiId)

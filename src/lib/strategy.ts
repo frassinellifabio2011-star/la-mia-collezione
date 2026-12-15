@@ -1,4 +1,6 @@
 // «Prova una strategia» sul telefono: record sincronizzati "x:strat:<id>", storico dei set e nomi delle carte.
+import { langPrice } from './langPriceCore'
+import { mainLang } from './value'
 import { load } from './cardmarket'
 import { usdRate } from './catalog'
 import { readMyDoc, saveMyDoc } from './cloud'
@@ -60,4 +62,4 @@ export async function strategyData(): Promise<StratData | undefined> {
 }
 
 /** Prezzo europeo di oggi, altrimenti quello americano convertito */
-export const priceNow = async (id: string | undefined, eur: number) => (id && (await eurNow(id, undefined).catch(() => undefined))) || eur
+export const priceNow = async (id: string | undefined, eur: number) => (id && (await eurNow(id, undefined).catch(() => undefined))) || langPrice(eur, mainLang())

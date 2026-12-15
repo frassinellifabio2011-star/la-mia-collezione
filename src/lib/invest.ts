@@ -1,4 +1,6 @@
 // Investimenti: i dati (carte e sigillati segnati come investimento, budget, vendite). I calcoli: investCore.ts
+import { isWestKey, langPrice } from './langPriceCore'
+import { mainLang } from './value'
 import { db, type CardRec, type InvInfo, type Variant } from '../db'
 import { changeQty } from './catalog'
 import { deleteExtra, getExtra, listExtras, putExtra } from './extras'
@@ -28,7 +30,10 @@ export async function loadHoldings(): Promise<Holding[]> {
   return out.sort((a, b) => b.value - a.value)
 }
 
-export const loadSales = async () => (await listExtras<Sale>('x:invsale:')).map((x) => x.v).sort((a, b) => b.at.localeCompare(a.at))
+/** Le vendite di prima della divisione per lingua avevano il prezzo unico: lo riportiamo nella lingua principale */
+const inMain = <T extends { key: string; ref?: number; l?: string }>(s: T): T => (s.ref && !s.l && isWestKey(s.key) ? { ...s, ref: langPrice(s.ref, mainLang()) } : s)
+
+export const loadSales = async () => (await listExtras<Sale>('x:invsale:')).map((x) => (x.v.kind === 'singola' ? inMain(x.v) : x.v)).sort((a, b) => b.at.localeCompare(a.at))
 
 export interface InvPrefs {
   budget?: number // budget mensile per gli investimenti (€)
@@ -59,7 +64,7 @@ export async function buyCardInvest(card: CardRec, price: number, variant: Varia
 /** «Segna venduta»: un pezzo in meno, la vendita resta nel registro con il guadagno */
 export async function sellOne(h: Holding, got: number) {
   const paidEach = h.paid != null ? r2(h.paid / h.n) : 0
-  const sale: Sale = { id: Math.random().toString(36).slice(2, 10), key: h.key, name: h.name, kind: h.kind, paid: paidEach, got: r2(got), at: today(), bought: h.at, ref: h.each }
+  const sale: Sale = { id: Math.random().toString(36).slice(2, 10), key: h.key, name: h.name, kind: h.kind, paid: paidEach, got: r2(got), at: today(), bought: h.at, ref: h.each, l: mainLang() }
   await putExtra(`x:invsale:${sale.id}`, sale)
   if (h.card) {
     const o = await db.owned.get(h.key)
@@ -85,20 +90,21 @@ interface SpareSale {
   name: string
   got: number
   ref: number
+  l?: string
   at: string
   platform: Platform
 }
 
 /** Segna venduta una doppia dalla pagina Vendi: una copia in meno e l'app impara a che prezzo vendi */
 export async function sellSpare(card: CardRec, variant: Variant, got: number, ref: number, platform: Platform) {
-  const sale: SpareSale = { id: Math.random().toString(36).slice(2, 10), key: card.key, name: card.name, got: r2(got), ref, at: today(), platform }
+  const sale: SpareSale = { id: Math.random().toString(36).slice(2, 10), key: card.key, name: card.name, got: r2(got), ref, l: mainLang(), at: today(), platform }
   await putExtra(`x:sale:${sale.id}`, sale)
   await changeQty(card, variant, -1)
 }
 
 /** Tutte le vendite segnate (doppie e investimenti di carte), con il prezzo di mercato di quel giorno */
 export async function loadPastSales(): Promise<PastSale[]> {
-  const spare = (await listExtras<SpareSale>('x:sale:')).map((x) => x.v)
+  const spare = (await listExtras<SpareSale>('x:sale:')).map((x) => inMain(x.v))
   const inv = (await loadSales()).filter((s) => s.kind !== 'sigillato')
   const missing = inv.filter((s) => s.ref == null)
   const hist = new Map((await db.prices.bulkGet(missing.map((s) => s.key))).filter((x) => !!x).map((x) => [x!.key, x!.points]))
@@ -109,6 +115,7 @@ export async function loadPastSales(): Promise<PastSale[]> {
       // vendite vecchie: il prezzo di quel giorno dallo storico della carta
       const pts = hist.get(s.key)
       ref = pts?.filter((p) => p.d <= s.at).pop()?.p
+      if (ref && isWestKey(s.key)) ref = langPrice(ref, mainLang())
     }
     if (ref) out.push({ got: s.got, ref, at: s.at, platform: 'cardmarket' })
   }

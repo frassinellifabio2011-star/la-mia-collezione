@@ -14,7 +14,7 @@ import { findByEan, FORMAT_LABEL, movieLinks, movieValue } from '../lib/movies'
 import { identifyPhoto } from '../lib/recognize'
 import { prepareHit, searchCatalogLocal, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
 import { loadFairReady, prepareFair } from '../lib/fairPrep'
-import { timeAgo } from '../lib/value'
+import { timeAgo, pairOf } from '../lib/value'
 import { haptic, showToast } from '../lib/toast'
 import { addWish } from '../lib/wishlist'
 import { euro, priceFor } from '../lib/value'
@@ -207,6 +207,7 @@ function CardVerdict({ cardKey, onReset }: { cardKey: string; onReset: () => voi
   const [sheet, setSheet] = useState(false)
   if (!card) return null
   const market = priceFor(card)
+  const pair = pairOf(card)
   const v = verdictOf(num(price), market)
   const have = owned?.total ?? 0
 
@@ -251,16 +252,22 @@ function CardVerdict({ cardKey, onReset }: { cardKey: string; onReset: () => voi
 
       <div className="fair-market">
         <div>
-          <small>Valore</small>
-          <b className="num">{euro(market)}</b>
+          <small>{pair ? 'Italiano' : 'Valore'}</small>
+          <b className="num">{euro(pair ? pair.IT : market)}</b>
         </div>
-        {card.market?.low != null && (
+        {pair && (
+          <div>
+            <small>Inglese</small>
+            <b className="num">{euro(pair.EN)}</b>
+          </div>
+        )}
+        {!pair && card.market?.low != null && (
           <div>
             <small>Minimo</small>
             <b className="num">{euro(card.market.low)}</b>
           </div>
         )}
-        {card.market?.avg30 != null && (
+        {!pair && card.market?.avg30 != null && (
           <div>
             <small>Media 30 gg</small>
             <b className="num">{euro(card.market.avg30)}</b>

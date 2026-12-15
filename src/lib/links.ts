@@ -1,5 +1,6 @@
 import type { CardRec, SetRec } from '../db'
 import { cmCode } from './cmCore'
+import type { CardLang } from './langPriceCore'
 
 export interface MarketLink {
   label: string
@@ -28,4 +29,13 @@ export function marketLinks(card: CardRec, set?: SetRec): MarketLink[] {
   links.push({ label: 'eBay venduti', url: `https://www.ebay.it/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1` })
   links.push({ label: 'Vinted', url: `https://www.vinted.it/catalog?search_text=${q}` })
   return links
+}
+
+/** Cerca su Cardmarket le copie in italiano (5) o in inglese (1) */
+export function langLink(card: CardRec, set: SetRec | undefined, lang: CardLang): string {
+  const code = cmCode(set?.code, card.num, set?.serieId)
+  const l = `language=${lang === 'IT' ? 5 : 1}`
+  return card.cmId && card.priceSrc !== 'tcgplayer'
+    ? `https://www.cardmarket.com/it/Pokemon/Products?idProduct=${card.cmId}&${l}`
+    : `https://www.cardmarket.com/it/Pokemon/Products/Search?searchString=${encodeURIComponent(code ?? card.cmName ?? card.name)}&${l}`
 }

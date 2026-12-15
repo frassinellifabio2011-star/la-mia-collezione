@@ -17500,3 +17500,93 @@ button.tw-row:hover {
   text-align: right;
   font-weight: 500;
 }
+
+/* ---------- prezzo italiano e inglese ---------- */
+.lang-pair {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.lang-pair > span {
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 450;
+}
+.lang-pair > .on {
+  color: inherit;
+  font-weight: inherit;
+}
+.lang-pair abbr {
+  font-size: 0.82em;
+  text-decoration: none;
+  color: var(--muted);
+}
+.wish-now .lang-pair,
+.complete-list em .lang-pair,
+.ct-price .lang-pair,
+.home-dealt .lang-pair {
+  flex-direction: column;
+  align-items: flex-end;
+}
+.home-dealt .lang-pair {
+  align-items: center;
+}
+.lang-box {
+  display: grid;
+  gap: 12px;
+}
+.lang-box p {
+  margin: 0;
+}
+.lang-tiles,
+.lang-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lang-tiles > div {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.lang-tiles small {
+  color: var(--muted);
+}
+.lang-tiles b {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.lang-tiles .on {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+.lang-tiles .on small {
+  color: inherit;
+  opacity: 0.75;
+}
+.lang-links .btn {
+  justify-content: center;
+  padding-inline: 10px;
+  font-size: 0.92rem;
+}
+.lang-links svg {
+  width: 15px;
+  height: 15px;
+}
+.lang-links .btn:only-child {
+  grid-column: 1 / -1;
+}
+.lang-mark,
+.lang-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lang-mark > span {
+  flex: 1 1 100%;
+}

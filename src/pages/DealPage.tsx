@@ -8,7 +8,7 @@ import { refreshCard } from '../lib/catalog'
 import { FORMAT_LABEL, movieValue } from '../lib/movies'
 import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
 import { showToast } from '../lib/toast'
-import { euro, priceFor } from '../lib/value'
+import { euro, priceFor, marketOf } from '../lib/value'
 import { PageHead } from '../components/SectionNav'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { CardRec } from '../db'
@@ -76,7 +76,7 @@ export function DealPage() {
     return { card, set, hist: hist?.points }
   }, [single?.card?.key])
   const oracle = singleInfo?.card ? cardOracle(oracleModel, singleInfo.card as CardRec, singleInfo.set, singleInfo.hist) : undefined
-  const cmLow = singleInfo?.card?.market?.low
+  const cmLow = singleInfo?.card ? marketOf(singleInfo.card)?.low : undefined
 
   const r = useMemo(() => {
     const market = items.reduce((a, i) => a + (i.market ?? 0) * i.qty, 0)

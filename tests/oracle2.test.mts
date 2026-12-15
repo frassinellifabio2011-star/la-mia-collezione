@@ -48,7 +48,7 @@ const r = matchPokemon(deck, new Map([['me01-076', 1], ['sv04-100', 5], ['sv01-1
 assert.equal(r.total, 7) // le energie base non contano
 assert.equal(r.have, 5) // 3 Riolu (anche ristampe) + 2 Ultra Ball
 assert.equal(r.missing, 2)
-assert.equal(r.cost, 0.6)
+assert.equal(r.cost, 0.4) // 0,60 nel listino: in italiano (stima) −34%
 console.log('OK mazzo: ristampe contano, energie base escluse, costo delle mancanti')
 
 // il consiglio mostrato: stesso conto sul telefono e nella verifica

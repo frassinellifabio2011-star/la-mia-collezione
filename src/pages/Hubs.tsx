@@ -14,7 +14,7 @@ import { idx, useWide } from '../components/common'
 import { useEbayDeals } from '../lib/alerts'
 import { cardOracle, useOracle } from '../lib/oracleData'
 import { DEFAULT_FEES, planSale, PLATFORM_LABEL, type Platform } from '../lib/sell'
-import { euro, fitVariant, priceFor } from '../lib/value'
+import { euro, fitVariant, priceFor, marketOf } from '../lib/value'
 import type { CardRec, SetRec, ShipmentRec } from '../db'
 import { useWishlist } from '../lib/wishlist'
 import { SmartMenu, type MenuGroup, type MenuItem } from '../components/SmartMenu'
@@ -216,7 +216,7 @@ function useSpare() {
     ? planSale(
         data.owned.map((o, i) => {
           const c = data.cards[i]
-          return { key: o.cardKey, extra: o.total - 1, trend: c ? (c.prices?.[fitVariant(c, 'normal')] ?? priceFor(c) ?? 0) : 0, low: c?.market?.low }
+          return { key: o.cardKey, extra: o.total - 1, trend: c ? (priceFor(c, fitVariant(c, 'normal')) ?? 0) : 0, low: c ? marketOf(c)?.low : undefined }
         }),
         platform,
         fees,
@@ -244,8 +244,8 @@ function PhoneTradeHub() {
     .sort((x, y) => y.price - x.price)
     .slice(0, 3)
   const rise = (c: CardRec) => {
-    const t = c.prices?.[fitVariant(c, 'normal')] ?? priceFor(c)
-    const a = c.market?.avg30
+    const t = priceFor(c, fitVariant(c, 'normal'))
+    const a = marketOf(c)?.avg30
     if (!t || !a) return undefined
     const pct = Math.round((t / a - 1) * 100)
     return pct >= 3 ? `+${pct}% in 30 g` : undefined

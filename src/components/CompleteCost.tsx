@@ -1,3 +1,4 @@
+import { PriceText } from './LangPrices'
 import { ChevronRight, ShoppingCart } from 'lucide-react'
 import { useState } from 'react'
 import type { CardRec, OwnedRec } from '../db'
@@ -78,12 +79,12 @@ export function CompleteCost({ cards, owned, onOpen }: { cards: CardRec[]; owned
                         {c.rarity ? ` · ${c.rarity}` : ''}
                       </small>
                     </span>
-                    <em className="num sp">{p != null ? euro(p) : '—'}</em>
+                    <em className="num sp">{p != null ? <PriceText card={c} /> : '—'}</em>
                   </button>
                 </li>
               ))}
             </ol>
-            <p className="muted small sp">Prezzi di tendenza Cardmarket per una copia normale; aggiornali con "Aggiorna prezzi" nel set.</p>
+            <p className="muted small sp">Prezzi per una copia normale: l’inglese è la tendenza Cardmarket, l’italiano una stima. Il totale è nella tua lingua principale; aggiornali con "Aggiorna prezzi" nel set.</p>
           </div>
           )}
         </Sheet>

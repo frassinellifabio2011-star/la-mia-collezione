@@ -46,7 +46,7 @@ export async function collectExport(): Promise<ExportData> {
       let rest = q ?? 0
       const add = (n: number, lot?: CopyLot) => {
         if (n <= 0) return
-        const unit = lot?.value ?? priceFor(card, v)
+        const unit = lot?.value ?? priceFor(card, v, lot?.lang)
         lines.push({
           game: GAME_LABEL[set.game],
           set,

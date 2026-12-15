@@ -10,7 +10,7 @@ import { savePhoto } from '../lib/uniques'
 import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
 import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
-import { euro, fullValue, ownedValue, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { euro, fullValue, ownedValue, pairOf, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { InvestBox } from './InvestBox'
 import { BuyBox } from './BuyBox'
 import { HypeBox } from './HypeBox'
@@ -25,6 +25,7 @@ import { OraclePanel } from './Oracle'
 import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
 import { TrustBox } from './PriceTrust'
+import { LangBox, PriceText } from './LangPrices'
 
 /** Scheda di dettaglio di una carta (si apre dal basso) */
 export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void; docked?: boolean }) {
@@ -144,7 +145,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                   <div key={v} className={`variant-row ${q > 0 ? 'has' : ''}`}>
                     <div>
                       <div className="variant-name">{variants.length > 1 || v !== 'normal' ? VARIANT_LABEL[v] : 'Copie'}</div>
-                      <div className="muted small num sp">{p != null ? euro(p) : 'prezzo n/d'}</div>
+                      <div className="muted small num sp">{p != null ? <PriceText card={card} variant={v} /> : 'prezzo n/d'}</div>
                     </div>
                     <div className="stepper">
                       <button onClick={() => changeQty(card, v, -1)} disabled={q === 0} aria-label="Togli una copia">
@@ -178,7 +179,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                         <div className="variant-name">
                           {pr.label} <span className={`print-tag ${q > 0 ? 'on' : ''}`}>{pr.tag}</span>
                         </div>
-                        <div className="muted small num sp">{pr.price != null ? euro(pr.price) : 'prezzo non disponibile'}</div>
+                        <div className="muted small num sp">{pr.price != null ? <PriceText card={card} raw={pr.price} /> : 'prezzo non disponibile'}</div>
                       </div>
                       <div className="stepper">
                         <button onClick={() => changePrint(card, pr.id, -1)} disabled={q === 0} aria-label={`Togli una copia ${pr.label}`}>
@@ -198,6 +199,8 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                 })}
               </div>
             )}
+
+            <LangBox card={card} set={set} owned={owned} />
 
             {(owned?.total ?? 0) > 0 && <CopiesBox card={card} owned={owned} />}
 
@@ -223,7 +226,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
               </div>
               {card.game !== 'custom' && (
                 <p className="muted small" style={{ marginTop: 6 }}>
-                  {card.apiId.startsWith('jp-') ? 'Prezzo del mercato americano (TCGplayer) convertito in €' : card.priceSrc === 'tcgplayer' ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : card.priceNote === 'salto' ? 'Vendite Cardmarket delle ultime settimane (la tendenza ne è lontana)' : 'Tendenza Cardmarket'} · aggiornato {timeAgo(card.priceAt)}
+                  {card.apiId.startsWith('jp-') ? 'Prezzo del mercato americano (TCGplayer) convertito in €' : card.priceSrc === 'tcgplayer' ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : card.priceNote === 'salto' ? 'Vendite Cardmarket delle ultime settimane (la tendenza ne è lontana)' : 'Tendenza Cardmarket'} {pairOf(card)?.IT != null ? ' · prezzo inglese, l’italiano è stimato' : ''} · aggiornato {timeAgo(card.priceAt)}
                   {card.manualPrice != null ? ' · stai usando il prezzo manuale' : ''}
                 </p>
               )}

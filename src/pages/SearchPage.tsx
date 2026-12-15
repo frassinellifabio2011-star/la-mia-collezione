@@ -1,3 +1,4 @@
+import { PriceText } from '../components/LangPrices'
 import { cameoSearch, useCameo } from '../lib/cameo'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight, Library, Loader2, Brush, ScanSearch, X } from 'lucide-react'
@@ -117,7 +118,7 @@ export function SearchPage() {
           <b>{c.name}</b>
           <br />
           {c.setName} · {c.num}
-          {price != null && <span className="sp"> · {euro(price)}</span>}
+          {price != null && <span className="sp"> · {'game' in c ? <PriceText card={c as unknown as CardRec} variant={smartRes?.variant} /> : euro(price)}</span>}
           {n > 0 && ownedRecs?.get(c.key)?.location && (
             <>
               <br />

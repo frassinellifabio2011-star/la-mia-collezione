@@ -1,3 +1,4 @@
+import { MainLangSection } from '../components/LangPrices'
 import { askChoice } from '../components/Ask'
 import { CondOffSection } from '../components/CondOffSection'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -199,6 +200,8 @@ export function Settings() {
           </button>
         </div>
         <DataSection />
+        <h3 className="cond-off-h">Lingua principale</h3>
+        <MainLangSection />
         <h3 className="cond-off-h">Valore per condizioni</h3>
         <CondOffSection />
       </section>

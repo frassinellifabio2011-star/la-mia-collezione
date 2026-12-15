@@ -1,3 +1,4 @@
+import { PriceText } from './LangPrices'
 import { Check, ClipboardCopy, Heart, ImageDown, Loader2, RefreshCw, TrendingDown, X } from 'lucide-react'
 import { shareAsImages } from '../lib/shareImage'
 import { useState } from 'react'
@@ -173,7 +174,7 @@ export function WishlistView() {
                 </span>
               </span>
               <span className="wish-prices sp">
-                <span className="num wish-now">{euro(w.price)}</span>
+                <span className="num wish-now">{w.card ? <PriceText card={w.card} /> : euro(w.price)}</span>
                 {w.wish.targetPrice != null ? (
                   <span className={`wish-target small ${w.below ? 'up' : 'muted'}`}>
                     {w.below ? <TrendingDown /> : null}

@@ -2,13 +2,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type CardRec } from '../db'
 import { priceTrust, TRUST_LABEL, type TrustResult } from '../lib/priceTrustCore'
-import { fitVariant } from '../lib/value'
+import { fitVariant, histOf, inLang, marketOf, rawPrice } from '../lib/value'
 
 /** Il giudizio sul prezzo di mercato della carta (niente per i prezzi scritti a mano e le carte personalizzate) */
 export function trustOf(card: CardRec | undefined, hist?: { d: string; p: number }[]): TrustResult | undefined {
   if (!card || card.game === 'custom' || card.manualPrice != null) return undefined
-  const price = card.prices?.[fitVariant(card, 'normal')] ?? card.prices?.normal ?? card.prices?.holo
-  return priceTrust({ price, market: card.market, note: card.priceNote, src: card.priceSrc, jp: card.apiId?.startsWith('jp-'), at: card.priceAt, hist })
+  const raw = rawPrice(card, fitVariant(card, 'normal')) ?? card.prices?.holo
+  const price = raw != null ? inLang(card, raw) : undefined
+  return priceTrust({ price, market: marketOf(card), note: card.priceNote, src: card.priceSrc, jp: card.apiId?.startsWith('jp-'), at: card.priceAt, hist: histOf(card, hist) })
 }
 
 export function TrustBox({ card }: { card: CardRec }) {
