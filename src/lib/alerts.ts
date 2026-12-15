@@ -5,7 +5,8 @@
 import { useEffect, useState } from 'react'
 import { db, getMeta, setMeta, type CardRec } from '../db'
 import { docId, readMyDoc, readPublic, saveMyDoc } from './cloud'
-import { fitVariant, mainLang } from './value'
+import { maybeNoIt } from './langPriceCore'
+import { fitVariant, mainLang, usOf } from './value'
 
 export const VAPID_PUBLIC = 'BHypXF-FBfBQLonvz1CzPi0kK1TGDkuxSugZjihF0rwKAtB6cOZuvF8S3PEljR9a65ZcoOa46hQPrdP43dEY1mw'
 
@@ -46,7 +47,7 @@ async function watchList() {
       if (!c || c.game === 'custom') return undefined
       const w = wishMap.get(k)
       // num e tot servono al cacciatore di affari per riconoscere la carta negli annunci (es. 199/165)
-      return { k, g: c.game, a: c.apiId, name: c.name, n: ownedMap.get(k) ?? 0, t: w?.targetPrice, manual: c.manualPrice != null || undefined, w: w ? 1 : undefined, num: w ? c.num : undefined, tot: w ? sets.get(c.setKey)?.official : undefined, s: sellAt.get(k), en: c.lang === 'en' || undefined }
+      return { k, g: c.game, a: c.apiId, name: c.name, n: ownedMap.get(k) ?? 0, t: w?.targetPrice, manual: c.manualPrice != null || undefined, w: w ? 1 : undefined, num: w ? c.num : undefined, tot: w ? sets.get(c.setKey)?.official : undefined, s: sellAt.get(k), en: maybeNoIt(c.apiId) || undefined, u: c.game === 'pokemon' ? usOf(c) : undefined }
     })
     .filter(Boolean)
 }
@@ -131,7 +132,7 @@ export async function pullPrices() {
 }
 
 /** All'apertura dell'app, al massimo due volte al giorno; silenzioso se Firebase non risponde */
-const WATCH_V = 9 // 9: lingua dei prezzi; 8: strategie; 7: le tue regole; 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese; 6: gradate
+const WATCH_V = 10 // 10: prezzo americano delle carte vecchie; 9: lingua dei prezzi; 8: strategie; 7: le tue regole; 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese; 6: gradate
 export async function cloudSync(force = false) {
   if ((await getMeta<number>('watchV')) !== WATCH_V) force = true
   const last = (await getMeta<number>('cloudAt')) ?? 0

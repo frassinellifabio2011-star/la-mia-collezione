@@ -3,7 +3,7 @@
 // e, per i Pokémon, la media Cardmarket a 30 giorni.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type CardRec, type SetRec } from '../db'
-import { fitVariant, histOf, marketOf, priceFor } from './value'
+import { fitVariant, histOf, marketOf, priceFor, fromUs } from './value'
 import { riseOf } from './forecast'
 
 export interface Riser {
@@ -28,7 +28,7 @@ export function useRisers() {
     const out: Riser[] = []
     owned.forEach((o, i) => {
       const card = cards[i]
-      if (!card || card.manualPrice != null) return
+      if (!card || card.manualPrice != null || fromUs(card)) return
       const today = priceFor(card, fitVariant(card, 'normal'))
       if (today == null) return
       const r = riseOf(histOf(card, hist[i]?.points) ?? [], today, marketOf(card))

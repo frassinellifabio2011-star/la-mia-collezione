@@ -12,6 +12,7 @@ export interface HistoryPoint {
   v: number // valore in €
   n: number // copie
   t: number // quando è stato registrato (serve alla sincronizzazione)
+  f?: 2 // conti del 16/12/2026: inglese Near Mint anche per le carte vecchie
   l?: CardLang // lingua principale di quel giorno (manca nei giorni in cui il prezzo era uno solo)
 }
 
@@ -23,9 +24,9 @@ export async function recordSnapshot(v: number, n: number) {
   const h = (await getMeta<HistoryPoint[]>('history')) ?? []
   const d = today()
   const last = h[h.length - 1]
-  const point = { d, v: Math.round(v * 100) / 100, n, t: Date.now(), l: mainLang() }
+  const point = { d, v: Math.round(v * 100) / 100, n, t: Date.now(), l: mainLang(), f: 2 as const }
   if (last?.d === d) {
-    if (last.v === point.v && last.n === point.n && last.l === point.l) return
+    if (last.v === point.v && last.n === point.n && last.l === point.l && last.f === point.f) return
     h[h.length - 1] = point
   } else h.push(point)
   await setMeta('history', h.slice(-730)) // due anni bastano
@@ -39,14 +40,19 @@ export async function recordSnapshot(v: number, n: number) {
 export async function loadHistory(): Promise<HistoryPoint[]> {
   const h = (await getMeta<HistoryPoint[]>('history')) ?? []
   const main = mainLang()
-  if (h.every((p) => p.l === main)) return h
+  if (h.every((p) => p.l === main && p.f === 2)) return h
   const owned = (await db.owned.toArray()).filter((o) => o.total > 0)
   const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
   const rest = (await db.uniques.toArray()).reduce((a, u) => a + uniqueValue(u), 0) + (await db.movies.toArray()).reduce((a, m) => a + movieValue(m), 0)
-  const sum = (m: CardLang | 'raw') => atLang(m, () => owned.reduce((a, o, i) => a + ownedValue(cards[i], o), rest))
+  const sum = (m: CardLang | 'raw', noUs = false) => atLang(m, () => owned.reduce((a, o, i) => a + ownedValue(cards[i], o), rest), noUs)
   const now = sum(main)
-  const k = { raw: now / (sum('raw') || now || 1), IT: now / (sum('IT') || now || 1), EN: now / (sum('EN') || now || 1) }
-  return h.map((p) => (p.l === main ? p : { ...p, v: Math.round(p.v * k[p.l ?? 'raw'] * 100) / 100 }))
+  const k = new Map<string, number>()
+  return h.map((p) => {
+    if (p.l === main && p.f === 2) return p
+    const id = `${p.l}${p.f}`
+    if (!k.has(id)) k.set(id, now / (sum(p.l ?? 'raw', p.f !== 2) || now || 1))
+    return { ...p, v: Math.round(p.v * k.get(id)! * 100) / 100 }
+  })
 }
 
 export function useHistory() {

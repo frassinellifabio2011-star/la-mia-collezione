@@ -2,10 +2,10 @@
 import { ExternalLink } from 'lucide-react'
 import { setMeta, type CardRec, type OwnedRec, type SetRec, type Variant } from '../db'
 import { newLotId, saveLot } from '../lib/catalog'
-import { CARD_LANGS, LANG_LABEL, type CardLang } from '../lib/langPriceCore'
+import { CARD_LANGS, LANG_LABEL, maybeNoIt, type CardLang } from '../lib/langPriceCore'
 import { langLink } from '../lib/links'
 import { haptic, showToast } from '../lib/toast'
-import { euro, fitVariant, mainLang, pairOf, priceFor, saveMainLang, variantsOf } from '../lib/value'
+import { euro, fitVariant, fromUs, mainLang, mainOf, pairOf, priceFor, saveMainLang, variantsOf } from '../lib/value'
 import { useState } from 'react'
 
 interface P {
@@ -16,12 +16,12 @@ interface P {
 
 /** «IT 12,00 € · EN 18,00 €», con in evidenza la tua lingua principale */
 export function PriceText({ card, variant, raw }: P) {
-  const pair = pairOf(card, variant, raw)
+  const pair = raw != null ? pairOf(card, variant, raw) : pairOf(card, variant)
   if (!pair) return <>{euro(raw ?? priceFor(card, variant))}</>
-  const main = pair.IT == null ? 'EN' : mainLang()
+  const main = mainOf(card)
   return (
     <span className="lang-pair">
-      {CARD_LANGS.filter((l) => pair[l] != null).map((l) => (
+      {CARD_LANGS.map((l) => (
         <span key={l} className={l === main ? 'on' : ''} title={l === 'IT' ? 'Prezzo italiano, stimato' : 'Prezzo inglese'}>
           <abbr aria-label={LANG_LABEL[l]}>{l}</abbr> {euro(pair[l])}
         </span>
@@ -33,7 +33,7 @@ export function PriceText({ card, variant, raw }: P) {
 /** Gli stessi prezzi come testo semplice (messaggi e immagini da condividere); undefined = nessun prezzo */
 export function pairText(card: CardRec | undefined, variant?: Variant): string | undefined {
   const pair = pairOf(card, variant)
-  if (pair) return CARD_LANGS.flatMap((l) => (pair[l] != null ? [`${l} ${euro(pair[l])}`] : [])).join(' · ')
+  if (pair) return CARD_LANGS.map((l) => `${l} ${euro(pair[l])}`).join(' · ')
   const p = priceFor(card, variant)
   return p != null ? euro(p) : undefined
 }
@@ -42,7 +42,8 @@ export function pairText(card: CardRec | undefined, variant?: Variant): string |
 export function LangBox({ card, set, owned }: { card: CardRec; set?: SetRec; owned?: OwnedRec }) {
   const pair = pairOf(card, fitVariant(card, 'normal'))
   if (!pair) return null
-  const main = pair.IT == null ? 'EN' : mainLang()
+  const main = mainOf(card)
+  const us = fromUs(card)
   // copie di cui non hai ancora segnato la lingua
   const free = variantsOf(card, owned)
     .map((v) => ({ v, n: (owned?.qty[v] ?? 0) - (owned?.lots ?? []).filter((l) => l.variant === v).reduce((a, l) => a + l.n, 0) }))
@@ -59,25 +60,24 @@ export function LangBox({ card, set, owned }: { card: CardRec; set?: SetRec; own
         {CARD_LANGS.map((l) => (
           <div key={l} className={l === main ? 'on' : ''}>
             <small>In {LANG_LABEL[l].toLowerCase()}</small>
-            <b className="num">{pair[l] != null ? euro(pair[l]) : 'non disponibile'}</b>
-            <small>{pair[l] == null ? 'uscita solo in inglese' : l === 'IT' ? 'stima' : card.priceSrc === 'tcgplayer' ? 'mercato americano' : 'tendenza Cardmarket'}</small>
+            <b className="num">{euro(pair[l])}</b>
+            <small>{l === 'IT' ? (maybeNoIt(card.apiId) ? 'stima, se esiste' : 'stima') : us ? 'stima Near Mint' : 'prezzo Cardmarket'}</small>
           </div>
         ))}
       </div>
-      {pair.IT != null && (
-        <p className="muted small sp">
-          L’italiano è una stima: il prezzo inglese meno lo sconto medio delle copie italiane. Su alcune carte conviene l’inglese: prima di comprare, confronta gli annunci veri.
+      <p className="muted small sp">
+          {us ? 'L’inglese è stimato dal prezzo americano delle copie Near Mint: per le carte vecchie il listino di Cardmarket è pieno di copie rovinate. ' : ''}
+          L’italiano è il prezzo inglese meno lo sconto medio delle copie italiane. Prima di comprare, confronta gli annunci veri.
         </p>
-      )}
       <div className="lang-links">
-        {CARD_LANGS.filter((l) => pair[l] != null).map((l) => (
+        {CARD_LANGS.map((l) => (
           <a key={l} className={`btn ${l === main ? '' : 'ghost'}`} href={langLink(card, set, l)} target="_blank" rel="noreferrer">
             Cerca in {LANG_LABEL[l].toLowerCase()}
             <ExternalLink />
           </a>
         ))}
       </div>
-      {copies > 0 && pair.IT != null && (
+      {copies > 0 && (
         <div className="lang-mark">
           <span className="small">{copies === 1 ? 'In che lingua è la tua copia?' : `In che lingua sono le tue ${copies} copie?`}</span>
           {CARD_LANGS.map((l) => (
@@ -113,7 +113,7 @@ export function MainLangSection() {
           </button>
         ))}
       </div>
-      <p className="muted small">Il prezzo inglese è la tendenza di Cardmarket. Quello italiano è una stima, calcolata togliendo lo sconto medio delle copie italiane.</p>
+      <p className="muted small">Il prezzo inglese viene da Cardmarket; per le carte fino al 2019 conta anche il prezzo americano delle copie Near Mint. Quello italiano è una stima, calcolata togliendo lo sconto medio delle copie italiane.</p>
     </div>
   )
 }

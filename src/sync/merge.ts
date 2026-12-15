@@ -70,7 +70,7 @@ const userTime = (r: { userAt?: number }) => r.userAt ?? 0
 
 // i prezzi di mercato li aggiorna ogni dispositivo per conto suo: tra due copie della stessa carta
 // vince quella aggiornata più di recente, indipendentemente da chi ha cambiato nome, foto o prezzo a mano
-const PRICE_FIELDS = ['prices', 'prints', 'priceAt', 'cmId', 'usd', 'priceV', 'priceSrc', 'marketUrl', 'market', 'cmFixed', 'cmName', 'priceNote'] as const
+const PRICE_FIELDS = ['prices', 'prints', 'priceAt', 'cmId', 'usd', 'us', 'priceV', 'priceSrc', 'marketUrl', 'market', 'cmFixed', 'cmName', 'priceNote'] as const
 export function freshestPrices(merged: CardRec[], ...sources: CardRec[][]): CardRec[] {
   const best = new Map<string, CardRec>()
   for (const list of sources) for (const c of list) if ((c.priceAt ?? 0) > (best.get(c.key)?.priceAt ?? 0)) best.set(c.key, c)

@@ -1,6 +1,6 @@
 // Cosa comprare: carte (Oracolo 2) e sigillati (Oracolo dei sigillati) in salita nei prossimi 3 mesi,
 // dentro il budget che ti resta. Lo usano la pagina Occasioni e il piano del mese.
-import { langPrice } from './langPriceCore'
+import { enPrice, langPrice, maybeNoIt } from './langPriceCore'
 import { db, type CardRec } from '../db'
 import { loadSetCards, usdRate } from './catalog'
 import { nice } from './oracle2Card'
@@ -46,7 +46,7 @@ export async function cardDeals(left?: number): Promise<{ deals: CardDeal[]; loa
       const key = `pokemon:${apiId}`
       const c = inDb.get(key)
       const own = c ? priceFor(c, fitVariant(c, 'normal')) : undefined
-      const eur = own ?? langPrice(cm ?? usd * rate, mainLang())
+      const eur = own ?? langPrice(cm ? enPrice(cm, usd * rate, apiId) : enPrice(usd * rate, undefined, apiId, true), maybeNoIt(apiId) ? 'EN' : mainLang())
       return {
         type: 'card',
         key,

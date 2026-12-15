@@ -2,13 +2,18 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type CardRec } from '../db'
 import { priceTrust, TRUST_LABEL, type TrustResult } from '../lib/priceTrustCore'
-import { fitVariant, histOf, inLang, marketOf, rawPrice } from '../lib/value'
+import { fitVariant, histOf, fromUs, marketOf, marketPrice } from '../lib/value'
 
 /** Il giudizio sul prezzo di mercato della carta (niente per i prezzi scritti a mano e le carte personalizzate) */
 export function trustOf(card: CardRec | undefined, hist?: { d: string; p: number }[]): TrustResult | undefined {
   if (!card || card.game === 'custom' || card.manualPrice != null) return undefined
-  const raw = rawPrice(card, fitVariant(card, 'normal')) ?? card.prices?.holo
-  const price = raw != null ? inLang(card, raw) : undefined
+  const price = marketPrice(card, fitVariant(card, 'normal')) ?? card.prices?.holo
+  if (price != null && fromUs(card))
+    return {
+      level: 'check',
+      reasons: ['Carta vecchia: il listino di Cardmarket mescola copie rovinate e lingue diverse. Uso il prezzo americano delle copie Near Mint, ridotto al livello europeo.'],
+      advice: 'prima di comprare o vendere guarda gli annunci veri in quella lingua e condizione.',
+    }
   return priceTrust({ price, market: marketOf(card), note: card.priceNote, src: card.priceSrc, jp: card.apiId?.startsWith('jp-'), at: card.priceAt, hist: histOf(card, hist) })
 }
 

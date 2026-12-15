@@ -84,7 +84,7 @@ export function CompleteCost({ cards, owned, onOpen }: { cards: CardRec[]; owned
                 </li>
               ))}
             </ol>
-            <p className="muted small sp">Prezzi per una copia normale: l’inglese è la tendenza Cardmarket, l’italiano una stima. Il totale è nella tua lingua principale; aggiornali con "Aggiorna prezzi" nel set.</p>
+            <p className="muted small sp">Prezzi per una copia normale: l’italiano è una stima. Il totale è nella tua lingua principale; aggiornali con "Aggiorna prezzi" nel set.</p>
           </div>
           )}
         </Sheet>

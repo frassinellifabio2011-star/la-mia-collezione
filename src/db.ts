@@ -24,7 +24,7 @@ export interface SetRec {
   order?: number // per ordinare l'elenco dei set
   loadedAt?: number // quando abbiamo scaricato le carte del set
   cardsV?: number // versione dell'elenco carte scaricato (vedi CARDS_V)
-  enOnly?: boolean // set che esiste solo nel catalogo inglese
+  enOnly?: boolean // set che manca nel catalogo italiano di TCGdex (non vuol dire che in italiano non sia uscito)
   jp?: boolean // set giapponese (catalogo Pokemon Japan di TCGplayer)
   userAt?: number // ultima modifica fatta da te (set personalizzati, per la sincronizzazione)
 }
@@ -58,6 +58,7 @@ export interface CardRec {
   prints?: PrintRec[] // stampe speciali (prima edizione, senza ombra, timbri, Jumbo…), ognuna col suo prezzo
   variants?: Variant[] // versioni che esistono davvero (vuoto = non si sa: le mostriamo tutte)
   priceAt?: number // quando abbiamo aggiornato i prezzi
+  us?: Partial<Record<Variant, number>> // prezzo americano in euro di ogni versione (copie inglesi Near Mint)
   cmId?: number // prodotto Cardmarket della carta
   usd?: number // prezzo TCGplayer (USA) in dollari, per controllo
   priceV?: number // versione del calcolo del prezzo: se è vecchia, la carta si riscarica

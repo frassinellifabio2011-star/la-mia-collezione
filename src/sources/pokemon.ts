@@ -160,7 +160,7 @@ interface TCardFull {
 }
 
 /** Sale quando cambia il modo di calcolare i prezzi: le carte già scaricate vengono riaggiornate */
-export const PRICE_V = 6 // 6: abbinamenti Cardmarket fatti set per set, prezzo più vicino alle vendite · 3: anche le stampe speciali · 4: listino Cardmarket ufficiale, collegamenti controllati, prezzo stabile · 5: niente finta stampa "Standard"
+export const PRICE_V = 7 // 7: prezzo americano di ogni versione, per le carte vecchie · 6: abbinamenti Cardmarket fatti set per set, prezzo più vicino alle vendite · 3: anche le stampe speciali · 4: listino Cardmarket ufficiale, collegamenti controllati, prezzo stabile · 5: niente finta stampa "Standard"
 
 const STAMP_LABEL: Record<string, string> = {
   '1a edizione': '1ª edizione',
@@ -199,10 +199,17 @@ export function printsOf(list: TCardFull['variants_detailed']): PrintRec[] {
   return out
 }
 
-/** Prezzo TCGplayer (USA, in dollari) della carta così com'è stampata */
-function usdOf(tp: NonNullable<TCardFull['pricing']>['tcgplayer']): number | undefined {
+const US_KEYS: Record<Variant | 'any', string[]> = {
+  holo: ['holofoil', 'unlimited-holofoil', 'unlimitedHolofoil', '1st-edition-holofoil', '1stEditionHolofoil'],
+  normal: ['normal', 'unlimited', '1st-edition', '1stEdition'],
+  reverse: ['reverse-holofoil', 'reverseHolofoil'],
+  foil: [],
+  any: ['holofoil', 'normal', 'unlimited-holofoil', 'unlimited', 'unlimitedHolofoil', '1st-edition-holofoil', '1st-edition', '1stEditionHolofoil', 'reverse-holofoil', 'reverseHolofoil'],
+}
+/** Prezzo TCGplayer (USA, in dollari) di una versione, o della carta così com'è stampata */
+export function usdOf(tp: NonNullable<TCardFull['pricing']>['tcgplayer'], version: Variant | 'any' = 'any'): number | undefined {
   if (!tp) return undefined
-  for (const k of ['holofoil', 'normal', 'unlimited-holofoil', 'unlimited', 'unlimitedHolofoil', '1st-edition-holofoil', '1st-edition', '1stEditionHolofoil', 'reverse-holofoil', 'reverseHolofoil']) {
+  for (const k of US_KEYS[version]) {
     const o = tp[k]
     if (o && typeof o === 'object') {
       const v = num(o.marketPrice) ?? num(o.midPrice)
@@ -296,9 +303,11 @@ export async function fetchPokemonCardDetails(card: CardRec, rate = 0.92): Promi
   // versioni stampate davvero (vuoto = TCGdex non lo sa)
   const variants = (['normal', 'reverse', 'holo'] as const).filter((v) => c.variants?.[v])
   const { prices, note } = pricesFromCm(cm, variants)
-  const usd = usdOf(c.pricing?.tcgplayer ?? en.pricing?.tcgplayer)
+  const tp = c.pricing?.tcgplayer ?? en.pricing?.tcgplayer
+  const usd = usdOf(tp)
+  const us = Object.fromEntries((variants.length ? variants : (['normal', 'reverse', 'holo'] as const)).flatMap((v) => { const x = usdOf(tp, v); return x ? [[v, Math.round(x * rate * 100) / 100]] : [] }))
   const cmId = num(cm?.idProduct)
-  const extra = { rarity: rarityIt(c.rarity), variants, prints: printsOf(c.variants_detailed), cmId, usd, priceV: PRICE_V, priceAt: Date.now(), link, ...(c.illustrator ? { artist: c.illustrator } : {}) }
+  const extra = { rarity: rarityIt(c.rarity), variants, prints: printsOf(c.variants_detailed), cmId, usd, us: usd ? us : undefined, priceV: PRICE_V, priceAt: Date.now(), link, ...(c.illustrator ? { artist: c.illustrator } : {}) }
   if (cardmarketLooksWrong(stablePrice(cm).price, usd, rate)) {
     return { ...extra, prices: usdPrices(variants, usd!, rate), market: undefined, priceSrc: 'tcgplayer', priceNote: undefined }
   }

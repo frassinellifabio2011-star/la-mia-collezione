@@ -10,7 +10,7 @@ import { savePhoto } from '../lib/uniques'
 import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
 import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
-import { euro, fullValue, ownedValue, pairOf, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { euro, fullValue, ownedValue, fromUs, pairOf, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { InvestBox } from './InvestBox'
 import { BuyBox } from './BuyBox'
 import { HypeBox } from './HypeBox'
@@ -226,7 +226,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
               </div>
               {card.game !== 'custom' && (
                 <p className="muted small" style={{ marginTop: 6 }}>
-                  {card.apiId.startsWith('jp-') ? 'Prezzo del mercato americano (TCGplayer) convertito in €' : card.priceSrc === 'tcgplayer' ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : card.priceNote === 'salto' ? 'Vendite Cardmarket delle ultime settimane (la tendenza ne è lontana)' : 'Tendenza Cardmarket'} {pairOf(card)?.IT != null ? ' · prezzo inglese, l’italiano è stimato' : ''} · aggiornato {timeAgo(card.priceAt)}
+                  {card.apiId.startsWith('jp-') ? 'Prezzo del mercato americano (TCGplayer) convertito in €' : card.priceSrc === 'tcgplayer' && !fromUs(card) ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : card.priceNote === 'salto' && !fromUs(card) ? 'Vendite Cardmarket delle ultime settimane (la tendenza ne è lontana)' : pairOf(card) ? (fromUs(card) ? 'Stima dal mercato americano (copie Near Mint)' : 'Listino Cardmarket') : 'Tendenza Cardmarket'}  · aggiornato {timeAgo(card.priceAt)}
                   {card.manualPrice != null ? ' · stai usando il prezzo manuale' : ''}
                 </p>
               )}

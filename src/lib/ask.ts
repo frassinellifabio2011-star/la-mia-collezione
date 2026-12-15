@@ -86,7 +86,7 @@ export async function buildSnap(): Promise<AskSnap> {
   return {
     at: Date.now(),
     total: r2(total),
-    lg: mainLang(),
+    lg: `${mainLang()}2`,
     cards: out,
     sets: snapSets,
     sealed,

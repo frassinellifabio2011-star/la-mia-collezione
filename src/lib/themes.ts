@@ -1,7 +1,8 @@
 // Collezioni a tema: carte scelte per nome ("tutti i Charizard") o per illustratore, attraverso tutti i set.
 // Le carte del tema vengono da TCGdex (Pokémon, in italiano) e restano salvate sul telefono; si aggiornano ogni settimana.
-import { langPrice } from './langPriceCore'
-import { inLang, mainLang } from './value'
+import { usdOf } from '../sources/pokemon'
+import { enPrice, langPrice, maybeNoIt } from './langPriceCore'
+import { fitVariant, mainLang, marketPrice } from './value'
 import { db, getMeta, setMeta, type CardRec } from '../db'
 import { deleteExtra, listExtras, putExtra } from './extras'
 import { parseQuery, scoreText } from './fuzzy'
@@ -76,23 +77,26 @@ export async function themeCards(t: Theme, force = false): Promise<ThemeCard[]> 
 type PriceCache = Record<string, { p?: number; at: number }>
 let priceCache: PriceCache | undefined
 async function prices() {
-  priceCache ??= (await getMeta<PriceCache>('themePrices')) ?? {}
+  priceCache ??= (await getMeta<PriceCache>('themePrices2')) ?? {}
   return priceCache
 }
 
 /** Prezzo di una carta del tema: dal catalogo se c'è, altrimenti da TCGdex (salvato per 3 giorni) */
 export async function themePrice(c: ThemeCard, card?: CardRec): Promise<number | undefined> {
   if (card?.manualPrice != null) return card.manualPrice
-  const known = card?.prices ? Object.values(card.prices).find((x) => x != null) : undefined
-  if (card && known != null) return inLang(card, known)
-  const it = (p?: number) => (p == null ? p : langPrice(p, mainLang()))
+  const known = card && marketPrice(card, fitVariant(card, 'normal'))
+  if (known != null) return known
+  const it = (p?: number) => (p == null ? p : langPrice(p, maybeNoIt(c.id) ? 'EN' : mainLang()))
   const cache = await prices()
   const hit = cache[c.id]
   if (hit && Date.now() - hit.at < PRICE_TTL) return it(hit.p)
   try {
     const r = await fetch(`${API}/cards/${encodeURIComponent(c.id)}`)
-    const cm = r.ok ? (await r.json()).pricing?.cardmarket : undefined
-    const p = [cm?.trend, cm?.avg30, cm?.avg].find((x) => typeof x === 'number' && x > 0)
+    const pr = r.ok ? (await r.json()).pricing : undefined
+    const cm = pr?.cardmarket
+    const raw = [cm?.trend, cm?.avg30, cm?.avg].find((x) => typeof x === 'number' && x > 0)
+    const usd = usdOf(pr?.tcgplayer)
+    const p = raw && enPrice(raw, usd && usd * 0.93, c.id)
     cache[c.id] = { p, at: Date.now() }
     return it(p)
   } catch {
@@ -100,7 +104,7 @@ export async function themePrice(c: ThemeCard, card?: CardRec): Promise<number |
   }
 }
 export async function flushPrices() {
-  if (priceCache) await setMeta('themePrices', priceCache)
+  if (priceCache) await setMeta('themePrices2', priceCache)
 }
 
 /** Quante carte del tema hai (per la lista dei temi) */

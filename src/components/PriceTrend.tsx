@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { useState } from 'react'
 import { db, type CardRec } from '../db'
-import { euro, fitVariant, histOf, inLang, isWest, mainLang, marketOf, rawPrice } from '../lib/value'
+import { euro, fitVariant, histOf, fromUs, isWest, mainOf, marketOf, marketPrice } from '../lib/value'
 import { ADVICE_LABEL, forecast } from '../lib/forecast'
 import { cardOracle, useOracle } from '../lib/oracleData'
 
@@ -18,14 +18,13 @@ export function PriceTrend({ card }: { card: CardRec }) {
   const oracleModel = useOracle()
   const set = useLiveQuery(() => db.sets.get(card.setKey), [card.setKey])
   // prezzo della versione base della carta (Holo per le carte solo holo), senza il prezzo manuale
-  const raw = rawPrice(card, fitVariant(card, 'normal')) ?? card.prices?.foil
-  const now = raw != null ? inLang(card, raw) : undefined
+  const now = marketPrice(card, fitVariant(card, 'normal')) ?? card.prices?.foil
   const m = marketOf(card)
   const pts = histOf(card, hist?.points) ?? []
   const ref = m?.avg30 ?? (pts.length > 1 ? pts[0].p : undefined)
   const pct = now != null && ref ? ((now - ref) / ref) * 100 : undefined
 
-  if (now == null && !pts.length) return null
+  if ((now == null && !pts.length) || fromUs(card)) return null // andamento del listino non attendibile: c'è quello dell'Oracolo
 
   // sparkline
   const W = 260
@@ -46,7 +45,7 @@ export function PriceTrend({ card }: { card: CardRec }) {
   return (
     <div className="price-trend">
       <div className="trend-head">
-        <span className="eyebrow">Andamento del prezzo{isWest(card) && card.lang !== 'en' ? (mainLang() === 'IT' ? ' italiano (stima)' : ' inglese') : ''}</span>
+        <span className="eyebrow">Andamento del prezzo{isWest(card) ? (mainOf(card) === 'IT' ? ' italiano (stima)' : ' inglese') : ''}</span>
         {pct != null && Math.abs(pct) >= 0.5 ? (
           <span className={`trend-pct ${pct > 0 ? 'up' : 'down'}`}>
             {pct > 0 ? <ArrowUpRight /> : <ArrowDownRight />}

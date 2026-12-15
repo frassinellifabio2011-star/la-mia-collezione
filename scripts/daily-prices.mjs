@@ -16,7 +16,7 @@ import { tcgdexFetch } from './tcgdex-fetch.mjs'
 import { rowFields, stablePrice } from '../src/lib/cmCore.ts'
 import { cls2, numKey, shown2 } from '../src/lib/oracle2.ts'
 import { holdText, stratTitle, turns } from '../src/lib/strategyCore.ts'
-import { isWestKey, langFactor, langPrice } from '../src/lib/langPriceCore.ts'
+import { enPrice, eraOf, isWestKey, langPrice, maybeNoIt } from '../src/lib/langPriceCore.ts'
 import { matches, nameHit, onlyNew, ruleText } from '../src/lib/rulesCore.ts'
 
 const MODE = process.env.MODE || ''
@@ -209,7 +209,7 @@ async function priceOf(c) {
       const usd = usdOf(pricing.tcgplayer)
       const v = [cm.trend, cm.avg30, cm.avg].find((x) => typeof x === 'number' && x > 0)
       // stessa regola dell'app: TCGplayer vale oltre 4 volte di più → Cardmarket è la carta sbagliata
-      if (usd && (!v || ((usd * rate) / v > 4 && usd * rate > 3))) return { p: Math.round(usd * rate * 100) / 100, usd, cm: pos(cm.idProduct) }
+      if (usd && (!v || ((usd * rate) / v > 4 && usd * rate > 3))) return { p: Math.round(usd * rate * 100) / 100, usd, us: true, cm: pos(cm.idProduct) }
       return v ? { p: v, avg30: cm.avg30 > 0 ? cm.avg30 : undefined, usd, cm: pos(cm.idProduct) } : undefined
     }
     if (c.g === 'magic') {
@@ -238,7 +238,7 @@ for (const c of [...list].sort((a, b) => a.a.localeCompare(b.a, 'en', { numeric:
   if (!t?.cm || t.sure || c.g !== 'pokemon') continue
   const id = c.a.slice(0, c.a.lastIndexOf('-')) + ':' + t.cm
   if (!firstOf.has(id)) firstOf.set(id, c.k)
-  else if (t.usd) todayPrice.set(c.k, { p: Math.round(t.usd * rate * 100) / 100 })
+  else if (t.usd) todayPrice.set(c.k, { p: Math.round(t.usd * rate * 100) / 100, us: true })
 }
 console.log(`Prezzi trovati: ${todayPrice.size}`)
 // data per il controllo «i dati sono freschi?»: solo se i prezzi sono arrivati davvero
@@ -281,8 +281,12 @@ const priceMonthAgo = (k) => {
 
 // l'app dice in che lingua sono i prezzi (u.lg): italiano stimato o inglese, come li mostra lei.
 // Telefoni con l'app vecchia: prezzo unico, come prima
-const langOf = (u, k, en) => (u.lg === 'IT' && isWestKey(k) && !en ? 'IT' : 'EN')
-const priceOn = (u, c) => langPrice(todayPrice.get(c.k).p, langOf(u, c.k, c.en))
+const langOf = (u, k, en) => (u.lg === 'IT' && isWestKey(k) && !en && !maybeNoIt(k.slice(8)) ? 'IT' : 'EN')
+const enOn = (u, c) => {
+  const t = todayPrice.get(c.k)
+  return u.lg && isWestKey(c.k) ? enPrice(t.p, c.u, c.k.slice(8), t.us) : t.p
+}
+const priceOn = (u, c) => langPrice(enOn(u, c), langOf(u, c.k, c.en))
 const lab = (u, c) => (u.lg && isWestKey(c.k) ? (langOf(u, c.k, c.en) === 'IT' ? ' in italiano (stima)' : ' in inglese') : '')
 
 // sigillati: listino Cardmarket e possibili ristampe, preparati la notte nel ramo "dati"
@@ -345,12 +349,14 @@ async function ruleMsgs(u, sent, state) {
   const msgs = []
   const mute = new Set(u.ruleMute ?? [])
   const copies = new Map((u.watch ?? []).map((c) => [c.k, c.n]))
-  const onlyEn = new Set((u.watch ?? []).filter((c) => c.en).map((c) => c.k))
+  const usBy = new Map((u.watch ?? []).map((c) => [c.k, c.u]))
+  // carte che non hai: il prezzo americano dallo storico settimanale
+  for (const r of u.ruleList) for (const [k] of r.cards ?? []) if (!usBy.has(k) && isWestKey(k) && eraOf(k.slice(8)) !== 'new') usBy.set(k, ((await weekly(k))?.usd?.findLast((x) => x) ?? 0) * rate || undefined)
   for (const r of u.ruleList) {
     const items =
       r.who === 'sealed'
         ? (u.sw ?? []).map((w) => ({ k: `cm:${w.id}`, name: w.name, p: sealedNow.get(w.id), url: `${APP}#/sigillati?tab=desideri` }))
-        : r.cards.map(([k, name]) => ({ k, name: `${name} ${k.slice(k.lastIndexOf('-') + 1)}`, raw: todayPrice.get(k)?.p, p: todayPrice.has(k) ? priceOn(u, { k, en: onlyEn.has(k) }) : undefined, url: `${APP}#/set/${encodeURIComponent(k.slice(0, k.lastIndexOf('-')))}?carta=${encodeURIComponent(k)}` }))
+        : r.cards.map(([k, name]) => ({ k, name: `${name} ${k.slice(k.lastIndexOf('-') + 1)}`, raw: todayPrice.get(k)?.p, p: todayPrice.has(k) ? priceOn(u, { k, u: usBy.get(k) }) : undefined, url: `${APP}#/set/${encodeURIComponent(k.slice(0, k.lastIndexOf('-')))}?carta=${encodeURIComponent(k)}` }))
     const on = []
     for (const it of items) {
       if (!it.p) continue
@@ -373,7 +379,7 @@ async function ruleMsgs(u, sent, state) {
     const rule = `Dalla tua regola «${ruleText(r)}».`
     const line = (x) => {
       const ch = x.old ? Math.round((x.p / x.old - 1) * 100) : undefined
-      return `Ora costa ${euro(x.p)}${lab(u, { k: x.k, en: onlyEn.has(x.k) })}${x.old ? `, ${{ 7: 'una settimana', 30: 'un mese', 90: 'tre mesi' }[r.move.days]} fa ${euro(x.old)} (${ch > 0 ? '+' : ''}${ch}%)` : ''}.${x.verdict ? ` L’Oracolo dice: ${x.verdict}.` : ''}`
+      return `Ora costa ${euro(x.p)}${lab(u, { k: x.k })}${x.old ? `, ${{ 7: 'una settimana', 30: 'un mese', 90: 'tre mesi' }[r.move.days]} fa ${euro(x.old)} (${ch > 0 ? '+' : ''}${ch}%)` : ''}.${x.verdict ? ` L’Oracolo dice: ${x.verdict}.` : ''}`
     }
     if (news.length <= 2)
       for (const x of news) {
@@ -429,7 +435,7 @@ async function stratMsgs(u, sent) {
       for (const c of news.slice(0, 8)) {
         const card = byId.get(`${t.set}|${numKey(c.num)}`)
         const p = (card && (await listPrice(card.id))?.p) ?? Math.round(c.usd * rate * 100) / 100
-        lines.push(`${card?.name ?? 'Carta'} ${c.num}: ${euro(langPrice(p, u.lg === 'IT' ? 'IT' : 'EN'))}`)
+        lines.push(`${card?.name ?? 'Carta'} ${c.num}: ${euro(langPrice(u.lg && card ? enPrice(p, c.usd * rate, card.id) : p, u.lg === 'IT' ? 'IT' : 'EN'))}`)
       }
       msgs.push({
         title: `${out.s?.[t.set] ?? t.set}: è il momento`,
@@ -448,7 +454,7 @@ for (const u of users) {
   const sent = { ...(u.sent ?? {}) }
   const recently = (id, days) => sent[id] && Date.now() - sent[id] < days * DAY
   const msgs = []
-  const switched = (u.lg ?? null) !== (u.lgSeen ?? null)
+  const switched = (u.lg ? `${u.lg}2` : null) !== (u.lgSeen ?? null)
 
   if (reach(u) && u.prefs?.wishes !== false) {
     const deals = (u.watch ?? []).filter((c) => c.t != null && todayPrice.has(c.k) && priceOn(u, c) <= c.t && !recently(`w:${c.k}`, 7))
@@ -476,7 +482,9 @@ for (const u of users) {
         const avg = todayPrice.get(c.k).avg30
         // salto non confermato dalle vendite del mese, o carta da pochi spiccioli: niente avviso
         if (now < 3 || (avg && now / avg >= 1.35)) return undefined
-        const k = langFactor(now, langOf(u, c.k, c.en))
+        const k = priceOn(u, c) / now
+        // carte vecchie: il listino salta a ogni copia rovinata venduta, non è una salita vera
+        if (isWestKey(c.k) && eraOf(c.k.slice(8)) !== 'new' && (enOn(u, c) / now > 1.4 || enOn(u, c) / now < 0.7)) return undefined
         return old ? { c, now: now * k, pct: ((now - old) / old) * 100, gain: (now - old) * k } : undefined
       })
       .filter((r) => r && r.pct >= 25 && r.gain >= 1)
@@ -603,6 +611,6 @@ for (const u of users) {
   sentTotal += ok
   // dimentica gli avvisi vecchi di più di 60 giorni
   for (const [k, ts] of Object.entries(sent)) if (Date.now() - ts > (k.startsWith('st:') ? 200 : 60) * DAY) delete sent[k]
-  await u.ref.update({ sent, ruleNow, lgSeen: u.lg ?? null, lastRun: Date.now() })
+  await u.ref.update({ sent, ruleNow, lgSeen: u.lg ? `${u.lg}2` : null, lastRun: Date.now() })
 }
 console.log(`Notifiche inviate: ${sentTotal}`)

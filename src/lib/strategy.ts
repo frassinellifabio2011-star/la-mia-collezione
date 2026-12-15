@@ -62,4 +62,4 @@ export async function strategyData(): Promise<StratData | undefined> {
 }
 
 /** Prezzo europeo di oggi, altrimenti quello americano convertito */
-export const priceNow = async (id: string | undefined, eur: number) => (id && (await eurNow(id, undefined).catch(() => undefined))) || langPrice(eur, mainLang())
+export const priceNow = async (id: string | undefined, eur: number) => (id && (await eurNow(id, undefined, eur).catch(() => undefined))) || langPrice(eur, mainLang())

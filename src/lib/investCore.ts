@@ -33,6 +33,7 @@ export interface Sale {
   at: string // data di vendita
   bought?: string // data d'acquisto
   ref?: number // prezzo di mercato del pezzo quel giorno (per imparare a che prezzo vendi)
+  f?: 2 // conti nuovi (inglese Near Mint)
   l?: string // lingua di quel prezzo (manca nelle vendite vecchie: prezzo unico)
 }
 

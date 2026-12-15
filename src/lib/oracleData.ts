@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { db, getMeta, setMeta, type CardRec, type SetRec } from '../db'
 import { forecastCard, rarityClass, type Forecast, type OracleModel, type RarityClass } from './oracle'
-import { fitVariant, priceFor, rawPrice } from './value'
+import { fitVariant, priceFor, rawPrice, fromUs, enOf } from './value'
 import { ownMomentum, type Point } from './forecast'
 import { loadModel2, loadSets2, onOracle2, splitId } from './oracle2Data'
 import { cardV2, type V2Info } from './oracle2Card'
@@ -103,13 +103,13 @@ export function cardOracle(m: OracleModel | undefined, card: CardRec | undefined
   const cls = rarityClass(card.rarity)
   const price = priceFor(card, fitVariant(card, 'normal'))
   // l'oracolo ha imparato sui prezzi senza lingua: i conti li fa su quelli, poi li riporta nella tua
-  const base = card.manualPrice ?? rawPrice(card, fitVariant(card, 'normal'))
+  const base = card.manualPrice ?? (fromUs(card) ? enOf(card, fitVariant(card, 'normal')) : rawPrice(card, fitVariant(card, 'normal')))
   if (!cls || !price || !base || base < 0.5) return undefined
   const age = Math.round((Date.now() - new Date(set.releaseDate).getTime()) / DAY)
   if (age < 0) return undefined
   // con lo storico della carta, l'oracolo tiene conto anche della sua tendenza propria
-  const own = history?.length ? ownMomentum(history) : undefined
-  const mk = card.market
+  const own = history?.length && !fromUs(card) ? ownMomentum(history) : undefined
+  const mk = fromUs(card) ? undefined : card.market
   const dev = mk?.avg7 && mk?.avg30 ? Math.log(mk.avg7 / mk.avg30) : undefined
   const spread = mk?.low ? Math.max(0, Math.log(base / mk.low)) : undefined
   const fb = forecastCard(m, { price: base, age, cls, own, set: set.id, name: card.name, dev, spread, learned28: learnedMem?.[card.apiId] })
