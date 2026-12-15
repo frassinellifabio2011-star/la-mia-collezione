@@ -76,6 +76,7 @@ export async function sealedDeals(left?: number): Promise<{ deals: SealedDeal[];
   for (const r of rows) {
     const it = r[8] ? o.items[String(r[8])] : undefined
     if (!it || it[0] < thr) continue
+    if (r[2] === 'Coins' || /^empty\b/i.test(r[1])) continue // monete e scatole vuote: non sono sigillati da comprare
     const eur = sealedPrice(r)
     if (!eur || (left != null && eur > left)) continue
     deals.push({ type: 'sealed', key: `cm:${r[0]}`, row: r, name: r[1], setName: catLabel(r[2]), why: it[1], p: it[0] / 100, eur, target: nice(eur * up) })

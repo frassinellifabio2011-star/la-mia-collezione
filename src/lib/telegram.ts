@@ -62,8 +62,9 @@ export async function unlink() {
 /** Il riassunto della collezione per le domande al bot (solo se il bot è collegato e le domande sono accese) */
 export async function uploadAsk() {
   if (!tgLinkedHere()) return
-  const { buildSnap } = await import('./ask')
-  const snap = await buildSnap()
+  const { buildAdvice, buildSnap } = await import('./ask')
+  const [snap, advice] = await Promise.all([buildSnap(), buildAdvice().catch(() => undefined)])
+  snap.advice = advice
   await saveMyDoc({ askJson: JSON.stringify(snap) })
 }
 

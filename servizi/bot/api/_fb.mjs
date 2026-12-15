@@ -78,7 +78,8 @@ export async function gemini(question, context) {
           {
             text:
               'Sei l’assistente di un’app per collezionisti di carte Pokémon e Magic. Rispondi in italiano semplice, in massimo 5 frasi, ' +
-              'usando SOLO i dati della collezione che ti vengono dati (prezzi in euro, da Cardmarket). Se i dati non bastano, dillo. ' +
+              'usando SOLO i dati della collezione che ti vengono dati (prezzi in euro, da Cardmarket). Rispondi alla domanda: non ripetere il valore totale se non te lo chiedono. ' +
+              'Per cosa comprare usa SOLO consigli_acquisto_oracolo, dicendo che è una stima; per cosa vendere usa doppie_vendibili. Scrivi i prezzi come 12,50 €. Se i dati non bastano, dillo. ' +
               'Non inventare prezzi. Metti in **grassetto** i numeri importanti. Niente elenchi lunghi né emoji.',
           },
         ],

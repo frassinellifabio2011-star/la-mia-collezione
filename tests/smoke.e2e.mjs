@@ -349,6 +349,14 @@ await step('Chiedi alla collezione risponde senza internet', async () => {
   await page.fill('.ask-form input', 'quanto vale la mia collezione')
   await page.press('.ask-form input', 'Enter')
   await expectVisible('text=La collezione oggi vale')
+  for (const [q, re] of [
+    ['cosa mi consigli di fare con le mie carte?', /Vendi le doppie|Guarda quelle salite|Completa|Niente di urgente/],
+    ['cosa mi consigli di acquistare sigillato con un budget di 100€', /sigillati|Oracolo|consigli di acquisto/],
+  ]) {
+    await page.fill('.ask-form input', q)
+    await page.press('.ask-form input', 'Enter')
+    await page.waitForFunction((r) => new RegExp(r).test(document.querySelector('.ask-turn .ask-a')?.textContent ?? ''), re.source, { timeout: 5000 })
+  }
   await noCrash()
 })
 

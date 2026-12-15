@@ -266,6 +266,9 @@ for (const u of users) {
       .map((c) => {
         const now = todayPrice.get(c.k).p
         const old = priceMonthAgo(c.k)
+        const avg = todayPrice.get(c.k).avg30
+        // salto non confermato dalle vendite del mese, o carta da pochi spiccioli: niente avviso
+        if (now < 3 || (avg && now / avg >= 1.35)) return undefined
         return old ? { c, now, pct: ((now - old) / old) * 100, gain: now - old } : undefined
       })
       .filter((r) => r && r.pct >= 25 && r.gain >= 1)

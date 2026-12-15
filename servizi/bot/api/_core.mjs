@@ -3,6 +3,8 @@
 // Funziona su una "fotografia" compatta della collezione (AskSnap), così lo usa sia l'app sia il bot di Telegram.
 // Niente import: si prova da solo (tests/ask.test.mts) e viene copiato nel bot (scripts/bot-core.mjs).
 
+/** Un acquisto possibile: consiglio dell'Oracolo (con p) oppure solo un'informazione (senza p) */
+
 export const askNorm = (s) =>
   s
     .toLowerCase()
@@ -68,12 +70,104 @@ const cardItem = (c, setName)=> ({
   v: c.p ? Math.round(c.p * c.n * 100) / 100 : undefined,
 })
 
+/** Budget scritto nella domanda: «100€», «100 euro», «budget di 100», «con 50» */
+export function budgetOf(question) {
+  const t = question.toLowerCase()
+  const N = '(\\d{1,3}(?:\\.\\d{3})+|\\d+(?:,\\d{1,2})?)'
+  const m = new RegExp(`${N}\\s*(?:€|euro\\b|eur\\b)`).exec(t) ?? new RegExp(`€\\s*${N}`).exec(t) ?? new RegExp(`\\b(?:budget|spendere|massimo|max|con)\\s+(?:di\\s+|da\\s+)?${N}(?![\\d/])`).exec(t)
+  const n = m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : 0
+  return n > 0 ? n : undefined
+}
+
+/** Più acquisti possibili dentro il budget, partendo dai più promettenti */
+function fill(list, budget, max) {
+  if (budget == null) return list.slice(0, max)
+  const out= []
+  let left = budget
+  for (const d of list) {
+    if (out.length >= max) break
+    if (d.eur > left) continue
+    out.push(d)
+    left -= d.eur
+  }
+  return out
+}
+const trustOf = (p) => (p >= 0.75 ? 'alta' : p >= 0.6 ? 'media' : 'bassa')
+const dealItem = (d)=> ({
+  name: d.name,
+  sub: [d.sub, d.p != null ? `fiducia ${trustOf(d.p)}` : '', d.to ? `obiettivo ${eur(d.to)}` : ''].filter(Boolean).join(' · '),
+  v: d.eur,
+})
+const sum = (l) => l.reduce((a, d) => a + d.eur, 0)
+
+function buyAnswer(question, q, snap) {
+  const adv = snap.advice
+  if (!adv) return { kind: 'buy', text: 'Non ho ancora i consigli di acquisto: apri l’app con internet, aspetta qualche secondo e richiedi.', items: [] }
+  const budget = budgetOf(question)
+  const sealed = /\b(sigillat|box|etb|bust|display|tin\b|elite|blister)/.test(q)
+  const cards = !sealed && /\b(carte|carta|singol)/.test(q)
+  const intro = budget != null ? `Con **${eur(budget)}** ` : ''
+  const note = ' È una stima, non una certezza.'
+  const pool = sealed ? adv.sealed : cards ? adv.cards : [...adv.cards, ...adv.sealed].sort((a, b) => (b.p ?? 0) - (a.p ?? 0))
+  const pick = fill(pool, budget, 5)
+  if (pick.length) {
+    const what = sealed ? 'i sigillati' : cards ? 'le carte' : 'gli acquisti'
+    return {
+      kind: 'buy',
+      text: `${intro}${intro ? 'ecco' : 'Ecco'} ${what} che l’Oracolo vede in salita nei prossimi 3 mesi${budget != null ? `: in tutto **${eur(sum(pick))}**` : ''}.${note}`,
+      items: pick.map(dealItem),
+    }
+  }
+  if (sealed) {
+    const why = adv.sealedOk
+      ? `${intro}${intro ? 'l' : 'L'}’Oracolo non vede sigillati da comprare adesso.`
+      : 'Oggi **non ti consiglio sigillati da investimento**: nelle prove sul passato l’Oracolo dei sigillati non è abbastanza preciso, e preferisco dirtelo.'
+    const look = fill(adv.look, budget, 4)
+    const alt = look.length ? undefined : fill(adv.cards, budget, 4)
+    return {
+      kind: 'buy',
+      text: look.length
+        ? `${why}\nSe vuoi comprarli per aprirli o completare i tuoi set, ${budget != null ? `con ${eur(budget)} ci stanno questi (in tutto **${eur(sum(look))}**)` : 'guarda questi'}:`
+        : alt?.length
+          ? `${why}\nL’Oracolo delle carte invece ha dei consigli${budget != null ? ` dentro il budget (in tutto **${eur(sum(alt))}**)` : ''}:`
+          : why,
+      items: (look.length ? look : (alt ?? [])).map(dealItem),
+    }
+  }
+  return { kind: 'buy', text: `${intro}${intro ? 'l' : 'L'}’Oracolo non ha acquisti da consigliarti adesso: meglio aspettare.`, items: [] }
+}
+
+/** Cosa fare con le carte che hai: doppie da vendere, carte salite molto, il set più vicino alla fine */
+function todoAnswer(snap, setName) {
+  const spare = snap.cards.filter((c) => (c.x ?? 0) > 0 && c.p >= 3).sort((a, b) => b.p * b.x  - a.p * a.x )
+  const up = snap.cards.filter((c) => c.n > 0 && c.p >= 5 && c.p30 && c.p / c.p30 >= 1.2 && !spare.includes(c)).sort((a, b) => b.p - b.p30  - (a.p - a.p30 ))
+  const near = snap.sets.filter((s) => s.total > 0 && s.have < s.total && s.have / s.total >= 0.6).sort((a, b) => b.have / b.total - a.have / a.total)[0]
+  const parts= []
+  if (spare.length) parts.push(`**Vendi le doppie**: ${spare.length === 1 ? 'una vale' : `${spare.length} valgono`} almeno 3 € (in tutto circa **${eur(spare.reduce((a, c) => a + c.p * c.x , 0))}**).`)
+  if (up.length) parts.push(`**Guarda quelle salite**: ${up.length === 1 ? 'una carta è cresciuta' : `${up.length} carte sono cresciute`} di oltre il 20% in un mese. Se non ci tieni, può essere un buon momento.`)
+  if (near) parts.push(`**Completa ${near.name}**: ti ${near.total - near.have === 1 ? 'manca solo 1 carta' : `mancano ${near.total - near.have} carte`} su ${near.total}.`)
+  if (!parts.length) return { kind: 'todo', text: 'Niente di urgente: non hai doppie di valore da vendere né carte salite molto. Tienile così.', items: [] }
+  const item = (c, why)=> ({ k: c.k, name: c.name, sub: `${setName(c.set)} · ${c.num} · ${why}`, v: c.p })
+  return {
+    kind: 'todo',
+    text: parts.join('\n'),
+    items: [...spare.slice(0, 5).map((c) => item(c, c.x === 1 ? '1 doppia' : `${c.x} doppie`)), ...up.slice(0, 3).map((c) => item(c, `+${Math.round((c.p / c.p30  - 1) * 100)}% in un mese`))],
+  }
+}
+
 export function answer(question, snap) {
   const q = askNorm(question)
   const sets = new Map(snap.sets.map((s) => [s.k, s.name]))
   const setName = (k) => sets.get(k) ?? ''
   const nTop = Number(/\b(\d{1,2})\b/.exec(q)?.[1] ?? 10)
   const owned = snap.cards.filter((c) => c.n > 0)
+
+  // consigli: cosa comprare (anche con un budget), cosa fare o cosa vendere
+  const asks = /\b(consigl|convien|dovrei|suggeri|cosa|che|quali|quale|budget)/.test(q)
+  if (asks && !/\bmazz|\bspes[oa]\b|\bho (compr|acquist|pres)/.test(q)) {
+    if (/\b(compr|acquist|prender|investire|budget)/.test(q)) return buyAnswer(question, q, snap)
+    if (/\bvend(ere|o)\b/.test(q) || (/\b(consigl|dovrei|suggeri)/.test(q) && /\b(fare|carte|collezione)\b/.test(q)) || /\b(cosa|che) (faccio|posso fare)\b/.test(q)) return todoAnswer(snap, setName)
+  }
 
   // quanto ho speso
   if (/\bspes[oa]\b|\binvestit/.test(q)) {
@@ -186,5 +280,9 @@ export function aiContext(question, snap, max = 40) {
       .sort((a, b) => b.have - a.have)
       .slice(0, 30)
       .map((s) => ({ nome: s.name, ho: s.have, totale: s.total })),
+    sigillati_che_ho: snap.sealed?.slice(0, 20).map((x) => ({ nome: x.name, pezzi: x.n, prezzo_eur: x.p })),
+    doppie_vendibili: snap.cards.filter((c) => (c.x ?? 0) > 0 && c.p >= 3).sort((a, b) => b.p - a.p).slice(0, 10).map((c) => ({ nome: c.name, numero: c.num, doppie: c.x, prezzo_eur: c.p })),
+    consigli_acquisto_oracolo: snap.advice && [...snap.advice.cards.slice(0, 8), ...snap.advice.sealed.slice(0, 8)].map((d) => ({ nome: d.name, tipo: d.sub, prezzo_eur: d.eur, obiettivo_eur: d.to })),
+    oracolo_sigillati_affidabile: snap.advice?.sealedOk,
   }
 }

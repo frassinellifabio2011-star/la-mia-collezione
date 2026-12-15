@@ -6,11 +6,11 @@ import { useSearchParams } from 'react-router-dom'
 import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
 import { PageHead } from '../components/SectionNav'
-import { askGemini, BOT_URL, buildSnap, geminiAllowed, setGeminiAllowed } from '../lib/ask'
+import { askGemini, BOT_URL, buildAdvice, buildSnap, geminiAllowed, setGeminiAllowed } from '../lib/ask'
 import { aiContext, answer, type AskAnswer, type AskSnap } from '../lib/askCore'
 import { euro } from '../lib/value'
 
-const EXAMPLES = ['quanto vale la mia collezione?', 'le 10 più care', 'quali sono salite?', 'quante carte ho?', 'quanto ho speso quest’anno?']
+const EXAMPLES = ['quanto vale la mia collezione?', 'cosa mi consigli di comprare con 50 €?', 'cosa mi consigli di fare con le mie carte?', 'le 10 più care', 'quali sono salite?', 'quante carte ho?', 'quanto ho speso quest’anno?']
 
 /** **grassetto** → <b> */
 function Rich({ text }: { text: string }) {
@@ -39,7 +39,13 @@ export function AskPage() {
   const [open, setOpen] = useState<string>()
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    buildSnap().then(setSnap)
+    buildSnap().then((s) => {
+      setSnap(s)
+      // i consigli arrivano da internet: si aggiungono appena pronti
+      buildAdvice()
+        .then((advice) => setSnap({ ...s, advice }))
+        .catch(() => undefined)
+    })
   }, [])
 
   const runAi = async (i: number, q: string, s: AskSnap) => {
