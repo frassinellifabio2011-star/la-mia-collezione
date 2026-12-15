@@ -36,6 +36,7 @@ export interface PrintRec {
   tag: string // es. "1ª ed.", "timbro", "Jumbo"
   base?: Variant // la versione di partenza (normale, reverse, holo)
   price?: number
+  cm?: number // prodotto Cardmarket di questa stampa
 }
 
 /** Una carta del catalogo */
@@ -57,12 +58,12 @@ export interface CardRec {
   prints?: PrintRec[] // stampe speciali (prima edizione, senza ombra, timbri, Jumbo…), ognuna col suo prezzo
   variants?: Variant[] // versioni che esistono davvero (vuoto = non si sa: le mostriamo tutte)
   priceAt?: number // quando abbiamo aggiornato i prezzi
-  cmId?: number // prodotto Cardmarket a cui TCGdex collega la carta
+  cmId?: number // prodotto Cardmarket della carta
   usd?: number // prezzo TCGplayer (USA) in dollari, per controllo
   priceV?: number // versione del calcolo del prezzo: se è vecchia, la carta si riscarica
   priceSrc?: 'tcgplayer' // prezzo preso da TCGplayer perché Cardmarket è collegato alla carta sbagliata
   marketUrl?: string // link diretto a Cardmarket se disponibile
-  market?: { low?: number; avg1?: number; avg7?: number; avg30?: number } // dati Cardmarket (Pokémon)
+  market?: { trend?: number; low?: number; avg1?: number; avg7?: number; avg30?: number } // dati Cardmarket (Pokémon)
   cmFixed?: boolean // il collegamento a Cardmarket di TCGdex era sbagliato: corretto da noi (listino ufficiale)
   cmName?: string // nome del prodotto su Cardmarket (inglese), per cercarlo
   priceNote?: 'salto' | 'poche' // salto = tendenza saltata, usata la media delle vendite; poche = poche vendite

@@ -162,7 +162,7 @@ export async function refreshCard(cardKey: string, force = false, maxAge = DAY) 
   const upd = await cardDetails(card)
   // cambia la fonte del prezzo: lo storico vecchio era di un'altra carta, si ricomincia
   // (anche quando il collegamento a Cardmarket è stato corretto: lo storico era del prodotto sbagliato)
-  if (card.game === 'pokemon' && card.priceAt && ((card.priceSrc ?? '') !== (upd.priceSrc ?? '') || (!!card.cmId && !!upd.cmId && card.cmId !== upd.cmId))) await db.prices.delete(cardKey)
+  if (card.game === 'pokemon' && card.priceAt && ((card.priceSrc ?? '') !== (upd.priceSrc ?? '') || (!!card.cmId && !!upd.cmId && card.cmId !== upd.cmId) || (!!upd.cmFixed && (card.priceV ?? 0) < 6))) await db.prices.delete(cardKey)
   await db.cards.update(cardKey, upd)
   if (upd.variants) await fixOwnedVariants({ ...card, ...upd })
   const p = upd.prices?.normal ?? Object.values(upd.prices ?? {}).find((x) => x != null)

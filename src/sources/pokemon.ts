@@ -151,7 +151,7 @@ interface TCardFull {
   abilities?: { name?: string }[]
   rarity?: string
   variants?: { normal?: boolean; reverse?: boolean; holo?: boolean }
-  variants_detailed?: { type?: string; subtype?: string; size?: string; stamp?: string[]; variantId?: string; pricing?: { cardmarket?: Record<string, number | null> | null } }[]
+  variants_detailed?: { type?: string; subtype?: string; size?: string; stamp?: string[]; variantId?: string; thirdParty?: { cardmarket?: number }; pricing?: { cardmarket?: Record<string, number | null> | null } }[]
   illustrator?: string
   pricing?: {
     cardmarket?: Record<string, number | string | null | undefined>
@@ -160,7 +160,7 @@ interface TCardFull {
 }
 
 /** Sale quando cambia il modo di calcolare i prezzi: le carte già scaricate vengono riaggiornate */
-export const PRICE_V = 5 // 3: anche le stampe speciali · 4: listino Cardmarket ufficiale, collegamenti controllati, prezzo stabile · 5: niente finta stampa "Standard"
+export const PRICE_V = 6 // 6: abbinamenti Cardmarket fatti set per set, prezzo più vicino alle vendite · 3: anche le stampe speciali · 4: listino Cardmarket ufficiale, collegamenti controllati, prezzo stabile · 5: niente finta stampa "Standard"
 
 const STAMP_LABEL: Record<string, string> = {
   '1a edizione': '1ª edizione',
@@ -177,7 +177,7 @@ export function printsOf(list: TCardFull['variants_detailed']): PrintRec[] {
   const out: PrintRec[] = []
   const seen = new Set<string>()
   for (const v of list ?? []) {
-    const stamps = (v.stamp ?? []).map((x) => STAMP_LABEL[x.toLowerCase()] ?? `timbro ${x.replace(/-/g, ' ')}`)
+    const stamps = (v.stamp ?? []).map((x) => STAMP_LABEL[x.toLowerCase()] ?? STAMP_LABEL[x.toLowerCase().replace(/-/g, ' ')] ?? `timbro ${x.replace(/-/g, ' ')}`)
     const sub = v.subtype && !['illimitato', 'unlimited'].includes(v.subtype.toLowerCase()) ? v.subtype : ''
     const big = v.size && v.size.toLowerCase() !== 'standard' ? v.size : '' // "standard" (anche minuscolo) = carta normale
     if (!stamps.length && !sub && !big) continue
@@ -193,6 +193,7 @@ export function printsOf(list: TCardFull['variants_detailed']): PrintRec[] {
       tag: stamps.includes('1ª edizione') ? '1ª ed.' : big ? big : stamps.length ? 'timbro' : sub === 'senza ombra' ? 'senza ombra' : 'variante',
       base: type.startsWith('rev') ? 'reverse' : type.startsWith('olo') || type === 'holo' ? 'holo' : 'normal',
       price,
+      cm: v.thirdParty?.cardmarket,
     })
   }
   return out
@@ -201,7 +202,7 @@ export function printsOf(list: TCardFull['variants_detailed']): PrintRec[] {
 /** Prezzo TCGplayer (USA, in dollari) della carta così com'è stampata */
 function usdOf(tp: NonNullable<TCardFull['pricing']>['tcgplayer']): number | undefined {
   if (!tp) return undefined
-  for (const k of ['holofoil', 'normal', 'unlimitedHolofoil', '1stEditionHolofoil', 'reverseHolofoil']) {
+  for (const k of ['holofoil', 'normal', 'unlimited-holofoil', 'unlimited', 'unlimitedHolofoil', '1st-edition-holofoil', '1st-edition', '1stEditionHolofoil', 'reverse-holofoil', 'reverseHolofoil']) {
     const o = tp[k]
     if (o && typeof o === 'object') {
       const v = num(o.marketPrice) ?? num(o.midPrice)
@@ -276,7 +277,7 @@ export function pricesFromCm(cm: CmFields | undefined, variants: Variant[]): { p
   return { prices, note: b.note }
 }
 
-export const marketOf = (cm: CmFields | undefined) => (cm ? { low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined)
+export const marketOf = (cm: CmFields | undefined) => (cm ? { trend: num(cm.trend), low: num(cm.low), avg1: num(cm.avg1), avg7: num(cm.avg7), avg30: num(cm.avg30) } : undefined)
 
 export type PokemonDetails = Partial<CardRec> & {
   link: CardForLink // nome e attacchi in inglese, per controllare il prodotto Cardmarket

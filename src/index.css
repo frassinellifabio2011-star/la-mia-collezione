@@ -17297,3 +17297,154 @@ button.tw-row:hover {
     animation: none;
   }
 }
+
+/* ---------- Le tue regole ---------- */
+.rule-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rule-h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 6px 0 -2px;
+  display: flex;
+  justify-content: space-between;
+}
+.rule-h2 span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.rule-card {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+}
+.rule-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.45;
+  text-align: left;
+}
+.rule-open small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.rule-sentence {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+  font-size: 1.15rem;
+}
+.rule-slot {
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 2px solid var(--gold);
+  border-radius: 8px 8px 0 0;
+  background: color-mix(in srgb, var(--gold) 14%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+.rule-slot.on {
+  background: color-mix(in srgb, var(--gold) 30%, var(--surface));
+}
+.rule-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rule-page .buy-where {
+  flex-wrap: wrap;
+}
+.rule-add,
+.rule-drop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px dashed var(--muted);
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.rule-drop {
+  border: 0;
+  justify-content: flex-start;
+  padding: 0;
+  color: var(--muted);
+}
+.rule-add svg,
+.rule-drop svg {
+  width: 16px;
+  height: 16px;
+}
+.rule-n {
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 4px 0;
+}
+.rule-see {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border: 1px solid #4a4f56;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.rule-try svg {
+  width: 100%;
+  margin-top: 8px;
+}
+.rule-try svg text {
+  font-size: 12px;
+  fill: #a3a7ad;
+}
+.rule-zero {
+  stroke: #4a4f56;
+  stroke-dasharray: 3 4;
+}
+.rule-try .up {
+  stroke: #7fc49b;
+  fill: #7fc49b;
+}
+.rule-try .down {
+  stroke: #ee9a86;
+  fill: #ee9a86;
+}
+.rule-try g line {
+  stroke-width: 3;
+}
+.rule-ch.up {
+  color: var(--good, #1f7a4d);
+}
+.rule-ch.down {
+  color: var(--bad, #b4432f);
+}
+.rule-more {
+  justify-content: center;
+  font-weight: 600;
+}
+.rule-page p {
+  margin: 0;
+}

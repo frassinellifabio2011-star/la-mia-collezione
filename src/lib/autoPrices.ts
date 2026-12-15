@@ -5,7 +5,10 @@
 import { useSyncExternalStore } from 'react'
 import { db, type CardRec } from '../db'
 import { loadSetCards, refreshCard } from './catalog'
-import { PRICE_V } from '../sources/pokemon'
+import { marketOf, PRICE_V, pricesFromCm } from '../sources/pokemon'
+import { getMeta, setMeta } from '../db'
+import { expansion, expansionOf, listDate, pairsOf } from './cardmarket'
+import { rowFields, stablePrice, type CmRow } from './cmCore'
 
 const DAY = 24 * 3600 * 1000
 /**
@@ -85,8 +88,57 @@ async function run() {
   set({ running: false, done: 0, total: 0 })
 }
 
+/**
+ * Listino di stanotte: tutte le carte Pokémon che hai e i desideri prendono il prezzo di oggi in una volta sola,
+ * senza chiederle una a una (bastano i file delle loro espansioni Cardmarket). Una volta per ogni listino nuovo.
+ */
+export async function applyNightList() {
+  const at = await listDate()
+  if (!at || (await getMeta<string>('cmBulkAt')) === at) return 0
+  const keys = [...new Set([...(await db.owned.toArray()).filter((o) => o.total > 0 && o.game === 'pokemon').map((o) => o.cardKey), ...(await db.wishlist.toArray()).map((w) => w.cardKey).filter((k) => k.startsWith('pokemon:'))])]
+  const cards = (await db.cards.bulkGet(keys)).filter((c): c is CardRec => !!c && !!c.cmId && !!c.variants && c.priceSrc !== 'tcgplayer' && (c.priceV ?? 0) >= PRICE_V && !c.apiId.startsWith('jp-'))
+  const rowOf = async (id: number): Promise<CmRow | undefined> => {
+    const e = await expansionOf(id)
+    return e ? (await expansion(e))?.find((r) => r[0] === id) : undefined
+  }
+  let n = 0
+  const today = new Date().toLocaleDateString('sv-SE')
+  for (let i = 0; i < cards.length; i += 60) {
+    const batch = cards.slice(i, i + 60)
+    const ups = (
+      await Promise.all(
+        batch.map(async (c) => {
+          const pair = (await pairsOf(c.apiId.slice(0, c.apiId.lastIndexOf('-'))))?.[c.apiId]
+          // abbinamento cambiato: la carta va riscaricata per intero, con lo storico da rifare
+          if (pair != null && pair !== c.cmId) return { c, up: { priceV: 0 } as Partial<CardRec>, p: undefined }
+          const row = await rowOf(c.cmId!)
+          if (!row) return undefined
+          const f = rowFields(row)
+          const { prices, note } = pricesFromCm(f, c.variants ?? [])
+          if (!Object.keys(prices).length) return undefined
+          const prints = c.prints && (await Promise.all(c.prints.map(async (p) => ({ ...p, price: p.cm && p.price != null ? (stablePrice(rowFields((await rowOf(p.cm)) ?? row)).price ?? p.price) : p.price }))))
+          return { c, up: { prices, prints, market: marketOf(f), priceNote: note, priceAt: Date.now() } as Partial<CardRec>, p: prices.normal ?? Object.values(prices).find((x) => x != null) }
+        }),
+      )
+    ).filter((x) => !!x)
+    await db.transaction('rw', db.cards, db.prices, async () => {
+      const hist = await db.prices.bulkGet(ups.map((u) => u.c.key))
+      for (const [j, u] of ups.entries()) {
+        await db.cards.update(u.c.key, u.up)
+        if (u.p == null) continue
+        const points = (hist[j]?.points ?? []).filter((x) => x.d !== today)
+        await db.prices.put({ key: u.c.key, points: [...points, { d: today, p: u.p }].slice(-365) })
+        n++
+      }
+    })
+  }
+  await setMeta('cmBulkAt', at)
+  return n
+}
+
 /** Tutte le carte che hai e quelle nei desideri, dalla più vecchia */
 export async function refreshCollectionInBackground() {
+  await applyNightList().catch(() => 0)
   const owned = (await db.owned.toArray()).filter((o) => o.total > 0 && o.game !== 'custom')
   const wishes = (await db.wishlist.toArray()).filter((w) => !w.cardKey.startsWith('custom:'))
   const keys = [...new Set([...owned.map((o) => o.cardKey), ...wishes.map((w) => w.cardKey)])]

@@ -60,6 +60,11 @@ export function PriceTrend({ card }: { card: CardRec }) {
       </div>
       {m && (m.avg7 || m.avg30 || m.low) && (
         <div className="trend-avgs">
+          {m.trend != null && (
+            <span>
+              <small>tendenza</small> {euro(m.trend)}
+            </span>
+          )}
           {m.low != null && (
             <span>
               <small>minimo</small> {euro(m.low)}

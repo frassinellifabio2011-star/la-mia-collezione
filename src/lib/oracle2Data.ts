@@ -29,6 +29,8 @@ export const onOracle2 = (fn: () => void) => {
 }
 export const oracle2Version = () => version
 export const getModel2 = () => model
+/** Lo storico settimanale di un set già caricato */
+export const rawSet2 = (id: string) => sets.get(id) ?? undefined
 
 let loadingModel: Promise<void> | undefined
 export function loadModel2() {

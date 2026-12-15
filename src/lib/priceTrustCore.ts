@@ -53,7 +53,7 @@ export function priceTrust(x: TrustInput): TrustResult | undefined {
     safe = m.avg30
     advice = up ? `per comprare conta ${eur(m.avg30!)}; per vendere aspetta qualche giorno.` : `per vendere conta ${eur(m.avg30!)}; se compri a questo prezzo è un affare, ma controlla le condizioni.`
   } else if (x.note === 'salto') {
-    reasons.push('La tendenza di Cardmarket era fuori misura: uso la media delle vendite vere.')
+    reasons.push('La tendenza di Cardmarket è lontana dalle vendite: uso le vendite delle ultime settimane.')
   }
 
   // 2. poche vendite o prezzo fermo

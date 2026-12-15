@@ -30,7 +30,7 @@ jobs:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           MODE: ${{ inputs.prova && 'prova' || '' }}
-        run: node scripts/daily-prices.mjs
+        run: node --experimental-strip-types --no-warnings scripts/daily-prices.mjs
       - name: Prezzi delle gradate
         if: ${{ !inputs.prova }}
         continue-on-error: true

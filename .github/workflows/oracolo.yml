@@ -60,6 +60,10 @@ jobs:
         env:
           OUT: dati
         run: node scripts/cardmarket.mjs || echo "Listino Cardmarket oggi non aggiornato"
+      - name: Abbinamento carte e prodotti Cardmarket
+        env:
+          OUT: dati
+        run: node --experimental-strip-types --no-warnings scripts/abbina.mjs || echo "Abbinamenti oggi non aggiornati"
       - name: Carte giapponesi
         env:
           OUT: dati

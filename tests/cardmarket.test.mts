@@ -14,7 +14,7 @@ assert.ok(r.price! > 15 && r.price! < 25, `prezzo ${r.price}`)
 assert.deepEqual(stablePrice({ trend: 0.07, avg1: 0.04, avg7: 0.04, avg30: 0.05 }), { price: 0.07, note: undefined }, 'centesimi: si tiene la tendenza')
 assert.equal(stablePrice({ trend: 187.12, avg: 171.75 }).note, 'poche')
 assert.equal(stablePrice({ trend: 4.1, avg7: 4.65, avg30: 1.92, 'trend-holo': 0 }, true).price, undefined, 'reverse a zero = nessun prezzo')
-assert.equal(stablePrice({ trend: 3.01, avg7: 2.43, 'trend-holo': 4.1, 'avg7-holo': 4.65, 'avg30-holo': 1.92 }, true).price, 4.1)
+assert.equal(stablePrice({ trend: 3.01, avg7: 2.43, 'trend-holo': 4.1, 'avg7-holo': 4.65, 'avg30-holo': 1.92 }, true).price, 4.38, 'tendenza sopra le vendite: contano le vendite')
 console.log('OK prezzo stabile')
 
 // nomi e attacchi

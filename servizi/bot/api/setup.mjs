@@ -5,7 +5,7 @@ import { hookSecret, json, tg, TOKEN } from './_fb.mjs'
 export async function GET(request) {
   if (!TOKEN()) return json({ ok: false, error: 'Manca TELEGRAM_BOT_TOKEN nelle impostazioni di Vercel' }, 500)
   const url = new URL('/api/telegram', request.url).toString()
-  const r = await tg('setWebhook', { url, secret_token: hookSecret(), allowed_updates: ['message'], drop_pending_updates: true })
+  const r = await tg('setWebhook', { url, secret_token: hookSecret(), allowed_updates: ['message', 'callback_query'] })
   await tg('setMyCommands', {
     commands: [
       { command: 'valore', description: 'Quanto vale la collezione' },

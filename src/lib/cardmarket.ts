@@ -3,7 +3,8 @@
 import { db, getMeta, setMeta, type CardRec } from '../db'
 import { checkLink, rowFields, type CardForLink, type CmFields, type CmRow } from './cmCore'
 
-const BASE = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati/cardmarket'
+const DATI = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati'
+const BASE = `${DATI}/cardmarket`
 const FRESH = 12 * 3600 * 1000
 
 interface Saved<T> {
@@ -19,10 +20,11 @@ export function load<T>(path: string, pick: (j: { at: string } & Record<string, 
   if (!p) {
     p = (async () => {
       const key = `cm:${path}`
+      const url = path.startsWith('../') ? `${DATI}/${path.slice(3)}` : `${BASE}/${path}`
       const saved = await getMeta<Saved<T>>(key)
       if (saved && Date.now() - saved.got < FRESH) return saved.data
       try {
-        const r = await fetch(`${BASE}/${path}`)
+        const r = await fetch(url)
         if (!r.ok) return saved?.data
         const j = await r.json()
         const data = pick(j)
@@ -40,7 +42,14 @@ export function load<T>(path: string, pick: (j: { at: string } & Record<string, 
 }
 
 const index = () => load<[number, number][]>('idx.json', (j) => j.runs as [number, number][])
-const expansion = (e: number) => load<CmRow[]>(`e/${e}.json`, (j) => j.rows as CmRow[])
+export const expansion = (e: number) => load<CmRow[]>(`e/${e}.json`, (j) => j.rows as CmRow[])
+/** Carta → prodotto Cardmarket, deciso ogni notte guardando tutto il set (scripts/abbina.mjs); 0 = nessun prodotto sicuro */
+export const pairsOf = (setId: string) => load<Record<string, number>>(`../abbina/${encodeURIComponent(setId)}.json`, (j) => j.c as Record<string, number>)
+/** La data del listino che l'app sta usando */
+export async function listDate(): Promise<string | undefined> {
+  await index()
+  return (await getMeta<Saved<unknown>>('cm:idx.json'))?.at
+}
 
 /** L'espansione Cardmarket di un prodotto */
 export async function expansionOf(id: number): Promise<number | undefined> {
@@ -83,6 +92,14 @@ export interface CmResult {
  * undefined = listino non disponibile (offline, o non ancora preparato): si usa TCGdex come prima.
  */
 export async function cardmarketFor(card: CardRec, cmId: number | undefined, link: CardForLink, usdEur: number | undefined, priceV: number): Promise<CmResult | undefined> {
+  // l'abbinamento di stanotte, fatto su tutto il set, vale più di quello carta per carta qui sotto
+  const pair = (await pairsOf(card.apiId.slice(0, card.apiId.lastIndexOf('-'))))?.[card.apiId]
+  if (pair === 0) return { id: undefined, wrong: true }
+  if (pair) {
+    const e = await expansionOf(pair)
+    const row = e ? (await expansion(e))?.find((x) => x[0] === pair) : undefined
+    if (row) return { id: pair, fixed: pair !== cmId || undefined, fields: rowFields(row), name: row[1] }
+  }
   const ownExp = cmId ? await expansionOf(cmId) : undefined
   const setExp = (await setExpansion(card.setKey)) ?? ownExp
   if (!setExp) return undefined

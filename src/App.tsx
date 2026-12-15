@@ -39,6 +39,7 @@ const RecognizeSettingsPage = page(() => import('./pages/RecognizeSettingsPage')
 const ValueWhyPage = page(() => import('./pages/ValueWhyPage').then((m) => ({ default: m.ValueWhyPage })))
 const BlockPage = page(() => import('./pages/BlockPage').then((m) => ({ default: m.BlockPage })))
 const CoachPage = page(() => import('./pages/CoachPage').then((m) => ({ default: m.CoachPage })))
+const RulesPage = page(() => import('./pages/RulesPage').then((m) => ({ default: m.RulesPage })))
 const GoalsPage = page(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })))
 const HypePage = page(() => import('./pages/HypePage').then((m) => ({ default: m.HypePage })))
 const AuctionPage = page(() => import('./pages/AuctionPage').then((m) => ({ default: m.AuctionPage })))
@@ -88,7 +89,7 @@ const NAV: NavItem[] = [
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
   { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|asta|blocco|bilancia|fiera|vendi)/.test(p) },
-  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi|perche-valore|allenatore|obiettivi|acquisti|hype)/.test(p) },
+  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi|perche-valore|allenatore|obiettivi|regole|acquisti|hype)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -233,6 +234,8 @@ function Shell() {
               <Route path="/allenatore" element={<CoachPage />} />
               <Route path="/blocco" element={<BlockPage />} />
               <Route path="/perche-valore" element={<ValueWhyPage />} />
+              <Route path="/regole" element={<RulesPage />} />
+              <Route path="/regole/:id" element={<RulesPage />} />
               <Route path="/obiettivi" element={<GoalsPage />} />
               <Route path="/obiettivi/:id" element={<GoalsPage />} />
               <Route path="/asta" element={<AuctionPage />} />

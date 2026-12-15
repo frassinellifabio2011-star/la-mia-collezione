@@ -56,9 +56,26 @@ export async function POST(request) {
   }
 }
 
+/** I pulsanti sotto gli avvisi delle regole: «non avvisarmi più per questa carta», «spegni la regola» */
+async function button(cb) {
+  const done = (text) => tg('answerCallbackQuery', { callback_query_id: cb.id, text })
+  const chat = cb.message?.chat?.id
+  const user = chat && (await userOfChat(chat))
+  const m = /^r:(off|mute):([a-z0-9]{1,16})(?::(.+))?$/.exec(cb.data ?? '')
+  if (!user || !m) {
+    await done('Non riesco a farlo: apri l’app, in Valore › Le tue regole.')
+    return json({ ok: true })
+  }
+  if (m[1] === 'off') await user.ref.update({ [`ruleOff.${m[2]}`]: Date.now() })
+  else if (m[3]) await user.ref.update({ ruleMute: FieldValue.arrayUnion(`${m[2]}|${m[3]}`) })
+  await done(m[1] === 'off' ? 'Regola spenta. La riaccendi nell’app.' : 'Va bene: per questa non ti avviso più.')
+  return json({ ok: true })
+}
+
 async function handle(request) {
   if (request.headers.get('x-telegram-bot-api-secret-token') !== hookSecret()) return new Response('no', { status: 401 })
   const up = await request.json().catch(() => ({}))
+  if (up.callback_query) return button(up.callback_query)
   const m = up.message
   if (!m?.chat?.id || m.chat.type !== 'private') return json({ ok: true })
   const chat = m.chat.id

@@ -64,7 +64,7 @@ async function sealedWatch() {
     sets.set(u.cmExp!, s)
   }
   return {
-    sw: wishes.filter((w) => w.target != null || w.shop != null).map((w) => ({ id: w.id, name: w.name, t: w.target ?? null, shop: w.shop ?? null })),
+    sw: wishes.map((w) => ({ id: w.id, name: w.name, t: w.target ?? null, shop: w.shop ?? null })),
     so: [...sets.values()],
   }
 }
@@ -74,6 +74,9 @@ export async function pushWatch() {
   const sealed = await sealedWatch()
   const { gradedWatch } = await import('./graded')
   const gr = await gradedWatch()
+  const { listRules, pullRuleOff } = await import('./rules')
+  await pullRuleOff().catch(() => undefined) // prima le spente da Telegram, poi mandiamo l'elenco
+  const rules = await listRules()
   // quanti investimenti hai: il 1° del mese arriva l'avviso del piano del mese
   const inv = (await db.owned.filter((o) => !!o.inv && o.total > 0).count()) + (await db.uniques.filter((u) => !!u.inv).count())
   await saveMyDoc({
@@ -82,6 +85,7 @@ export async function pushWatch() {
     inv,
     gr,
     push: getSub() ?? null,
+    rules: JSON.stringify(rules),
     prefs: getPrefs(),
     updatedAt: Date.now(),
   })
@@ -103,6 +107,9 @@ export async function pullPrices() {
     const key = byDoc.get(id)
     const pts = (data.points as { d: string; p: number }[] | undefined) ?? []
     if (!key || !pts.length) continue
+    // lo storico salvato era di un altro prodotto Cardmarket (collegamento corretto dopo): non mescoliamo
+    const mine = await db.cards.get(key)
+    if (mine?.cmFixed && data.cm !== mine.cmId) continue
     const local = (await db.prices.get(key)) ?? { key, points: [] }
     const byDay = new Map(local.points.map((p) => [p.d, p.p]))
     for (const p of pts) if (!byDay.has(p.d)) byDay.set(p.d, p.p)
@@ -112,14 +119,15 @@ export async function pullPrices() {
     const last = points[points.length - 1]
     const card = await db.cards.get(key)
     const at = new Date(last.d + 'T08:00:00').getTime()
-    if (card && card.manualPrice == null && (!card.priceAt || card.priceAt < at)) {
+    // (le carte Pokémon hanno già il listino ufficiale, con tutte le versioni: vedi autoPrices.ts)
+    if (card && card.manualPrice == null && (card.game !== 'pokemon' || card.apiId.startsWith('jp-') || !card.priceAt) && (!card.priceAt || card.priceAt < at)) {
       await db.cards.update(key, { prices: { ...(card.prices ?? {}), [fitVariant(card, 'normal')]: last.p }, priceAt: at })
     }
   }
 }
 
 /** All'apertura dell'app, al massimo due volte al giorno; silenzioso se Firebase non risponde */
-const WATCH_V = 6 // 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese; 6: gradate
+const WATCH_V = 7 // 7: le tue regole; 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese; 6: gradate
 export async function cloudSync(force = false) {
   if ((await getMeta<number>('watchV')) !== WATCH_V) force = true
   const last = (await getMeta<number>('cloudAt')) ?? 0

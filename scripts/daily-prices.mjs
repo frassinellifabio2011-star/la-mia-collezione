@@ -13,6 +13,9 @@
 import admin from 'firebase-admin'
 import webpush from 'web-push'
 import { tcgdexFetch } from './tcgdex-fetch.mjs'
+import { rowFields, stablePrice } from '../src/lib/cmCore.ts'
+import { cls2, numKey, shown2 } from '../src/lib/oracle2.ts'
+import { matches, nameHit, onlyNew, ruleText } from '../src/lib/rulesCore.ts'
 
 const MODE = process.env.MODE || ''
 const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')
@@ -39,11 +42,13 @@ const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 async function sendTg(u, msg) {
   try {
-    const link = msg.url ? `\n<a href="${esc(msg.url)}">Apri nell’app</a>` : ''
+    // pulsanti sotto l'avviso di una regola (li riceve servizi/bot/api/telegram.mjs)
+    const keys = msg.buttons ? { reply_markup: { inline_keyboard: [...(msg.url ? [[{ text: 'Apri nell’app', url: msg.url }]] : []), ...msg.buttons.map((b) => [b])] } } : {}
+    const link = msg.url && !msg.buttons ? `\n<a href="${esc(msg.url)}">Apri nell’app</a>` : ''
     const r = await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: u.tg.chat, text: `<b>${esc(msg.title)}</b>\n${esc(msg.body)}${link}`, parse_mode: 'HTML', disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: u.tg.chat, text: `<b>${esc(msg.title)}</b>\n${esc(msg.body)}${link}`, parse_mode: 'HTML', disable_web_page_preview: true, ...keys }),
     }).then((x) => x.json())
     return !!r.ok
   } catch {
@@ -53,10 +58,12 @@ async function sendTg(u, msg) {
 
 /** Manda una notifica (telefono e/o Telegram); se il telefono non c'è più, toglie l'iscrizione */
 async function send(u, msg) {
-  const viaTg = tgOn(u) && msg.tag !== 'prova' ? await sendTg(u, msg) : false
+  // le regole dicono dove avvisare; se quel canale non c'è si usa l'altro
+  if (msg.via === 'tg' && tgOn(u) && (await sendTg(u, msg))) return true
+  const viaTg = tgOn(u) && msg.tag !== 'prova' && !(msg.via && u.push) ? await sendTg(u, msg) : false
   if (!u.push) return viaTg
   try {
-    await webpush.sendNotification(JSON.parse(u.push), JSON.stringify(msg), { TTL: 12 * 3600 })
+    await webpush.sendNotification(JSON.parse(u.push), JSON.stringify({ title: msg.title, body: msg.body, url: msg.url, tag: msg.tag }), { TTL: 12 * 3600 })
     return true
   } catch (e) {
     console.log(`  invio non riuscito (${e.statusCode ?? e.message})`)
@@ -88,7 +95,45 @@ if (MODE === 'set') {
 // ---------- 1. carte da controllare ----------
 const cards = new Map()
 for (const u of users) for (const c of u.watch ?? []) if (c?.k && c.g !== 'custom') cards.set(c.k, c)
-console.log(`Carte da controllare: ${cards.size}`)
+
+// le tue regole (src/lib/rulesCore.ts): si aggiungono le carte che guardano, anche quelle che non hai
+const DATI = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati'
+const files = new Map()
+const dati = (path) => {
+  if (!files.has(path))
+    files.set(
+      path,
+      fetch(`${DATI}/${path}`)
+        .then((r) => (r.ok ? r.json() : undefined))
+        .catch(() => undefined),
+    )
+  return files.get(path)
+}
+for (const u of users) {
+  u.ruleList = []
+  try {
+    const list = JSON.parse(u.rules ?? '[]')
+    if (Array.isArray(list)) u.ruleList = list.filter((r) => r?.id && r.on && !((u.ruleOff?.[r.id] ?? 0) > r.at))
+  } catch {
+    /* elenco rovinato: niente regole oggi */
+  }
+}
+/** Le carte di una regola: [chiave, nome] */
+async function cardsOfRule(u, r) {
+  const watch = (u.watch ?? []).filter((c) => c.g === 'pokemon')
+  if (r.who === 'mine') return watch.filter((c) => c.n > 0).map((c) => [c.k, c.name])
+  if (r.who === 'wish') return watch.filter((c) => c.w).map((c) => [c.k, c.name])
+  if (r.who !== 'name' && r.who !== 'set') return []
+  const sets = (await dati('abbina/catalogo.json'))?.sets ?? {}
+  const all = r.who === 'set' ? (sets[String(r.v).replace(/^pokemon:/, '')]?.cards ?? []) : Object.values(sets).flatMap((s) => s.cards.filter((c) => nameHit(r.v ?? '', c[2])))
+  return all.slice(0, 400).map((c) => [`pokemon:${c[0]}`, c[2]])
+}
+for (const u of users)
+  for (const r of u.ruleList) {
+    r.cards = await cardsOfRule(u, r)
+    for (const [k, name] of r.cards) if (!cards.has(k)) cards.set(k, { k, g: 'pokemon', a: k.slice(8), name })
+  }
+console.log(`Carte da controllare: ${cards.size}, regole accese: ${users.reduce((a, u) => a + u.ruleList.length, 0)}`)
 
 // ---------- 2. prezzi di oggi ----------
 // cambio dollaro → euro, per le carte che TCGdex collega al prodotto Cardmarket sbagliato
@@ -135,10 +180,24 @@ async function jpPrice(a) {
   return usd ? { p: Math.round(usd * rate * 100) / 100, usd } : undefined
 }
 
+// listino Cardmarket di stanotte e abbinamenti (ramo dati): lo stesso calcolo dell'app, così i prezzi sono uguali dappertutto
+async function listPrice(a) {
+  const id = (await dati(`abbina/${encodeURIComponent(a.slice(0, a.lastIndexOf('-')))}.json`))?.c?.[a]
+  const runs = (await dati('cardmarket/idx.json'))?.runs
+  if (!id || !runs?.length) return undefined
+  const exp = runs.findLast((r) => r[0] <= id)?.[1]
+  const row = (await dati(`cardmarket/e/${exp}.json`))?.rows?.find((r) => r[0] === id)
+  if (!row) return undefined
+  const { price } = stablePrice(rowFields(row))
+  return price ? { p: price, avg30: row[5] ?? undefined, cm: id, sure: true } : undefined
+}
+
 async function priceOf(c) {
   try {
     if (c.g === 'pokemon' && c.a?.startsWith('jp-')) return await jpPrice(c.a)
     if (c.g === 'pokemon') {
+      const ok = await listPrice(c.a)
+      if (ok) return ok
       let r = await tcgdex(`https://api.tcgdex.net/v2/it/cards/${encodeURIComponent(c.a)}`)
       // carte che esistono solo nel catalogo inglese
       if (r?.status === 404) r = await tcgdex(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(c.a)}`)
@@ -174,7 +233,7 @@ for (let i = 0; i < list.length; i += 6) {
 const firstOf = new Map()
 for (const c of [...list].sort((a, b) => a.a.localeCompare(b.a, 'en', { numeric: true }))) {
   const t = todayPrice.get(c.k)
-  if (!t?.cm || c.g !== 'pokemon') continue
+  if (!t?.cm || t.sure || c.g !== 'pokemon') continue
   const id = c.a.slice(0, c.a.lastIndexOf('-')) + ':' + t.cm
   if (!firstOf.has(id)) firstOf.set(id, c.k)
   else if (t.usd) todayPrice.set(c.k, { p: Math.round(t.usd * rate * 100) / 100 })
@@ -192,11 +251,15 @@ for (let i = 0; i < keys.length; i += 300) {
   const batch = fs.batch()
   snaps.forEach((s, j) => {
     const k = keys[i + j]
-    const pts = (s.exists ? s.data().points : []) ?? []
-    const { p, avg30 } = todayPrice.get(k)
+    const { p, avg30, cm, sure } = todayPrice.get(k)
+    const old = s.exists ? s.data() : {}
+    // prodotto Cardmarket cambiato (collegamento corretto): lo storico era di un'altra carta, si ricomincia
+    const lastP = old.points?.at(-1)?.p
+    const moved = sure && (old.cm ? old.cm !== cm : lastP > 0 && Math.max(p, lastP) / Math.min(p, lastP) > 2 && Math.abs(p - lastP) > 1)
+    const pts = moved ? [] : (old.points ?? [])
     const next = [...pts.filter((x) => x.d !== today), { d: today, p: Math.round(p * 100) / 100 }].sort((a, b) => a.d.localeCompare(b.d)).slice(-400)
     history.set(k, { points: next, avg30 })
-    batch.set(refs[j], { points: next, updatedAt: Date.now() })
+    batch.set(refs[j], { points: next, updatedAt: Date.now(), ...(sure ? { cm } : {}) })
   })
   await batch.commit()
 }
@@ -215,7 +278,6 @@ const priceMonthAgo = (k) => {
 }
 
 // sigillati: listino Cardmarket e possibili ristampe, preparati la notte nel ramo "dati"
-const DATI = 'https://raw.githubusercontent.com/frassinellifabio2011-star/la-mia-collezione/dati'
 const getDati = async (path) => {
   try {
     const r = await fetch(`${DATI}/${path}`)
@@ -238,6 +300,97 @@ if (needSealed) {
   }
   reprints = rist ?? {}
   console.log(`Sigillati nel listino: ${sealedNow.size}, possibili ristampe: ${Object.keys(reprints).length}`)
+}
+
+// ---------- le tue regole ----------
+const oracle2 = (a) => a.slice(0, a.lastIndexOf('-'))
+/** Storico settimanale americano e consiglio dell'Oracolo di una carta */
+async function weekly(k) {
+  const a = k.slice(8)
+  const h = await dati(`storico/set/${encodeURIComponent(oracle2(a))}.json`)
+  const num = numKey(a.slice(a.lastIndexOf('-') + 1))
+  const key = h && Object.keys(h.c).find((x) => numKey(x) === num)
+  return key ? { usd: h.c[key], f: h.f?.[num], r: h.r?.[key] } : undefined
+}
+/** Prezzo di 7, 30 o 90 giorni fa: dallo storico salvato, o dalla variazione dello storico americano */
+async function priceAgo(k, days, now) {
+  const [a, b] = { 7: [5, 10], 30: [25, 40], 90: [80, 105] }[days]
+  const from = new Date(Date.now() - b * DAY).toLocaleDateString('sv-SE')
+  const to = new Date(Date.now() - a * DAY).toLocaleDateString('sv-SE')
+  const h = history.get(k)
+  const xs = (h?.points ?? []).filter((x) => x.d >= from && x.d <= to).map((x) => x.p).sort((x, y) => x - y)
+  if (xs.length) return xs[xs.length >> 1]
+  if (days === 30 && h?.avg30) return h.avg30
+  const usd = (await weekly(k))?.usd
+  const last = usd?.at(-1)
+  const old = usd?.at(-1 - { 7: 1, 30: 4, 90: 13 }[days])
+  return last && old ? (now * old) / last : undefined
+}
+async function verdictOf(k) {
+  const m = await dati('storico/modello.json')
+  const w = await weekly(k)
+  if (!m || !w?.f) return undefined
+  return shown2([w.f[0], w.f[1], w.f[2]], cls2(w.r), m, w.f[4], w.f[5])
+}
+/** Gli avvisi delle regole di un telefono; aggiorna sent e lo stato «già vera» */
+async function ruleMsgs(u, sent, state) {
+  const msgs = []
+  const mute = new Set(u.ruleMute ?? [])
+  const copies = new Map((u.watch ?? []).map((c) => [c.k, c.n]))
+  for (const r of u.ruleList) {
+    const items =
+      r.who === 'sealed'
+        ? (u.sw ?? []).map((w) => ({ k: `cm:${w.id}`, name: w.name, p: sealedNow.get(w.id), url: `${APP}#/sigillati?tab=desideri` }))
+        : r.cards.map(([k, name]) => ({ k, name: `${name} ${k.slice(k.lastIndexOf('-') + 1)}`, p: todayPrice.get(k)?.p, url: `${APP}#/set/${encodeURIComponent(k.slice(0, k.lastIndexOf('-')))}?carta=${encodeURIComponent(k)}` }))
+    const on = []
+    for (const it of items) {
+      if (!it.p) continue
+      const x = { p: it.p, n: copies.get(it.k) ?? 0 }
+      if (r.move && r.who !== 'sealed') x.old = await priceAgo(it.k, r.move.days, it.p)
+      // l'Oracolo costa più lavoro: solo se il resto è vero
+      if (r.oracle && matches({ ...r, oracle: undefined }, x)) x.verdict = await verdictOf(it.k)
+      if (matches(r, x)) on.push({ ...it, ...x })
+    }
+    const before = state[r.id]
+    const fresh = before?.at !== r.at // appena creata o cambiata
+    const first = onlyNew(r) && fresh // quelle già vere non sono una novità
+    const known = new Set(fresh ? [] : (before?.k ?? []))
+    state[r.id] = { at: r.at, k: on.map((x) => x.k).slice(0, 1500) }
+    if (first) continue
+    const news = on.filter((x) => !known.has(x.k) && !mute.has(`${r.id}|${x.k}`) && !(sent[`ru:${r.id}:${x.k}`] && Date.now() - sent[`ru:${r.id}:${x.k}`] < (r.every - 0.5) * DAY))
+    if (!news.length) continue
+    news.sort((a, b) => b.p - a.p)
+    const off = { text: 'Spegni la regola', callback_data: `r:off:${r.id}` }
+    const rule = `Dalla tua regola «${ruleText(r)}».`
+    const line = (x) => {
+      const ch = x.old ? Math.round((x.p / x.old - 1) * 100) : undefined
+      return `Ora costa ${euro(x.p)}${x.old ? `, ${{ 7: 'una settimana', 30: 'un mese', 90: 'tre mesi' }[r.move.days]} fa ${euro(x.old)} (${ch > 0 ? '+' : ''}${ch}%)` : ''}.${x.verdict ? ` L’Oracolo dice: ${x.verdict}.` : ''}`
+    }
+    if (news.length <= 2)
+      for (const x of news) {
+        const ch = x.old ? Math.abs(Math.round((x.p / x.old - 1) * 100)) : undefined
+        const cb = `r:mute:${r.id}:${x.k}`
+        msgs.push({
+          title: x.old ? `${x.name} è ${r.move.d === 'down' ? 'scesa' : 'salita'} del ${ch}%` : `${x.name}: ${euro(x.p)}`,
+          body: `${line(x)}\n${rule}`,
+          url: x.url,
+          tag: `regola-${r.id}-${x.k}`,
+          via: r.via,
+          buttons: [...(cb.length <= 64 ? [{ text: r.who === 'sealed' ? 'Non avvisarmi più per questo' : 'Non avvisarmi più per questa carta', callback_data: cb }] : []), off],
+        })
+      }
+    else
+      msgs.push({
+        title: `${news.length} carte per una tua regola`,
+        body: `${news.slice(0, 8).map((x) => `${x.name}: ${euro(x.p)}`).join('\n')}${news.length > 8 ? `\ne altre ${news.length - 8}` : ''}\n${rule}`,
+        url: `${APP}#/regole`,
+        tag: `regola-${r.id}`,
+        via: r.via,
+        buttons: [off],
+      })
+    for (const x of news) sent[`ru:${r.id}:${x.k}`] = Date.now()
+  }
+  return msgs
 }
 
 let sentTotal = 0
@@ -371,11 +524,22 @@ for (const u of users) {
     }
   }
 
+  // le tue regole
+  const ruleNow = { ...(u.ruleNow ?? {}) }
+  for (const id of Object.keys(ruleNow)) if (!u.ruleList.some((r) => r.id === id)) delete ruleNow[id]
+  if (reach(u) && u.ruleList.length) {
+    try {
+      msgs.push(...(await ruleMsgs(u, sent, ruleNow)))
+    } catch (e) {
+      console.log(`  regole non controllate: ${e.message}`)
+    }
+  }
+
   let ok = 0
   for (const m of msgs) if (await send(u, m)) ok++
   sentTotal += ok
   // dimentica gli avvisi vecchi di più di 60 giorni
   for (const [k, ts] of Object.entries(sent)) if (Date.now() - ts > 60 * DAY) delete sent[k]
-  await u.ref.update({ sent, lastRun: Date.now() })
+  await u.ref.update({ sent, ruleNow, lastRun: Date.now() })
 }
 console.log(`Notifiche inviate: ${sentTotal}`)
