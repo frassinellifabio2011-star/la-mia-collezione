@@ -15,6 +15,7 @@ import webpush from 'web-push'
 import { tcgdexFetch } from './tcgdex-fetch.mjs'
 import { rowFields, stablePrice } from '../src/lib/cmCore.ts'
 import { cls2, numKey, shown2 } from '../src/lib/oracle2.ts'
+import { holdText, stratTitle, turns } from '../src/lib/strategyCore.ts'
 import { matches, nameHit, onlyNew, ruleText } from '../src/lib/rulesCore.ts'
 
 const MODE = process.env.MODE || ''
@@ -393,6 +394,47 @@ async function ruleMsgs(u, sent, state) {
   return msgs
 }
 
+// ---------- strategie: «avvisami quando è il momento» ----------
+async function stratMsgs(u, sent) {
+  let list = []
+  try {
+    list = JSON.parse(u.strats ?? '[]')
+  } catch {
+    /* elenco rovinato */
+  }
+  if (!Array.isArray(list) || !list.length) return []
+  const [out, names] = [await dati('abbina/uscite.json'), (await dati('abbina/nomi.json'))?.n]
+  if (!out?.u) return []
+  const recent = Object.entries(out.u).filter(([, d]) => Date.now() - Date.parse(d) < 250 * DAY)
+  const hists = Object.fromEntries(await Promise.all(recent.map(async ([id]) => [id, await dati(`storico/set/${encodeURIComponent(id)}.json`)])))
+  const byId = new Map()
+  for (const [name, ids] of Object.entries(names ?? {})) for (const id of ids) byId.set(`${oracle2(id)}|${numKey(id.slice(id.lastIndexOf('-') + 1))}`, { id, name })
+  const msgs = []
+  for (const s of list) {
+    for (const t of turns(s, hists, Object.fromEntries(recent), today, rate)) {
+      if (!t.now) continue
+      // comprando dopo un calo si avvisa carta per carta, altrimenti una volta per set
+      const key = (num) => `st:${s.id}:${t.set}${s.drop ? `:${num}` : ''}`
+      const news = t.cards.filter((c) => !sent[key(c.num)])
+      if (!news.length) continue
+      const lines = []
+      for (const c of news.slice(0, 8)) {
+        const card = byId.get(`${t.set}|${numKey(c.num)}`)
+        const p = (card && (await listPrice(card.id))?.p) ?? Math.round(c.usd * rate * 100) / 100
+        lines.push(`${card?.name ?? 'Carta'} ${c.num}: ${euro(p)}`)
+      }
+      msgs.push({
+        title: `${out.s?.[t.set] ?? t.set}: è il momento`,
+        body: `La tua strategia «${stratTitle(s)}, ${holdText(s)}» oggi compra:\n${lines.join('\n')}${news.length > 8 ? `\ne altre ${news.length - 8}` : ''}`,
+        url: `${APP}#/strategie/${s.id}?vista=oggi`,
+        tag: `strategia-${s.id}-${t.set}`,
+      })
+      for (const c of news) sent[key(c.num)] = Date.now()
+    }
+  }
+  return msgs
+}
+
 let sentTotal = 0
 for (const u of users) {
   const sent = { ...(u.sent ?? {}) }
@@ -524,6 +566,14 @@ for (const u of users) {
     }
   }
 
+  if (reach(u)) {
+    try {
+      msgs.push(...(await stratMsgs(u, sent)))
+    } catch (e) {
+      console.log(`  strategie non controllate: ${e.message}`)
+    }
+  }
+
   // le tue regole
   const ruleNow = { ...(u.ruleNow ?? {}) }
   for (const id of Object.keys(ruleNow)) if (!u.ruleList.some((r) => r.id === id)) delete ruleNow[id]
@@ -539,7 +589,7 @@ for (const u of users) {
   for (const m of msgs) if (await send(u, m)) ok++
   sentTotal += ok
   // dimentica gli avvisi vecchi di più di 60 giorni
-  for (const [k, ts] of Object.entries(sent)) if (Date.now() - ts > 60 * DAY) delete sent[k]
+  for (const [k, ts] of Object.entries(sent)) if (Date.now() - ts > (k.startsWith('st:') ? 200 : 60) * DAY) delete sent[k]
   await u.ref.update({ sent, ruleNow, lastRun: Date.now() })
 }
 console.log(`Notifiche inviate: ${sentTotal}`)

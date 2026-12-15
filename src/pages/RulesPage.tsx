@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ask } from '../components/Ask'
 import { CardSheet } from '../components/CardSheet'
+import { Chips } from '../components/Chips'
 import { PageHead } from '../components/SectionNav'
 import { db } from '../db'
 import { getPrefs } from '../lib/alerts'
@@ -81,15 +82,6 @@ const WHO: [Who, string][] = [
   ['set', 'Un set'],
   ['sealed', 'I sigillati che seguo'],
 ]
-const Chips = <T extends string | number>({ list, value, onPick, label }: { list: [T, string][]; value: T | undefined; onPick: (v: T) => void; label: string }) => (
-  <div className="buy-where" role="radiogroup" aria-label={label}>
-    {list.map(([v, t]) => (
-      <button key={v} role="radio" aria-checked={v === value} className={`chip ${v === value ? 'active' : ''}`} onClick={() => onPick(v)}>
-        {t}
-      </button>
-    ))}
-  </div>
-)
 
 function Editor({ id }: { id: string }) {
   const nav = useNavigate()

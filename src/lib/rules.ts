@@ -61,7 +61,7 @@ export async function ruleCards(r: Rule): Promise<{ id: string; name: string }[]
 }
 
 /** Prezzo di oggi in euro: dalla carta sul telefono o dal listino di stanotte */
-async function eurNow(id: string, own: CardRec | undefined): Promise<number | undefined> {
+export async function eurNow(id: string, own: CardRec | undefined): Promise<number | undefined> {
   const p = own?.prices?.[fitVariant(own, 'normal')]
   if (p) return p
   const cm = (await pairsOf(id.slice(0, id.lastIndexOf('-'))))?.[id]

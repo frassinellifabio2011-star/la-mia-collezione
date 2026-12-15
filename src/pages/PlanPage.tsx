@@ -1,5 +1,6 @@
 // Piano del mese (idea 58): da vendere, da comprare con il budget, da tenere. I dati: lib/plan.ts
 import { GoalsThisMonth } from './GoalsPage'
+import { StrategiesThisMonth } from '../components/StrategiesThisMonth'
 import { Check, Loader2, RefreshCw, ShoppingBag, Tags } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -110,6 +111,7 @@ export function PlanPage() {
       </section>
 
       <GoalsThisMonth />
+      <StrategiesThisMonth />
 
       <div className="pg-sec-h">
         <h2>Da vendere</h2>

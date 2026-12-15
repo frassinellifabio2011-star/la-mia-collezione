@@ -1,5 +1,5 @@
 // Le funzioni dell'app, per trovarle cercando (es. "spedizioni", "backup", "tema scuro")
-import { BellRing,
+import { FlaskConical, BellRing,
   RefreshCw,
   MessageCircleQuestion,
   Send,
@@ -65,6 +65,7 @@ export const PLACES: Place[] = [
   { group: 'value', label: 'Perché è cambiato il valore', to: '/perche-valore', Icon: ChartNoAxesColumn, hint: 'Carte nuove, mercato e le carte che si sono mosse', words: 'perché valore cambiato salito sceso variazione settimana mese' },
   { group: 'value', label: 'Il tuo allenatore', to: '/allenatore', Icon: GraduationCap, hint: 'Le abitudini che ti costano, e cosa fare', words: 'allenatore consigli errori abitudini paghi troppo vendi presto' },
   { group: 'value', label: 'Le tue regole', to: '/regole', Icon: BellRing, hint: 'Avvisi fatti da te: scegli tu quando', words: 'regole regola avviso avvisami notifica scende sale prezzo telegram' },
+  { group: 'value', label: 'Prova una strategia', to: '/strategie', Icon: FlaskConical, hint: 'Un modo di comprare, provato sui prezzi veri', words: 'strategia prova passato backtest comprare uscita set quando vendere illustration rare conviene aspettare' },
   { group: 'value', label: 'Obiettivi', to: '/obiettivi', Icon: Target, hint: 'Un traguardo e un piano mese per mese', words: 'obiettivo traguardo completare set piano budget mesi risparmio' },
   { group: 'value', label: 'Radar dell’hype', to: '/hype', Icon: Radio, hint: 'I Pokémon di cui si parla di più adesso', words: 'hype radar moda notizie wikipedia salita tendenza' },
   { group: 'value', label: 'I tuoi acquisti', to: '/acquisti', Icon: Receipt, hint: 'Paghi sopra o sotto il mercato, e dove', words: 'pagella acquisti comprato pagato fiera spesa affari' },

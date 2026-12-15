@@ -17448,3 +17448,55 @@ button.tw-row:hover {
 .rule-page p {
   margin: 0;
 }
+
+/* ---------- Prova una strategia ---------- */
+.strat-in {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.strat-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.strat-n {
+  white-space: nowrap;
+}
+.strat-bars {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.8rem;
+}
+.strat-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 8.6em) 1fr 3.4em;
+  gap: 10px;
+  align-items: center;
+}
+.strat-bars span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strat-bars i {
+  position: relative;
+  height: 12px;
+}
+.strat-bars em {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 3px;
+  background: #7fc49b;
+}
+.strat-bars em.down {
+  background: #ee9a86;
+}
+.strat-bars b {
+  text-align: right;
+  font-weight: 500;
+}

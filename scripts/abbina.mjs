@@ -87,6 +87,15 @@ const n = {}
 for (const s of Object.values(cat.sets)) for (const c of s.cards) (n[c[2]] ??= []).push(c[0])
 await writeFile(`${OUT}/abbina/nomi.json`, JSON.stringify({ at: new Date().toISOString().slice(0, 10), n, s: Object.fromEntries(all.map((s) => [s.id, s.name])) }))
 
+// uscite dei set con lo storico settimanale, per provare le strategie (lib/strategyCore.ts)
+try {
+  const { map } = JSON.parse(await readFile(`${OUT}/storico/indice.json`, 'utf8'))
+  const u = Object.fromEntries(Object.entries(map.rel).filter(([, d]) => d >= '2023-12-01'))
+  await writeFile(`${OUT}/abbina/uscite.json`, JSON.stringify({ at: new Date().toISOString().slice(0, 10), u, s: Object.fromEntries(all.filter((s) => u[s.id]).map((s) => [s.id, s.name])) }))
+} catch (e) {
+  console.log(`Uscite non scritte: ${e.message}`)
+}
+
 // ---------- 2. listino di stanotte ----------
 const byExp = new Map()
 const expOf = new Map()

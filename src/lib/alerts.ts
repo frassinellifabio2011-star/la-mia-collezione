@@ -77,6 +77,8 @@ export async function pushWatch() {
   const { listRules, pullRuleOff } = await import('./rules')
   await pullRuleOff().catch(() => undefined) // prima le spente da Telegram, poi mandiamo l'elenco
   const rules = await listRules()
+  const { watchedStrategies } = await import('./strategy')
+  const strats = await watchedStrategies()
   // quanti investimenti hai: il 1° del mese arriva l'avviso del piano del mese
   const inv = (await db.owned.filter((o) => !!o.inv && o.total > 0).count()) + (await db.uniques.filter((u) => !!u.inv).count())
   await saveMyDoc({
@@ -86,6 +88,7 @@ export async function pushWatch() {
     gr,
     push: getSub() ?? null,
     rules: JSON.stringify(rules),
+    strats: JSON.stringify(strats),
     prefs: getPrefs(),
     updatedAt: Date.now(),
   })
@@ -127,7 +130,7 @@ export async function pullPrices() {
 }
 
 /** All'apertura dell'app, al massimo due volte al giorno; silenzioso se Firebase non risponde */
-const WATCH_V = 7 // 7: le tue regole; 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese; 6: gradate
+const WATCH_V = 8 // 8: strategie; 7: le tue regole; 2: i desideri hanno anche numero e set, per il cacciatore di affari su eBay; 3: obiettivi di vendita; 4: sigillati; 5: piano del mese; 6: gradate
 export async function cloudSync(force = false) {
   if ((await getMeta<number>('watchV')) !== WATCH_V) force = true
   const last = (await getMeta<number>('cloudAt')) ?? 0

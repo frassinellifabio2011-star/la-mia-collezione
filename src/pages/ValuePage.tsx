@@ -1,7 +1,7 @@
 // Valore (nuova scheda della barra in basso): quanto vale la collezione, cosa succederà, investimenti,
 // piano del mese, Oracolo, occasioni e statistiche, tutto in un posto.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BellRing, BarChart3, ChevronRight, MessageCircleQuestion, Radar, ShoppingBag, Receipt, Radio, Target, GraduationCap, ChartNoAxesColumn } from 'lucide-react'
+import { FlaskConical, BellRing, BarChart3, ChevronRight, MessageCircleQuestion, Radar, ShoppingBag, Receipt, Radio, Target, GraduationCap, ChartNoAxesColumn } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { FutureChart } from '../components/FutureChart'
@@ -44,6 +44,7 @@ export function ValuePage() {
     { to: '/investimenti/occasioni', label: 'Occasioni del mese', sub: 'cosa comprare con il budget', Icon: ShoppingBag, group: 'decidere', pill: left != null ? euro(left) : undefined, tone: 'good' },
     { to: '/hype', label: 'Radar dell’hype', sub: 'i Pokémon di cui si parla di più adesso', Icon: Radio, group: 'decidere' },
     { to: '/regole', label: 'Le tue regole', sub: 'avvisi fatti da te', Icon: BellRing, group: 'decidere' },
+    { to: '/strategie', label: 'Prova una strategia', sub: 'un modo di comprare, provato sui prezzi veri', Icon: FlaskConical, group: 'decidere' },
     { to: '/obiettivi', label: 'Obiettivi', sub: 'un traguardo e un piano mese per mese', Icon: Target, group: 'decidere', start: true },
     { to: '/perche-valore', label: 'Perché è cambiato il valore', sub: 'carte nuove, mercato e le carte che si sono mosse', Icon: ChartNoAxesColumn, group: 'capire', start: true },
     { to: '/chiedi', label: 'Chiedi alla collezione', sub: 'quanto vale, cosa manca, le più care', Icon: MessageCircleQuestion, group: 'capire', start: true },
