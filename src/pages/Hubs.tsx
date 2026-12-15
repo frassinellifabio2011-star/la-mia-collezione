@@ -17,6 +17,7 @@ import { DEFAULT_FEES, planSale, PLATFORM_LABEL, type Platform } from '../lib/se
 import { euro, fitVariant, priceFor } from '../lib/value'
 import type { CardRec, SetRec, ShipmentRec } from '../db'
 import { useWishlist } from '../lib/wishlist'
+import { SmartMenu, type MenuGroup, type MenuItem } from '../components/SmartMenu'
 import { TopActions } from '../components/SectionNav'
 
 
@@ -225,6 +226,11 @@ function useSpare() {
   return { data, plan, cardOf, platform }
 }
 
+const TRADE_GROUPS: MenuGroup[] = [
+  { id: 'comprare', title: 'Comprare', Icon: ShoppingBag },
+  { id: 'vendere', title: 'Vendere e scambiare', Icon: ArrowLeftRight },
+]
+
 function PhoneTradeHub() {
   const wishes = useWishlist()
   const { data, plan, cardOf } = useSpare()
@@ -245,37 +251,32 @@ function PhoneTradeHub() {
     return pct >= 3 ? `+${pct}% in 30 g` : undefined
   }
   const budget = Number(localStorage.getItem('fair-budget')) || 0
-  const GROUPS: { title: string; rows: { to: string; label: string; sub: string; Icon: typeof Heart; pill?: string; tone?: string }[] }[] = [
+  const menu: MenuItem[] = [
     {
-      title: 'Comprare',
-      rows: [
-        {
-          to: '/liste?tab=desideri',
-          label: 'Desideri',
-          sub: wishes?.length ? `${wishes.length} ${wishes.length === 1 ? 'carta' : 'carte'} con il tuo prezzo` : 'con il tuo prezzo',
-          Icon: Heart,
-          pill: below ? `${below} sotto prezzo` : undefined,
-          tone: 'good',
-        },
-        { to: '/liste', label: 'Mancolista', sub: 'le carte che ti mancano nei set', Icon: ListChecks },
-        { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo prima di comprare', Icon: Tags },
-      ],
+      to: '/liste?tab=desideri',
+      label: 'Desideri',
+      sub: wishes?.length ? `${wishes.length} ${wishes.length === 1 ? 'carta' : 'carte'} con il tuo prezzo` : 'con il tuo prezzo',
+      Icon: Heart,
+      group: 'comprare',
+      start: true,
+      pill: below ? `${below} sotto prezzo` : undefined,
+      tone: 'good',
     },
+    { to: '/liste', label: 'Mancolista', sub: 'le carte che ti mancano nei set', Icon: ListChecks, group: 'comprare' },
+    { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo prima di comprare', Icon: Tags, group: 'comprare' },
+    { to: '/blocco', label: 'Valuta un blocco', sub: 'raccoglitore intero: quanto offro?', Icon: Grid3x3, group: 'comprare', start: true },
+    { to: '/liste?tab=doppie', label: 'Doppie', sub: spare ? `${spare.toLocaleString('it-IT')} da scambiare o vendere` : 'le carte che hai più volte', Icon: ArrowLeftRight, group: 'vendere' },
+    { to: '/vendi', label: 'Vendi le doppie', sub: 'prezzo consigliato e guadagno netto', Icon: Tags, group: 'vendere', start: true, pill: plan?.net ? euro(plan.net) : undefined },
+    { to: '/bilancia', label: 'Bilancia degli scambi', sub: 'lo scambio è equo?', Icon: Scale, group: 'vendere' },
     {
-      title: 'Vendere e scambiare',
-      rows: [
-        { to: '/liste?tab=doppie', label: 'Doppie', sub: spare ? `${spare.toLocaleString('it-IT')} da scambiare o vendere` : 'le carte che hai più volte', Icon: ArrowLeftRight },
-        { to: '/vendi', label: 'Vendi le doppie', sub: 'prezzo consigliato e guadagno netto', Icon: Tags, pill: plan?.net ? euro(plan.net) : undefined },
-        { to: '/bilancia', label: 'Bilancia degli scambi', sub: 'lo scambio è equo?', Icon: Scale },
-        {
-          to: '/spedizioni',
-          label: 'Spedizioni',
-          sub: 'pacchi in arrivo e in partenza',
-          Icon: Package,
-          pill: toShip ? `${toShip} da spedire` : incoming ? `${incoming} in arrivo` : undefined,
-          tone: 'wait',
-        },
-      ],
+      to: '/spedizioni',
+      label: 'Spedizioni',
+      sub: 'pacchi in arrivo e in partenza',
+      Icon: Package,
+      group: 'vendere',
+      start: true,
+      pill: toShip ? `${toShip} da spedire` : incoming ? `${incoming} in arrivo` : undefined,
+      tone: 'wait',
     },
   ]
   return (
@@ -339,26 +340,7 @@ function PhoneTradeHub() {
         </section>
       )}
 
-      {GROUPS.map((g, gi) => (
-        <section key={g.title} className="pg-sec" aria-label={g.title} style={{ '--d': 1 + gi } as CSSProperties}>
-          <div className="pg-sec-h">
-            <h2>{g.title}</h2>
-          </div>
-          <div className="lp">
-            {g.rows.map(({ to, label, sub, Icon, pill, tone }) => (
-              <Link key={to} to={to} className="lp-row">
-                <Icon />
-                <span className="lp-t">
-                  <b>{label}</b>
-                  <small>{sub}</small>
-                </span>
-                {pill && <span className={`pill ${tone ?? ''}`}>{pill}</span>}
-                <ChevronRight className="chev" />
-              </Link>
-            ))}
-          </div>
-        </section>
-      ))}
+      <SmartMenu page="mercato" items={menu} groups={TRADE_GROUPS} />
     </div>
   )
 }

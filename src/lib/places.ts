@@ -1,5 +1,6 @@
 // Le funzioni dell'app, per trovarle cercando (es. "spedizioni", "backup", "tema scuro")
 import {
+  RefreshCw,
   MessageCircleQuestion,
   Send,
   ArrowLeftRight,
@@ -84,6 +85,7 @@ export const PLACES: Place[] = [
   { group: 'coll', label: 'Illustratori', to: '/illustratori', Icon: Brush, hint: 'Cerca per artista', words: 'artista illustratore disegnatore' },
   { group: 'data', label: 'Riconoscimento', to: '/riconoscimento', Icon: ScanSearch, hint: 'Riconoscimento nuovo e foto imparate', words: 'riconoscimento foto modello imparate impronte disegno scarica' },
   { group: 'data', label: 'Copie di sicurezza', to: '/profilo#copie', Icon: History, hint: 'Ripristina la collezione', words: 'backup ripristina copia sicurezza' },
+  { group: 'data', label: 'Dati automatici', to: '/profilo#dati', Icon: RefreshCw, hint: 'Di quando sono prezzi, Oracolo e affari', words: 'dati aggiornati fermi vecchi prezzi notte automatici aggiornamento' },
   { group: 'data', label: 'Sincronizzazione', to: '/profilo', Icon: Cloud, hint: 'Telefono e PC con Google Drive', words: 'drive google sincronizza pc' },
   { group: 'data', label: 'Aspetto', to: '/profilo', Icon: Moon, hint: 'Chiaro, Spazio o automatico', words: 'tema scuro chiaro spazio notte colori' },
 ]

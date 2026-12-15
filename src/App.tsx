@@ -1,30 +1,23 @@
-import { AskHost } from './components/Ask'
-import { rememberPlace } from './lib/places'
 import { Store, House, Library, Plus, TrendingUp, WifiOff } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
+import { Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { HashRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { AddSheet } from './components/AddSheet'
 import { BrandMark, ToastHost, useWide } from './components/common'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { applyUpdateIfReady, isChunkError, reloadOnce } from './lib/update'
+import { applyUpdateIfReady } from './lib/update'
+import { lazyPart, whenIdle } from './lib/lazyPart'
 import { SidebarBottom, SidebarTop } from './components/Sidebar'
 import { useOnline } from './lib/install'
 import { LOCATIONS_LIST_ID, useLocations } from './lib/locations'
 import { Home } from './pages/Home'
 import { db } from './db'
 
-// le schermate meno usate si scaricano solo quando servono: l'app si apre prima.
-// Se il file di una schermata non si trova (succede dopo un aggiornamento), ricarichiamo
-// l'app una volta invece di lasciare lo schermo vuoto.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function page(load: () => Promise<{ default: ComponentType<any> }>) {
-  return lazy(() =>
-    load().catch((e) => {
-      if (isChunkError(e) && reloadOnce()) return new Promise<never>(() => {}) // la pagina si sta ricaricando
-      throw e
-    }),
-  )
-}
+// le schermate si scaricano solo quando servono: l'app si apre prima
+const page = lazyPart
+const loadAdd = () => import('./components/AddSheet').then((m) => ({ default: m.AddSheet }))
+const loadAsk = () => import('./components/Ask').then((m) => ({ default: m.AskHost }))
+const AddSheet = lazyPart(loadAdd)
+const AskHost = lazyPart(loadAsk)
+whenIdle(loadAdd)
 const BindersPage = page(() => import('./pages/BindersPage').then((m) => ({ default: m.BindersPage })))
 const ArtistPage = page(() => import('./pages/ArtistPage').then((m) => ({ default: m.ArtistPage })))
 const TradePage = page(() => import('./pages/TradePage').then((m) => ({ default: m.TradePage })))
@@ -95,7 +88,7 @@ const NAV: NavItem[] = [
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
   { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|asta|blocco|bilancia|fiera|vendi)/.test(p) },
-  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi)/.test(p) },
+  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi|perche-valore|allenatore|obiettivi|acquisti|hype)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -142,8 +135,11 @@ function Shell() {
   // nuova versione pronta? la carichiamo al cambio di pagina, così non resta mai a metà
   useEffect(() => {
     applyUpdateIfReady()
-    rememberPlace(location.pathname)
-  }, [location.pathname])
+    const path = location.pathname
+    const search = location.search
+    import('./lib/places').then((m) => m.rememberPlace(path)).catch(() => undefined)
+    import('./lib/menu').then((m) => m.countOpen(path, search)).catch(() => undefined)
+  }, [location.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState(false)
   const activeIdx = NAV.findIndex((n) => n.match(location.pathname))
   const active = activeIdx < 0 ? 0 : activeIdx
@@ -276,9 +272,11 @@ function Shell() {
           </ErrorBoundary>
         </div>
       </main>
-      {adding && <AddSheet onClose={() => setAdding(false)} />}
+      <Suspense fallback={null}>{adding && <AddSheet onClose={() => setAdding(false)} />}</Suspense>
       <ToastHost />
-      <AskHost />
+      <Suspense fallback={null}>
+        <AskHost />
+      </Suspense>
       <LocationsDatalist />
     </div>
   )

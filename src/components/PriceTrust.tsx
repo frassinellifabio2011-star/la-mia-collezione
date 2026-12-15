@@ -16,9 +16,9 @@ export function TrustBox({ card }: { card: CardRec }) {
   const t = trustOf(card, hist?.points)
   if (!t) return null
   return (
-    <details className={`pt-box ${t.level}`} open={t.level !== 'ok'}>
+    <details className={`trust-box ${t.level}`} open={t.level !== 'ok'}>
       <summary>
-        <span className={`pt-badge ${t.level}`}>
+        <span className={`trust-badge ${t.level}`}>
           <i />
           {TRUST_LABEL[t.level]}
         </span>
@@ -30,7 +30,7 @@ export function TrustBox({ card }: { card: CardRec }) {
         ))}
       </ul>
       {t.advice && (
-        <p className="pt-advice">
+        <p className="trust-advice">
           <b>Cosa fare:</b> {t.advice}
         </p>
       )}
@@ -41,5 +41,5 @@ export function TrustBox({ card }: { card: CardRec }) {
 export function TrustDot({ card }: { card: CardRec | undefined }) {
   const t = trustOf(card)
   if (!t || t.level === 'ok') return null
-  return <i className={`pt-dot ${t.level}`} title={`Prezzo ${TRUST_LABEL[t.level].toLowerCase()}`} aria-label={`prezzo ${TRUST_LABEL[t.level].toLowerCase()}`} role="img" />
+  return <i className={`trust-dot ${t.level}`} title={`Prezzo ${TRUST_LABEL[t.level].toLowerCase()}`} aria-label={`prezzo ${TRUST_LABEL[t.level].toLowerCase()}`} role="img" />
 }

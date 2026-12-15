@@ -6,6 +6,14 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   // percorsi relativi: l'app funziona sia in locale sia su GitHub Pages
   base: './',
+  build: {
+    rolldownOptions: {
+      output: {
+        // le librerie cambiano di rado: in un file a parte, così un aggiornamento dell'app non le riscarica
+        codeSplitting: { groups: [{ name: 'librerie', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler|dexie|dexie-react-hooks)[\\/]/ }] },
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({

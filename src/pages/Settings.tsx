@@ -10,6 +10,7 @@ import { refreshAllPrices } from '../lib/catalog'
 import { SyncSection } from '../components/SyncSection'
 import { SafetySection } from '../components/SafetySection'
 import { AlertsSection } from '../components/AlertsSection'
+import { DataSection } from '../components/DataSection'
 import { PROJECT_ID } from '../lib/sharedEan'
 import { isStandalone, promptInstall, useCanInstall } from '../lib/install'
 import { timeAgo } from '../lib/value'
@@ -37,7 +38,7 @@ export function Settings() {
   const { hash } = useLocation()
   // dalla ricerca "backup": dritti alle copie di sicurezza
   useEffect(() => {
-    if (hash === '#copie') setTimeout(() => document.getElementById('copie')?.scrollIntoView({ behavior: 'smooth' }), 300)
+    if (hash === '#copie' || hash === '#dati') setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 300)
   }, [hash])
   const storage = useLiveQuery(async () => {
     const est = await navigator.storage?.estimate?.()
@@ -197,6 +198,7 @@ export function Settings() {
             <ChevronRight className="chev" />
           </button>
         </div>
+        <DataSection />
         <h3 className="cond-off-h">Valore per condizioni</h3>
         <CondOffSection />
       </section>

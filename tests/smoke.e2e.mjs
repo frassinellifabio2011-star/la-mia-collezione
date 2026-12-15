@@ -428,6 +428,7 @@ await step('Etichette NFC: lettore, conteggio degli usi e scatola', async () => 
 
 await step('Navigazione: ogni funzione nella sua scheda, niente elenco lungo', async () => {
   await page.goto(BASE + '#/collezione')
+  await page.evaluate(() => localStorage.removeItem('menu-uso')) // le prove prima hanno aperto di tutto
   await expectVisible('.pg-sec-h h2:has-text("Organizza e scopri")')
   for (const t of ['Carte', 'Sigillati', 'Mazzi', 'Blu-ray', 'Unici']) await expectVisible(`.ch-kinds .chip:has-text("${t}")`)
   await expectVisible('.top-actions a[aria-label="Profilo e impostazioni"]')
@@ -441,7 +442,17 @@ await step('Navigazione: ogni funzione nella sua scheda, niente elenco lungo', a
   await page.click('.bottom-nav a:has-text("Valore")')
   await expectVisible('h1:has-text("Valore")')
   await expectVisible('.lp-row:has-text("Oracolo")')
+  await page.click('.sm-group button:has-text("Decidere")')
   await expectVisible('.lp-row:has-text("Occasioni del mese")')
+  // fisso una voce in alto: ci resta anche ricaricando
+  await page.click('.sm-choose')
+  await page.click('button[aria-label="Fissa Radar dell’hype in alto"]')
+  await expectVisible('.sm-pin.on')
+  await page.click('.sm-sheet button:has-text("Fatto")')
+  await page.waitForSelector('.sm-sheet', { state: 'detached' })
+  await page.reload()
+  await expectVisible('section[aria-label="Le tue"] .lp-row:has-text("Radar dell’hype")')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menu-valore.png`, fullPage: true })
   await expectVisible('.val-tile:has-text("Piano di")')
   await page.click('.bottom-nav button:has-text("Aggiungi"), .bottom-nav a:has-text("Aggiungi")')
   await expectVisible('.add-tile:has-text("Inserimento rapido")')
@@ -921,6 +932,40 @@ await step('Prezzi sicuri e perché è cambiato il valore', async () => {
   await expectVisible('.auc-hero:has-text("25,00")') // vendite del mese 30 meno 5 di spedizione
   await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['meta', 'cards', 'owned', 'prices'], 'readwrite'); for (const k of ['magic:fake-1', 'magic:fake-2', 'magic:fake-3']) { t.objectStore('cards').delete(k); t.objectStore('owned').delete(k); t.objectStore('prices').delete(k) } for (const k of ['qtylog', 'qtylast', 'qtylogStart']) t.objectStore('meta').delete(k); t.oncomplete = ok } }))
   await page.reload()
+})
+
+await step('Acquisto scritto al bot: si conferma e finisce negli acquisti', async () => {
+  const inbox = { arrayValue: { values: [{ mapValue: { fields: { id: { stringValue: 't:1' }, at: { integerValue: String(Date.now()) }, q: { stringValue: 'Zorbanix 7' }, buy: { mapValue: { fields: { p: { integerValue: '25' }, n: { integerValue: '2' }, w: { stringValue: 'fiera' } } } } } } }] } }
+  let dropped = false
+  await page.route('**/accounts:signUp**', (r) => r.fulfill({ json: { localId: 'prova', idToken: 'x', refreshToken: 'y', expiresIn: '3600' } }))
+  await page.route('**/documents/users/**', (r) => r.fulfill({ json: { fields: { tg: { mapValue: { fields: { chat: { integerValue: '1' } } } }, ...(dropped ? {} : { tgIn: inbox }) } } }))
+  await page.route('**/api/info', (r) => r.fulfill({ json: { ok: true, username: 'prova', ai: false } }))
+  await page.route('**/api/foto**', (r) => { dropped = true; return r.fulfill({ json: { ok: true } }) })
+  await page.route('**/api.tcgdex.net/v2/*/cards?name=**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api.scryfall.com/cards/search**', (r) => r.fulfill({ status: 404, json: {} }))
+  await page.evaluate(() => new Promise((ok) => { localStorage.setItem('cloudSession', JSON.stringify({ uid: 'prova', idToken: 'x', refreshToken: 'y', exp: Date.now() + 3600000 })); const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['cards', 'sets'], 'readwrite'); t.objectStore('sets').put({ key: 'magic:zzz', game: 'magic', id: 'zzz', name: 'Set di prova', total: 9 }); t.objectStore('cards').put({ key: 'magic:zzz-7', game: 'magic', setKey: 'magic:zzz', apiId: 'zzz-7', num: '7', idx: 0, name: 'Zorbanix', prices: { normal: 15 }, priceAt: Date.now() }); t.oncomplete = ok } }))
+  await page.reload()
+  await go('/telegram')
+  await expectVisible('.tg-arr:has-text("Zorbanix"):has-text("25,00"):has-text("2 copie"):has-text("Fiera")', 15000)
+  await page.click('.tg-arr button:has-text("Aggiungi")')
+  await page.waitForSelector('.tg-arr', { state: 'detached', timeout: 10000 })
+  const rec = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['meta', 'owned']); const a = t.objectStore('meta').getAll(), o = t.objectStore('owned').get('magic:zzz-7'); t.oncomplete = () => ok({ acq: a.result.filter((x) => String(x.key).startsWith('x:acq:')).map((x) => x.value.v).find((v) => v?.k === 'magic:zzz-7'), n: o.result?.total }) } }))
+  if (rec.acq?.p !== 25 || rec.acq?.n !== 2 || rec.acq?.w !== 'fiera' || rec.n !== 2) throw new Error('acquisto non segnato: ' + JSON.stringify(rec))
+  for (const u of ['**/accounts:signUp**', '**/documents/users/**', '**/api/info', '**/api/foto**', '**/api.tcgdex.net/v2/*/cards?name=**', '**/api.scryfall.com/cards/search**']) await page.unroute(u)
+  await page.evaluate(() => new Promise((ok) => { localStorage.removeItem('cloudSession'); localStorage.removeItem('tg-linked'); const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['cards', 'sets', 'owned', 'meta'], 'readwrite'); t.objectStore('cards').delete('magic:zzz-7'); t.objectStore('owned').delete('magic:zzz-7'); t.objectStore('sets').delete('magic:zzz'); const m = t.objectStore('meta'); const a = m.getAll(); a.onsuccess = () => { for (const x of a.result) if (String(x.key).startsWith('x:acq:') && x.value?.v?.k === 'magic:zzz-7') m.delete(x.key) }; t.oncomplete = ok } }))
+  await page.reload()
+})
+
+await step('Dati fermi: avviso in Home e date nel Profilo; voce Valore accesa', async () => {
+  await page.evaluate(() => localStorage.setItem('stato-dati', JSON.stringify({ got: Date.now(), at: { prezzi: Date.now() - 6 * 86400000, hype: Date.now() } })))
+  await go('/valore')
+  await go('/')
+  await expectVisible('.alert:has-text("Prezzi delle tue carte: dati fermi da 6 giorni")')
+  await page.click('.alert:has-text("dati fermi")')
+  await expectVisible('#dati .lp-row:has-text("Prezzi delle tue carte"):has-text("6 giorni fa")')
+  await page.evaluate(() => localStorage.removeItem('stato-dati'))
+  await go('/allenatore')
+  await expectVisible('.nav-item.active:has-text("Valore")')
 })
 
 await step('Nessun errore JavaScript', async () => {

@@ -180,6 +180,8 @@ for (const c of [...list].sort((a, b) => a.a.localeCompare(b.a, 'en', { numeric:
   else if (t.usd) todayPrice.set(c.k, { p: Math.round(t.usd * rate * 100) / 100 })
 }
 console.log(`Prezzi trovati: ${todayPrice.size}`)
+// data per il controllo «i dati sono freschi?»: solo se i prezzi sono arrivati davvero
+if (todayPrice.size >= list.length / 2) await fs.collection('prices').doc('_stato').set({ prezzi: Date.now() }, { merge: true })
 
 // storico: aggiunge il punto di oggi
 const history = new Map()

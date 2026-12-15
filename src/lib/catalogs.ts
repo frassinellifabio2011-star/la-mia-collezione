@@ -4,7 +4,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMeta, setMeta, type SetRec } from '../db'
 import { createCustomSet, parseChecklist } from './catalog'
-import { applyChecklist, type ChecklistEntry } from './checklistFile'
+import type { ChecklistEntry } from './checklistFile'
 
 export interface CatalogSet {
   id: string
@@ -128,7 +128,7 @@ export async function addFromCatalog(cs: CatalogSet, opts: { count?: number; che
   const key = await createCustomSet({ name: cs.name, publisher: 'Tomodachi Press', entries })
   await db.sets.update(key, { catalogId: cs.id, serieName: cs.series })
   // dal file: anche rarità e carte che hai
-  if (opts.file) await applyChecklist(key, opts.file.entries, { owned: opts.file.hasOwned })
+  if (opts.file) await (await import('./checklistFile')).applyChecklist(key, opts.file.entries, { owned: opts.file.hasOwned })
   return key
 }
 

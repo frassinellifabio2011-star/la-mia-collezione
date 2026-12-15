@@ -10,10 +10,10 @@ const today = () => new Date().toLocaleDateString('sv-SE')
 const r2 = (x: number) => Math.round(x * 100) / 100
 
 /** Segna un acquisto: lo salva col prezzo di mercato di oggi e lo aggiunge al "pagata in totale" della carta */
-export async function addPurchase(card: CardRec, paid: number, where: Where, n = 1) {
+export async function addPurchase(card: CardRec, paid: number, where: Where, n = 1, day = today()) {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   const m = priceFor(card)
-  const rec: Purchase = { id, k: card.key, n, p: r2(paid), w: where, d: today(), ...(m && m > 0 ? { m: r2(m) } : {}) }
+  const rec: Purchase = { id, k: card.key, n, p: r2(paid), w: where, d: day, ...(m && m > 0 ? { m: r2(m) } : {}) }
   await putExtra(PREFIX + id, rec)
   const owned = await db.owned.get(card.key)
   await updateOwnedInfo(card, { paid: r2((owned?.paid ?? 0) + paid) })

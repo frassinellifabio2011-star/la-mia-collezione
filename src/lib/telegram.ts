@@ -1,6 +1,7 @@
 // Bot di Telegram (idea 62), lato app: collegamento con un codice, cosa può fare il bot, foto in arrivo.
 // Il servizio del bot è in servizi/bot (Vercel); qui si parla con Firebase (il documento di questo telefono) e con il bot.
 import { BOT_URL } from './ask'
+import type { Where } from './purchasesCore'
 import { readMyDoc, saveMyDoc, saveMyFields, session } from './cloud'
 
 export interface TgOpt {
@@ -11,13 +12,21 @@ export interface TgOpt {
 }
 export const DEFAULT_OPT: TgOpt = { foto: true, domande: true, avvisi: true, settimana: false }
 
+/** Arrivata dal bot: una foto, oppure un acquisto scritto a parole (q = nome della carta) */
+export interface TgItem {
+  id: string
+  at: number
+  q?: string
+  buy?: { p: number; n: number; w?: Where }
+}
+
 export interface TgState {
   linked: boolean
   code?: string
   exp?: number
   opt: TgOpt
   ai: boolean
-  inbox: { id: string; at: number }[]
+  inbox: TgItem[]
 }
 
 const LINKED = 'tg-linked'

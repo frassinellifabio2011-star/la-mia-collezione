@@ -51,6 +51,7 @@ if (!tokRes.ok) {
 }
 const token = (await tokRes.json()).access_token
 
+let failed = 0
 async function search(q, lim, floor) {
   const filter = [`price:[${floor ? floor.toFixed(2) : ''}..${lim.toFixed(2)}]`, 'priceCurrency:EUR', 'buyingOptions:{FIXED_PRICE|AUCTION}', 'deliveryCountry:IT'].join(',')
   const url = `https://api.ebay.com/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&category_ids=${SINGLE_CARDS}&filter=${encodeURIComponent(filter)}&sort=price&limit=50`
@@ -59,6 +60,7 @@ async function search(q, lim, floor) {
   })
   if (!r.ok) {
     console.log(`  ricerca "${q}" non riuscita (${r.status})`)
+    failed++
     return []
   }
   return (await r.json()).itemSummaries ?? []
@@ -160,6 +162,8 @@ for (const c of [...wanted.values()].slice(0, MAX_CARDS)) {
   if (best.length) found.set(c.k, best)
 }
 console.log(`Carte cercate: ${searched}, con affari: ${found.size}`)
+// data per il controllo «i dati sono freschi?»
+if (!searched || failed < searched) await fs.collection('prices').doc('_stato').set({ affari: Date.now() }, { merge: true })
 
 // ---------- 4. salva e avvisa ----------
 let notified = 0

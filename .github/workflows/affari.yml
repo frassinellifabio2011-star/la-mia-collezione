@@ -35,3 +35,11 @@ jobs:
           EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
           PROVA: ${{ inputs.prova }}
         run: node scripts/ebay-deals.mjs
+      - name: I dati automatici sono freschi?
+        if: ${{ !cancelled() && !inputs.prova }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: node --experimental-strip-types --no-warnings scripts/guardia.mjs

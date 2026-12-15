@@ -72,6 +72,10 @@ jobs:
         env:
           OUT: dati
         run: node scripts/cameo.mjs || echo "Elenco cameo oggi non aggiornato"
+      - name: Date dei dati (per accorgersi se qualcosa si ferma)
+        env:
+          OUT: dati
+        run: node scripts/stato.mjs || echo "Stato dei dati non scritto"
       - name: Salva nel ramo dati
         run: |
           cd dati

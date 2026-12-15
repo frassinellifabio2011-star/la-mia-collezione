@@ -16903,7 +16903,7 @@ button.tw-row:hover {
   color: var(--danger);
 }
 .blk-gold {
-  color: #8a6200;
+  color: var(--gold);
 }
 .blk-busy {
   display: flex;
@@ -16995,7 +16995,7 @@ button.tw-row:hover {
   min-width: 0;
 }
 .blk-have {
-  color: #8a6200;
+  color: var(--gold);
 }
 .blk-p {
   font-variant-numeric: tabular-nums;
@@ -17128,7 +17128,7 @@ button.tw-row:hover {
   color: var(--danger);
 }
 .vw-amt.add {
-  color: #8a6200;
+  color: var(--gold);
 }
 .vw-link {
   font-size: 0.82rem;
@@ -17138,13 +17138,13 @@ button.tw-row:hover {
 }
 
 /* Quanto è sicuro il prezzo */
-.pt-box {
+.trust-box {
   margin-top: 10px;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 8px 12px;
 }
-.pt-box summary {
+.trust-box summary {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -17152,10 +17152,10 @@ button.tw-row:hover {
   list-style: none;
   min-height: 32px;
 }
-.pt-box summary::-webkit-details-marker {
+.trust-box summary::-webkit-details-marker {
   display: none;
 }
-.pt-badge {
+.trust-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -17164,46 +17164,136 @@ button.tw-row:hover {
   font-size: 0.8rem;
   font-weight: 600;
 }
-.pt-badge i,
-.pt-dot {
+.trust-badge i,
+.trust-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   display: inline-block;
   background: currentColor;
 }
-.pt-badge.ok {
-  background: #e3f2e9;
-  color: #1f7a4d;
+.trust-badge.ok {
+  background: var(--good-bg);
+  color: var(--good);
 }
-.pt-badge.check {
-  background: #fbf0d6;
-  color: #8a6200;
+.trust-badge.check {
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  color: var(--gold);
 }
-.pt-badge.weak {
-  background: #f8e4e0;
-  color: #b4432f;
+.trust-badge.weak {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
 }
-.pt-box ul {
+.trust-box ul {
   margin: 8px 0 0;
   padding-left: 18px;
   font-size: 0.86rem;
   line-height: 1.45;
 }
-.pt-advice {
+.trust-advice {
   margin: 8px 0 2px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
   font-size: 0.86rem;
   line-height: 1.45;
 }
-.pt-dot {
+.trust-dot {
   margin-left: 6px;
   vertical-align: middle;
 }
-.pt-dot.check {
-  color: #c79a1c;
+.trust-dot.check {
+  color: var(--gold);
 }
-.pt-dot.weak {
-  color: #b4432f;
+.trust-dot.weak {
+  color: var(--danger);
+}
+.tg-arr-t .tg-buy b {
+  display: inline;
+  color: var(--gold);
+}
+.data-age {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.data-age.late {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Menu corti: «Le tue» e «Tutto il resto» */
+.sm-choose {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  margin: -14px 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sm-choose svg {
+  width: 14px;
+  height: 14px;
+}
+.sm-group + .sm-group {
+  border-top: 1px solid var(--line-soft);
+}
+.sm-group > .lp-row .chev {
+  transition: transform 0.25s var(--ease);
+}
+.sm-group.open > .lp-row .chev {
+  transform: rotate(180deg);
+}
+.sm-sub {
+  padding-left: 34px;
+  border-top: 1px solid var(--line-soft);
+  animation: sm-open 0.28s var(--ease);
+}
+@keyframes sm-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.sm-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sm-sheet h2,
+.sm-sheet p {
+  margin: 0;
+}
+.sm-pin {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px -6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.sm-pin svg {
+  width: 18px;
+  height: 18px;
+}
+.sm-pin.on {
+  color: var(--gold);
+}
+.sm-pin.on svg {
+  fill: currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-sub {
+    animation: none;
+  }
 }

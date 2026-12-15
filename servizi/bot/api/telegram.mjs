@@ -1,9 +1,11 @@
 // Il bot di Telegram (idea 62). Telegram manda qui ogni messaggio; rispondiamo con le API di Telegram.
 // - un codice "1234-AB" creato nell'app in Profilo › Telegram collega la chat al telefono
 // - una foto finisce in coda: l'app la riconosce alla prossima apertura (la collezione vive sul telefono)
+// - «comprato Charizard 199 a 25€ in fiera» (o una foto con «25€ fiera»): in coda con il prezzo, l'app lo segna negli acquisti
 // - una domanda: risposta dalla fotografia della collezione che l'app carica (campo "ask"), come in Chiedi
 // Salviamo solo l'id della chat e gli id delle foto (cancellati dopo 7 giorni o quando l'app le ha prese).
 import { FieldValue } from 'firebase-admin/firestore'
+import { isBuy, parseBuy } from './_buy.mjs'
 import { aiContext, answer } from './_core.mjs'
 import { db, gemini, hookSecret, json, tg } from './_fb.mjs'
 
@@ -17,6 +19,18 @@ const html = (t) =>
     .replace(/>/g, '&gt;')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
 const eur = (n) => `${n.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+
+const WHERE = { fiera: 'in fiera', negozio: 'in negozio', cardmarket: 'su Cardmarket', online: 'online', scambio: 'con uno scambio' }
+const buyText = (b) => `${b.n > 1 ? `${b.n} copie, ` : ''}${eur(b.p)}${b.w ? ` ${WHERE[b.w]}` : ''}`
+
+/** Mette in coda una foto o un acquisto scritto: l'app li mostra da confermare */
+async function enqueue(user, item) {
+  const now = Date.now()
+  const queue = (user.get('tgIn') ?? []).filter((x) => now - x.at < 7 * DAY && x.id !== item.id).slice(-29)
+  queue.push({ ...item, at: now })
+  await user.ref.update({ tgIn: queue })
+  return queue.length
+}
 
 async function userOfChat(chat) {
   const q = await db().collection('users').where('tg.chat', '==', chat).limit(1).get()
@@ -64,7 +78,7 @@ async function handle(request) {
     const old = await userOfChat(chat)
     if (old && old.id !== doc.id) await old.ref.update({ 'tg.chat': FieldValue.delete() })
     await doc.ref.update({ 'tg.chat': chat, 'tg.code': FieldValue.delete(), 'tg.exp': FieldValue.delete(), 'tg.linkedAt': Date.now() })
-    await say(chat, '<b>Collegato!</b> Ora puoi:\n• mandarmi la foto di una carta (una per foto): la trovi nell’app da confermare\n• chiedermi cose come «quanto vale il mio Charizard?» o «cosa mi manca di 151?»\n• ricevere qui gli avvisi, se li hai accesi nell’app.\n\nPer scollegarmi scrivi /stop.')
+    await say(chat, '<b>Collegato!</b> Ora puoi:\n• mandarmi la foto di una carta (una per foto): la trovi nell’app da confermare\n• scrivermi un acquisto: «comprato Charizard 199 a 25€ in fiera»\n• chiedermi cose come «quanto vale il mio Charizard?» o «cosa mi manca di 151?»\n• ricevere qui gli avvisi, se li hai accesi nell’app.\n\nPer scollegarmi scrivi /stop.')
     return json({ ok: true })
   }
 
@@ -93,15 +107,28 @@ async function handle(request) {
       await say(chat, 'Le foto sono spente: puoi accenderle nell’app, in Profilo › Telegram.')
       return json({ ok: true })
     }
-    const now = Date.now()
-    const queue = (user.get('tgIn') ?? []).filter((x) => now - x.at < 7 * DAY).slice(-29)
-    queue.push({ id: photo.file_id, at: now })
-    await user.ref.update({ tgIn: queue })
-    await say(chat, `Foto ricevuta (${queue.length} in attesa). La trovi nell’app, in Home, da confermare: la riconosce il telefono.`)
+    // didascalia con il prezzo («25€ fiera»): è un acquisto
+    const b = text ? parseBuy(text, true) : undefined
+    const buy = b?.p ? { p: b.p, n: b.n, ...(b.w ? { w: b.w } : {}) } : undefined
+    const waiting = await enqueue(user, { id: photo.file_id, ...(buy ? { buy } : {}) })
+    await say(chat, `Foto ricevuta${buy ? ` con l’acquisto: <b>${buyText(buy)}</b>` : ''} (${waiting} in attesa). La trovi nell’app, in Home, da confermare: la riconosce il telefono.`)
     return json({ ok: true })
   }
 
   if (!text) return json({ ok: true })
+
+  // acquisto scritto a parole: lo cerca e lo conferma l'app
+  if (isBuy(text)) {
+    const b = parseBuy(text)
+    if (!b?.q || !b.p) {
+      await say(chat, 'Per segnare un acquisto scrivimi carta e prezzo, per esempio:\n«comprato Charizard 199 a 25€ in fiera»\n\nOppure mandami la foto della carta con scritto «25€ fiera».')
+      return json({ ok: true })
+    }
+    const waiting = await enqueue(user, { id: `t:${m.message_id}`, q: b.q, buy: { p: b.p, n: b.n, ...(b.w ? { w: b.w } : {}) } })
+    await say(chat, `Segnato: <b>${html(b.q)}</b>, ${buyText(b)} (${waiting} in attesa). Aprendo l’app lo trovi in Home: confermi la carta giusta e finisce nei tuoi acquisti.`)
+    return json({ ok: true })
+  }
+
   if (opt.domande === false) {
     await say(chat, 'Le domande sono spente: puoi accenderle nell’app, in Profilo › Telegram.')
     return json({ ok: true })

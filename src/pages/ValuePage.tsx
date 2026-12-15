@@ -1,10 +1,11 @@
 // Valore (nuova scheda della barra in basso): quanto vale la collezione, cosa succederà, investimenti,
 // piano del mese, Oracolo, occasioni e statistiche, tutto in un posto.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BarChart3, CalendarCheck, ChevronRight, MessageCircleQuestion, Radar, ShoppingBag, TrendingUp, Receipt, Radio, Target, GraduationCap, ChartNoAxesColumn } from 'lucide-react'
+import { BarChart3, ChevronRight, MessageCircleQuestion, Radar, ShoppingBag, Receipt, Radio, Target, GraduationCap, ChartNoAxesColumn } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { FutureChart } from '../components/FutureChart'
+import { SmartMenu, type MenuGroup, type MenuItem } from '../components/SmartMenu'
 import { TopActions } from '../components/SectionNav'
 import { forecast } from '../lib/futureCore'
 import { getInvPrefs, loadHoldings, loadSales, summarize, type InvPrefs } from '../lib/invest'
@@ -15,6 +16,11 @@ import { useSolo } from '../lib/solo'
 import { euro } from '../lib/value'
 
 const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
+
+const GROUPS: MenuGroup[] = [
+  { id: 'decidere', title: 'Decidere', Icon: ShoppingBag },
+  { id: 'capire', title: 'Capire', Icon: BarChart3 },
+]
 
 export function ValuePage() {
   const items = useFutureItems()
@@ -32,6 +38,18 @@ export function ValuePage() {
   const left = prefs?.budget != null && inv ? Math.max(0, prefs.budget - inv.s.spentMonth) : undefined
   const planTodo = inv?.plan ? inv.plan.sell.length + inv.plan.buy.length : undefined
   const month = MONTHS[new Date().getMonth()]
+
+  const menu: MenuItem[] = [
+    { to: '/oracolo', label: 'Oracolo', sub: 'compra adesso o aspetta? carte e sigillati', Icon: Radar, group: 'decidere', start: true },
+    { to: '/investimenti/occasioni', label: 'Occasioni del mese', sub: 'cosa comprare con il budget', Icon: ShoppingBag, group: 'decidere', pill: left != null ? euro(left) : undefined, tone: 'good' },
+    { to: '/hype', label: 'Radar dell’hype', sub: 'i Pokémon di cui si parla di più adesso', Icon: Radio, group: 'decidere' },
+    { to: '/obiettivi', label: 'Obiettivi', sub: 'un traguardo e un piano mese per mese', Icon: Target, group: 'decidere', start: true },
+    { to: '/perche-valore', label: 'Perché è cambiato il valore', sub: 'carte nuove, mercato e le carte che si sono mosse', Icon: ChartNoAxesColumn, group: 'capire', start: true },
+    { to: '/chiedi', label: 'Chiedi alla collezione', sub: 'quanto vale, cosa manca, le più care', Icon: MessageCircleQuestion, group: 'capire', start: true },
+    { to: '/statistiche', label: 'Statistiche', sub: 'andamento, carte in salita e in discesa', Icon: BarChart3, group: 'capire' },
+    { to: '/acquisti', label: 'I tuoi acquisti', sub: 'paghi sopra o sotto il mercato? e dove', Icon: Receipt, group: 'capire' },
+    { to: '/allenatore', label: 'Il tuo allenatore', sub: 'le abitudini che ti costano, e cosa fare', Icon: GraduationCap, group: 'capire' },
+  ]
 
   return (
     <div className="page-pad narrow-page value-page">
@@ -90,97 +108,7 @@ export function ValuePage() {
         </Link>
       </div>
 
-      <div className="lp" style={{ '--d': 3 } as CSSProperties}>
-        <Link to="/chiedi" className="lp-row">
-          <MessageCircleQuestion />
-          <span className="lp-t">
-            <b>Chiedi alla collezione</b>
-            <small>quanto vale, cosa manca, le più care</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/oracolo" className="lp-row">
-          <Radar />
-          <span className="lp-t">
-            <b>Oracolo</b>
-            <small>compra adesso o aspetta? carte e sigillati</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/investimenti/occasioni" className="lp-row">
-          <ShoppingBag />
-          <span className="lp-t">
-            <b>Occasioni del mese</b>
-            <small>cosa comprare con il budget</small>
-          </span>
-          {left != null && <span className="pill good">{euro(left)}</span>}
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/piano" className="lp-row">
-          <CalendarCheck />
-          <span className="lp-t">
-            <b>Piano del mese</b>
-            <small>cosa vendere, comprare e tenere</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/perche-valore" className="lp-row">
-          <ChartNoAxesColumn />
-          <span className="lp-t">
-            <b>Perché è cambiato il valore</b>
-            <small>carte nuove, mercato e le carte che si sono mosse</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/allenatore" className="lp-row">
-          <GraduationCap />
-          <span className="lp-t">
-            <b>Il tuo allenatore</b>
-            <small>le abitudini che ti costano, e cosa fare</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/obiettivi" className="lp-row">
-          <Target />
-          <span className="lp-t">
-            <b>Obiettivi</b>
-            <small>un traguardo e un piano mese per mese</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/investimenti" className="lp-row">
-          <TrendingUp />
-          <span className="lp-t">
-            <b>Investimenti</b>
-            <small>quanto valgono e quanto guadagni</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/hype" className="lp-row">
-          <Radio />
-          <span className="lp-t">
-            <b>Radar dell’hype</b>
-            <small>i Pokémon di cui si parla di più adesso</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/acquisti" className="lp-row">
-          <Receipt />
-          <span className="lp-t">
-            <b>I tuoi acquisti</b>
-            <small>paghi sopra o sotto il mercato? e dove</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-        <Link to="/statistiche" className="lp-row">
-          <BarChart3 />
-          <span className="lp-t">
-            <b>Statistiche</b>
-            <small>andamento, carte in salita e in discesa</small>
-          </span>
-          <ChevronRight className="chev" />
-        </Link>
-      </div>
+      <SmartMenu page="valore" items={menu} groups={GROUPS} />
     </div>
   )
 }

@@ -14,7 +14,7 @@ import { InvestBox } from './InvestBox'
 import { Photo } from './Photo'
 import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
-import { BinderSpot } from './CardSheet'
+import { BinderSpot } from './CardSheetView'
 
 /** Scheda di un pezzo unico, con le foto da sfogliare */
 export function UniqueSheet({ uniqueKey, onClose, onNav, docked }: { uniqueKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void; docked?: boolean }) {
