@@ -12346,6 +12346,17 @@ button.lp-row:active {
   }
 }
 /* Intestazione comune con pulsanti a destra */
+/* il selettore Per set / Tabella resta una riga con due pulsanti */
+.pg-head > .segmented {
+  flex: none;
+  display: inline-grid;
+  flex-direction: unset;
+  gap: 0;
+}
+/* su PC la tabella usa tutta la larghezza, non quella del telefono */
+.cards-page.is-table {
+  max-width: 1280px;
+}
 .pg-head > .pg-head-actions {
   flex: none;
   flex-direction: row;

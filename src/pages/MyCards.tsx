@@ -44,7 +44,7 @@ export function MyCards() {
     sort === 'recenti' ? y.updatedAt - x.updatedAt : sort === 'valore' ? y.value - x.value : y.unique / (y.set.total || 1) - x.unique / (x.set.total || 1)
 
   return (
-    <div className="page-pad narrow-page cards-page">
+    <div className={`page-pad narrow-page cards-page${wide && view === 'tabella' ? ' is-table' : ''}`}>
       <header className="pg-head">
         <Link to="/collezione" className="pg-back" aria-label="Torna a Collezione">
           <ChevronLeft />
