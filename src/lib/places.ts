@@ -31,7 +31,7 @@ import { FlaskConical, BellRing,
   TrendingUp,
   CalendarCheck,
   Telescope,
-  Gem, Receipt, Radio, Target, GraduationCap, Grid3x3, ChartNoAxesColumn } from 'lucide-react'
+  Gem, Receipt, Radio, Target, GraduationCap, Grid3x3, ChartNoAxesColumn, LayoutGrid } from 'lucide-react'
 import { parseQuery, scoreText } from './fuzzy'
 
 export type PlaceGroup = 'add' | 'coll' | 'buy' | 'sell' | 'value' | 'data'
@@ -71,6 +71,7 @@ export const PLACES: Place[] = [
   { group: 'value', label: 'I tuoi acquisti', to: '/acquisti', Icon: Receipt, hint: 'Paghi sopra o sotto il mercato, e dove', words: 'pagella acquisti comprato pagato fiera spesa affari' },
   { group: 'value', label: 'Statistiche', to: '/statistiche', Icon: BarChart3, hint: 'Valore nel tempo e carte in salita', words: 'grafico valore andamento salita' },
   { group: 'value', label: 'Investimenti', to: '/investimenti', Icon: TrendingUp, hint: 'Quanto valgono e quanto guadagni', words: 'investire investimento guadagno rivendere budget obiettivo' },
+  { group: 'data', label: 'Widget', to: '/widget', Icon: LayoutGrid, hint: 'Valore, avvisi e pulsanti sulla Home di Android', words: 'widget home schermata android icona pulsanti valore' },
   { group: 'data', label: 'Telegram', to: '/telegram', Icon: Send, hint: 'Il tuo bot: foto, domande e avvisi in chat', words: 'telegram bot chat foto domande avvisi messaggi' },
   { group: 'value', label: 'Chiedi alla collezione', to: '/chiedi', Icon: MessageCircleQuestion, hint: 'Fai una domanda: quanto vale, cosa manca, le più care', words: 'chiedi domanda domande quanto vale manca mancano più care quante' },
   { group: 'value', label: 'Futuro della collezione', to: '/futuro', Icon: Telescope, hint: 'Quanto potrebbe valere tra 3, 6 o 12 mesi', words: 'futuro previsione valore mesi crescita' },

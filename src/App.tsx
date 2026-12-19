@@ -73,6 +73,7 @@ const TradeHub = page(() => import('./pages/Hubs').then((m) => ({ default: m.Tra
 const ValuePage = page(() => import('./pages/ValuePage').then((m) => ({ default: m.ValuePage })))
 const FuturePage = page(() => import('./pages/FuturePage').then((m) => ({ default: m.FuturePage })))
 const TelegramPage = page(() => import('./pages/TelegramPage').then((m) => ({ default: m.TelegramPage })))
+const WidgetPage = page(() => import('./pages/WidgetPage').then((m) => ({ default: m.WidgetPage })))
 const AskPage = page(() => import('./pages/AskPage').then((m) => ({ default: m.AskPage })))
 const PlanPage = page(() => import('./pages/PlanPage').then((m) => ({ default: m.PlanPage })))
 const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
@@ -228,6 +229,7 @@ function Shell() {
               <Route path="/futuro" element={<FuturePage />} />
               <Route path="/chiedi" element={<AskPage />} />
               <Route path="/telegram" element={<TelegramPage />} />
+              <Route path="/widget" element={<WidgetPage />} />
               <Route path="/piano" element={<PlanPage />} />
               <Route path="/statistiche" element={<StatsPage />} />
               <Route path="/acquisti" element={<PurchasesPage />} />

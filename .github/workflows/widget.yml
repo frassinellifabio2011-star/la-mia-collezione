@@ -1,0 +1,43 @@
+# Costruisce l'app del widget per Android e la mette nella pagina "widget" dei rilasci di GitHub.
+# L'app (Profilo › Widget) la scarica da lì: .../releases/download/widget/la-mia-collezione-widget.apk
+name: Widget Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android-widget/**', '.github/workflows/widget.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Chiave per firmare
+        env:
+          KS: ${{ secrets.WIDGET_KEYSTORE }}
+        run: |
+          if [ -z "$KS" ]; then echo "Manca il segreto WIDGET_KEYSTORE"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/widget.p12"
+          echo "WIDGET_KEYSTORE_FILE=$RUNNER_TEMP/widget.p12" >> "$GITHUB_ENV"
+      - name: Costruisci
+        env:
+          WIDGET_KEY_PASS: ${{ secrets.WIDGET_KEY_PASS }}
+        run: gradle -p android-widget assembleRelease --no-daemon
+      - name: Metti nei rilasci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android-widget/app/build/outputs/apk/release/app-release.apk la-mia-collezione-widget.apk
+          gh release view widget >/dev/null 2>&1 || gh release create widget --title "Widget Android" --notes "L'app del widget per la Home di Android. Si installa da La Mia Collezione › Profilo › Widget."
+          gh release upload widget la-mia-collezione-widget.apk --clobber

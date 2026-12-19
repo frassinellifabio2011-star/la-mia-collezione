@@ -60,8 +60,9 @@ export async function unlink() {
 }
 
 /** Il riassunto della collezione per le domande al bot (solo se il bot è collegato e le domande sono accese) */
-export async function uploadAsk() {
-  if (!tgLinkedHere()) return
+export async function uploadAsk(force = false) {
+  // serve anche al widget della Home: stessa fotografia della collezione
+  if (!force && !tgLinkedHere() && !localStorage.getItem('widget-key')) return
   const { buildAdvice, buildSnap } = await import('./ask')
   const [snap, advice] = await Promise.all([buildSnap(), buildAdvice().catch(() => undefined)])
   snap.advice = advice

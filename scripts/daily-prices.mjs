@@ -39,7 +39,7 @@ const TG = process.env.TELEGRAM_BOT_TOKEN || ''
 /** Il bot di Telegram è collegato e gli avvisi in chat sono accesi */
 const tgOn = (u) => !!(TG && u.tg?.chat && u.tg?.opt?.avvisi !== false)
 /** Si può avvisare: notifiche del telefono o chat di Telegram */
-const reach = (u) => !!u.push || tgOn(u)
+const reach = (u) => !!u.push || tgOn(u) || !!u.widget?.key // anche il widget della Home mostra gli avvisi
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 async function sendTg(u, msg) {
@@ -449,6 +449,33 @@ async function stratMsgs(u, sent) {
   return msgs
 }
 
+/** Valore della collezione per il widget: la fotografia mandata dall'app, con i prezzi di oggi al posto di quelli di allora */
+function widgetData(u, msgs) {
+  const snap = JSON.parse(u.askJson ?? 'null')
+  const prev = u.wData ?? {}
+  const now = Date.now()
+  let v = snap?.total
+  let n = 0
+  if (snap?.cards) {
+    const snapDay = new Date(snap.at).toLocaleDateString('sv-SE')
+    for (const c of snap.cards) {
+      n += c.n
+      const t = todayPrice.get(c.k)
+      const then = history.get(c.k)?.points.filter((x) => x.d <= snapDay).at(-1)?.p
+      // prezzo che non si è mosso, o carta senza storico: resta il valore di allora
+      if (t && then > 0 && c.p > 0) v += c.n * c.p * (t.p / then - 1)
+    }
+  }
+  const hist = (prev.hist ?? []).filter((x) => x.d !== today)
+  if (v != null) hist.push({ d: today, v: Math.round(v * 100) / 100 })
+  const last30 = hist.slice(-30)
+  const yesterday = last30.length > 1 ? last30.at(-2).v : undefined
+  const fresh = msgs.map((m) => ({ t: m.title, b: m.body, u: m.url ?? null, tag: m.tag ?? null, at: now }))
+  // avvisi: i nuovi prima, quelli vecchi restano 3 giorni
+  const alerts = [...fresh, ...(prev.alerts ?? []).filter((a) => now - a.at < 3 * DAY)].slice(0, 3)
+  return { v: v != null ? Math.round(v * 100) / 100 : null, d: v != null && yesterday != null ? Math.round((v - yesterday) * 100) / 100 : null, n, lg: snap?.lg ?? null, hist: last30, alerts, at: now, snapAt: snap?.at ?? null }
+}
+
 let sentTotal = 0
 for (const u of users) {
   const sent = { ...(u.sent ?? {}) }
@@ -603,6 +630,15 @@ for (const u of users) {
       msgs.push(...(await ruleMsgs(u, sent, ruleNow)))
     } catch (e) {
       console.log(`  regole non controllate: ${e.message}`)
+    }
+  }
+
+  // widget della Home: valore con i prezzi di oggi e gli ultimi avvisi (li legge servizi/bot/api/widget.mjs)
+  if (u.widget?.key) {
+    try {
+      await u.ref.update({ wData: widgetData(u, msgs) })
+    } catch (e) {
+      console.log(`  widget non aggiornato: ${e.message}`)
     }
   }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">La Mia Collezione · Widget</string>
+    <string name="w_small">Valore della collezione</string>
+    <string name="w_medium">Valore e pulsanti</string>
+    <string name="w_large">Valore, avvisi e pulsanti</string>
+    <string name="d_small">Il valore e quanti avvisi ci sono</string>
+    <string name="d_medium">Il valore e 4 pulsanti a scelta</string>
+    <string name="d_large">Il valore, le cose da fare e 4 pulsanti</string>
+</resources>

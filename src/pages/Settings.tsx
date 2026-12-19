@@ -2,7 +2,7 @@ import { MainLangSection } from '../components/LangPrices'
 import { askChoice } from '../components/Ask'
 import { CondOffSection } from '../components/CondOffSection'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Disc3, Download, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Upload, Send } from 'lucide-react'
+import { ChevronRight, Disc3, Download, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Upload, Send, LayoutGrid } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { getMeta } from '../db'
@@ -238,6 +238,14 @@ export function Settings() {
             <span className="lp-t">
               <b>Telegram</b>
               <small>il tuo bot: foto, domande e avvisi in chat</small>
+            </span>
+            <ChevronRight className="chev" />
+          </Link>
+          <Link to="/widget" className="lp-row">
+            <LayoutGrid />
+            <span className="lp-t">
+              <b>Widget</b>
+              <small>valore, avvisi e pulsanti sulla Home di Android</small>
             </span>
             <ChevronRight className="chev" />
           </Link>

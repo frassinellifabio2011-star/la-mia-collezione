@@ -95,6 +95,9 @@ export async function pushWatch() {
     updatedAt: Date.now(),
   })
   await setMeta('cloudAt', Date.now())
+  // widget della Home: spedizioni ferme e da preparare (le sa solo il telefono)
+  const { widgetKey, widgetTodo } = await import('./widget')
+  if (widgetKey()) await saveMyDoc({ wTodo: JSON.stringify(await widgetTodo()) }).catch(() => undefined)
   // riassunto della collezione per le domande al bot di Telegram (solo se è collegato)
   const { uploadAsk } = await import('./telegram')
   await uploadAsk().catch(() => undefined)

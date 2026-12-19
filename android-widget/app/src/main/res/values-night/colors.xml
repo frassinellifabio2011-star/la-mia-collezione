@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_bg">#121418</color>
+    <color name="w_line">#2A2D32</color>
+    <color name="w_text">#F2F2F0</color>
+    <color name="w_muted">#9BA0A7</color>
+    <color name="w_gold">#E9B949</color>
+    <color name="w_ok">#5FD39A</color>
+    <color name="w_down">#FF6B5F</color>
+    <color name="w_red">#FF6B5F</color>
+    <color name="w_btn">#1A1D22</color>
+    <color name="w_btn_text">#F2F2F0</color>
+    <color name="w_primary">#F2F2F0</color>
+    <color name="w_primary_text">#050608</color>
+    <color name="w_row">#1A1D22</color>
+    <color name="w_grey">#9BA0A7</color>
+</resources>

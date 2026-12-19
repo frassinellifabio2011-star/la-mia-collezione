@@ -1066,6 +1066,21 @@ await step('Prezzo italiano e inglese: scheda, lingua della copia e lingua princ
   await page.reload()
 })
 
+await step('Widget: dal Profilo, scarica e collega con la chiave', async () => {
+  await go('/profilo')
+  await page.click('a[href="#/widget"]')
+  await expectVisible('.wdg-steps')
+  const apk = await page.locator('.wdg-step a.btn').first().getAttribute('href')
+  if (!apk.endsWith('/releases/download/widget/la-mia-collezione-widget.apk')) throw new Error('link di download sbagliato: ' + apk)
+  const link = await page.locator('.wdg-step a.btn').nth(1).getAttribute('href')
+  if (!/^intent:\/\/collega\?k=[0-9a-f]{48}#Intent;scheme=lmcwidget;package=it\.lamiacollezione\.widget;/.test(link)) throw new Error('collegamento sbagliato: ' + link)
+  // la chiave resta la stessa se riapri la pagina
+  await go('/widget')
+  await expectVisible('.wdg-steps')
+  if ((await page.locator('.wdg-step a.btn').nth(1).getAttribute('href')) !== link) throw new Error('la chiave cambia a ogni apertura')
+  await noCrash()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))
