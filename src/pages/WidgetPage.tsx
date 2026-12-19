@@ -51,7 +51,7 @@ export function WidgetPage() {
             <b>Scarica il widget</b>
             <small>È una piccola app separata, gratis, fatta solo per te. Android ti chiederà il permesso di installarla perché non viene dal Play Store.</small>
             <a className="btn" href={WIDGET_APK}>
-              <Download aria-hidden="true" /> Scarica (2 MB)
+              <Download aria-hidden="true" /> Scarica (meno di 1 MB)
             </a>
           </div>
         </li>
