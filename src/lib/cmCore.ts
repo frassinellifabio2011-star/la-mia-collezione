@@ -21,13 +21,15 @@ export type CmRow = [
   avg30H: number | null,
   lowH: number | null,
   avgH: number | null,
+  still?: number | null, // da quanti giorni le medie delle vendite sono ferme (contati da scripts/cardmarket.mjs)
+  stillH?: number | null,
 ]
 
 /** I campi di prezzo come li chiama Cardmarket (anche TCGdex li ripete uguali) */
 export type CmFields = Record<string, number | string | null | undefined>
 
 export function rowFields(r: CmRow): CmFields {
-  const [, , trend, avg1, avg7, avg30, low, avg, trendH, avg1H, avg7H, avg30H, lowH, avgH] = r
+  const [, , trend, avg1, avg7, avg30, low, avg, trendH, avg1H, avg7H, avg30H, lowH, avgH, still, stillH] = r
   return {
     trend,
     avg1,
@@ -41,6 +43,8 @@ export function rowFields(r: CmRow): CmFields {
     'avg30-holo': avg30H,
     'low-holo': lowH,
     'avg-holo': avgH,
+    still,
+    'still-holo': stillH,
   }
 }
 
@@ -54,6 +58,22 @@ const round = (n: number) => Math.round(n * 100) / 100
 
 export type PriceNote = 'salto' | 'poche'
 
+const STILL_DAYS = 7
+/**
+ * Quasi nessuna vendita. Cardmarket riempie sempre le medie, anche senza vendite: allora restano quelle dell'ultima.
+ * Si riconosce perché settimana e mese sono uguali al centesimo (e così ieri, se c'è), o perché sono ferme da giorni.
+ * Sotto i 50 centesimi non si guarda: lì le medie sono uguali per caso.
+ */
+export function fewSales(f: CmFields, holo = false): boolean {
+  const k = (name: string) => pos(f[holo ? `${name}-holo` : name])
+  const a1 = k('avg1'),
+    a7 = k('avg7'),
+    a30 = k('avg30')
+  if (a7 == null && a30 == null) return true
+  if (Math.max(a7 ?? 0, a30 ?? 0) < 0.5) return false
+  return (a7 === a30 && (a1 == null || a1 === a7)) || (k('still') ?? 0) >= STILL_DAYS
+}
+
 /**
  * Il prezzo più affidabile tra quelli di Cardmarket: la sua "tendenza", se è in linea con le vendite (entro il 15%).
  * Quando se ne allontana contano le medie delle vendite, la settimana il doppio del mese: controllato su 8.000 casi veri
@@ -61,10 +81,15 @@ export type PriceNote = 'salto' | 'poche'
  * La media di ieri non si usa: spesso è una vendita sola.
  * `holo`: i campi "-holo" (su Cardmarket sono la versione reverse delle carte Pokémon).
  * note: "salto" = la tendenza era lontana dalle vendite e abbiamo usato le medie;
- *       "poche" = negli ultimi 30 giorni quasi nessuna vendita, prezzo meno sicuro.
+ *       "poche" = quasi nessuna vendita, prezzo meno sicuro.
  */
 export function stablePrice(f: CmFields | undefined, holo = false): { price?: number; note?: PriceNote } {
   if (!f) return {}
+  const r = pickPrice(f, holo)
+  return r.price != null && fewSales(f, holo) ? { ...r, note: 'poche' } : r
+}
+
+function pickPrice(f: CmFields, holo: boolean): { price?: number; note?: PriceNote } {
   const k = (name: string) => pos(f[holo ? `${name}-holo` : name])
   const trend = k('trend')
   const avg7 = k('avg7'),

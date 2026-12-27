@@ -59,7 +59,7 @@ export function priceTrust(x: TrustInput): TrustResult | undefined {
   // 2. poche vendite o prezzo fermo
   if (x.note === 'poche' || (x.market && !m.avg7 && !m.avg30)) {
     worse('weak')
-    reasons.push('Quasi nessuna vendita negli ultimi 30 giorni.')
+    reasons.push('Quasi nessuna vendita di recente: le medie di Cardmarket sono ferme.')
   }
   if (age != null && age > 90 * DAY) {
     worse('weak')

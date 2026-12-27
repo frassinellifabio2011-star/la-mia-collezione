@@ -19,6 +19,25 @@ const [guide, list, sealed] = await Promise.all([get('priceGuide/price_guide_6.j
 const prices = new Map(guide.priceGuides.map((p) => [p.idProduct, p]))
 const n = (v) => (typeof v === 'number' && v > 0 ? v : null)
 
+// da quanti giorni le medie delle vendite (settimana e mese) sono ferme: vuol dire che la carta quasi non si vende.
+// Sta fuori da cardmarket/, che viene rifatta da zero ogni notte: { c: { prodotto: [medie, giorno del cambio] }, h: le reverse }
+const today = String(guide.createdAt).slice(0, 10)
+let still = { c: {}, h: {} }
+try {
+  still = JSON.parse(await readFile(`${OUT}/cm-ferme.json`, 'utf8'))
+} catch {
+  /* prima notte */
+}
+const nextStill = { c: {}, h: {} }
+function stillDays(which, id, a7, a30) {
+  if (Math.max(a7 ?? 0, a30 ?? 0) < 0.5) return null
+  const key = `${a7 ?? ''}/${a30 ?? ''}`
+  const old = still[which]?.[id]
+  const since = old?.[0] === key ? old[1] : today
+  nextStill[which][id] = [key, since]
+  return Math.round((Date.parse(today) - Date.parse(since)) / 86400000) || null
+}
+
 const byExp = new Map()
 for (const p of list.products) {
   const g = prices.get(p.idProduct) ?? {}
@@ -37,6 +56,8 @@ for (const p of list.products) {
     n(g['avg30-holo']),
     n(g['low-holo']),
     n(g['avg-holo']),
+    stillDays('c', p.idProduct, n(g.avg7), n(g.avg30)),
+    stillDays('h', p.idProduct, n(g['avg7-holo']), n(g['avg30-holo'])),
   ]
   if (!byExp.has(p.idExpansion)) byExp.set(p.idExpansion, [])
   byExp.get(p.idExpansion).push(row)
@@ -51,6 +72,7 @@ const dir = `${OUT}/cardmarket`
 await rm(dir, { recursive: true, force: true })
 await mkdir(`${dir}/e`, { recursive: true })
 const at = guide.createdAt
+await writeFile(`${OUT}/cm-ferme.json`, JSON.stringify(nextStill))
 await writeFile(`${dir}/idx.json`, JSON.stringify({ at, runs }))
 for (const [exp, rows] of byExp) await writeFile(`${dir}/e/${exp}.json`, JSON.stringify({ at, rows }))
 console.log(`Cardmarket: listino del ${at}, ${list.products.length} carte in ${byExp.size} espansioni, indice di ${runs.length} blocchi`)
