@@ -1202,6 +1202,7 @@ await step('Vendita in corso: scegli, prezzi e minimi, annuncio, offerta, due gr
         }
       }),
   )
+  await page.reload() // le carte sono scritte fuori dall'app: senza ricaricare resta la copia in memoria di Dexie (3 secondi)
   const shot = async (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/vendita-${n}.png`, fullPage: true })
   await go('/vendi')
   await page.click('.sg-top .btn:has-text("Metti in vendita")')
