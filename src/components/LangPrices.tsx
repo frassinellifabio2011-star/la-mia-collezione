@@ -1,12 +1,13 @@
 // I due prezzi delle carte occidentali: italiano (stimato) e inglese. Magic, giapponesi e prezzi scritti da te ne hanno uno solo.
-import { ExternalLink } from 'lucide-react'
+import { Check, ExternalLink } from 'lucide-react'
 import { setMeta, type CardRec, type OwnedRec, type SetRec, type Variant } from '../db'
 import { newLotId, saveLot } from '../lib/catalog'
 import { CARD_LANGS, LANG_LABEL, maybeNoIt, type CardLang } from '../lib/langPriceCore'
 import { langLink } from '../lib/links'
 import { haptic, showToast } from '../lib/toast'
-import { euro, fitVariant, fromUs, mainLang, mainOf, pairOf, priceFor, saveMainLang, variantsOf } from '../lib/value'
+import { euro, fitVariant, fromUs, mainLang, mainOf, pairOf, priceFor, saveMainLang, seenPrice, variantsOf } from '../lib/value'
 import { useState } from 'react'
+import { dayLabel } from './SeenPrice'
 
 interface P {
   card: CardRec
@@ -44,6 +45,7 @@ export function LangBox({ card, set, owned }: { card: CardRec; set?: SetRec; own
   if (!pair) return null
   const main = mainOf(card)
   const us = fromUs(card)
+  const seen = { IT: seenPrice(card, 'normal', 'IT'), EN: seenPrice(card, 'normal', 'EN') }
   // copie di cui non hai ancora segnato la lingua
   const free = variantsOf(card, owned)
     .map((v) => ({ v, n: (owned?.qty[v] ?? 0) - (owned?.lots ?? []).filter((l) => l.variant === v).reduce((a, l) => a + l.n, 0) }))
@@ -61,14 +63,25 @@ export function LangBox({ card, set, owned }: { card: CardRec; set?: SetRec; own
           <div key={l} className={l === main ? 'on' : ''}>
             <small>In {LANG_LABEL[l].toLowerCase()}</small>
             <b className="num">{euro(pair[l])}</b>
-            <small>{l === 'IT' ? (maybeNoIt(card.apiId) ? 'stima, se esiste' : 'stima') : us ? 'stima Near Mint' : 'prezzo Cardmarket'}</small>
+            {seen[l]?.exact ? (
+              <small className="seen-mark">
+                <Check aria-hidden="true" />
+                visto {dayLabel(seen[l].from.t)}
+              </small>
+            ) : (
+              <small>{seen[l] ? 'stima corretta' : l === 'IT' ? (maybeNoIt(card.apiId) ? 'stima, se esiste' : 'stima') : us ? 'stima Near Mint' : 'prezzo Cardmarket'}</small>
+            )}
           </div>
         ))}
       </div>
-      <p className="muted small sp">
-          {us ? 'L’inglese è stimato dal prezzo americano delle copie Near Mint: per le carte vecchie il listino di Cardmarket è pieno di copie rovinate. ' : ''}
-          L’italiano è il prezzo inglese meno lo sconto medio delle copie italiane. Prima di comprare, confronta gli annunci veri.
+      {seen.IT || seen.EN ? null : us ? (
+        <p className="lang-warn sp">
+          <b>Prezzo poco sicuro</b>
+          Carta vecchia: il listino mescola copie rovinate e perfette, quindi stimo dal prezzo americano. Guarda gli annunci e dimmi quanto costa davvero.
         </p>
+      ) : (
+        <p className="muted small sp">L’italiano è il prezzo inglese meno lo sconto medio delle copie italiane. Prima di comprare, confronta gli annunci veri.</p>
+      )}
       <div className="lang-links">
         {CARD_LANGS.map((l) => (
           <a key={l} className={`btn ${l === main ? '' : 'ghost'}`} href={langLink(card, set, l)} target="_blank" rel="noreferrer">

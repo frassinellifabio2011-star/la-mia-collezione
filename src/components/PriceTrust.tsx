@@ -2,11 +2,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type CardRec } from '../db'
 import { priceTrust, TRUST_LABEL, type TrustResult } from '../lib/priceTrustCore'
-import { fitVariant, histOf, fromUs, marketOf, marketPrice } from '../lib/value'
+import { euro, fitVariant, histOf, fromUs, marketOf, marketPrice, seenPrice } from '../lib/value'
+import { daysLeft } from '../lib/seenCore'
 
 /** Il giudizio sul prezzo di mercato della carta (niente per i prezzi scritti a mano e le carte personalizzate) */
 export function trustOf(card: CardRec | undefined, hist?: { d: string; p: number }[]): TrustResult | undefined {
   if (!card || card.game === 'custom' || card.manualPrice != null) return undefined
+  const seen = seenPrice(card, 'normal')
+  if (seen?.exact) return { level: 'ok', reasons: [`Prezzo visto su Cardmarket per una copia Near Mint: ${euro(seen.p)}. Vale ancora ${daysLeft(seen.from)} giorni.`] }
+  if (seen) return { level: 'check', reasons: [`Ricavato dal prezzo visto nell’altra lingua (${euro(seen.from.p)}).`] }
   const price = marketPrice(card, fitVariant(card, 'normal')) ?? card.prices?.holo
   if (price != null && fromUs(card))
     return {

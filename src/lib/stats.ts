@@ -5,6 +5,7 @@ import { movieValue } from './movies'
 import { uniqueValue } from './uniques'
 import { atLang, mainLang, ownedValue, priceFor } from './value'
 import type { CardLang } from './langPriceCore'
+import { listExtras } from './extras'
 
 /** Un punto dello storico: valore della collezione in un giorno */
 export interface HistoryPoint {
@@ -38,6 +39,15 @@ export async function recordSnapshot(v: number, n: number) {
  * I dati salvati restano quelli di allora.
  */
 export async function loadHistory(): Promise<HistoryPoint[]> {
+  // i prezzi corretti da te dopo quel giorno (lib/seen.ts): cambiano il conto, non il mercato
+  const fixes = (await listExtras<{ t: number; diff: number }>('x:fix:')).map((x) => x.v)
+  const h = (await pastPrices()).map((p) => {
+    const diff = fixes.reduce((a, x) => a + (x.t > p.t ? x.diff : 0), 0)
+    return diff ? { ...p, v: Math.max(0, Math.round((p.v + diff) * 100) / 100) } : p
+  })
+  return h
+}
+async function pastPrices(): Promise<HistoryPoint[]> {
   const h = (await getMeta<HistoryPoint[]>('history')) ?? []
   const main = mainLang()
   if (h.every((p) => p.l === main && p.f === 2)) return h

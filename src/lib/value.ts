@@ -1,5 +1,6 @@
 import type { CardRec, CopyLot, Game, OwnedRec, Variant } from '../db'
-import { enPrice, eraOf, isWestKey, langFactor, langPrice, maybeNoIt, type CardLang } from './langPriceCore.ts'
+import { enPrice, eraOf, isWestKey, langFactor, langPrice, maybeNoIt, NOTHING, type CardLang } from './langPriceCore.ts'
+import { seenNm, seenOf } from './seenCore.ts'
 
 export const VARIANTS: Record<Game, Variant[]> = {
   pokemon: ['normal', 'reverse', 'holo'],
@@ -90,10 +91,20 @@ export function usOf(card: CardRec, variant: Variant = 'normal'): number | undef
 export function enOf(card: CardRec, variant: Variant = 'normal'): number | undefined {
   const raw = rawPrice(card, variant)
   if (raw == null || mode === 'raw' || plain || !isWest(card)) return raw
-  return enPrice(raw, usOf(card, variant), card.apiId, card.priceSrc === 'tcgplayer')
+  return enPrice(raw, usOf(card, variant), card.apiId, card.priceSrc === 'tcgplayer', fitVariant(card, variant) === 'reverse')
 }
+/** La stessa stima senza le correzioni imparate dai prezzi visti: serve per imparare */
+export function baseEn(card: CardRec, variant: Variant = 'normal'): number | undefined {
+  const raw = rawPrice(card, variant)
+  return raw == null || !isWest(card) ? undefined : enPrice(raw, usOf(card, variant), card.apiId, card.priceSrc === 'tcgplayer', fitVariant(card, variant) === 'reverse', NOTHING)
+}
+/** Il prezzo Near Mint visto da te (o ricavato dall'altra lingua), se vale ancora */
+export const seenPrice = (card: CardRec, variant: Variant = 'normal', lang?: string) =>
+  mode === 'raw' || plain || !isWest(card) ? undefined : seenNm(card.key, fitVariant(card, variant), (lang ?? mainOf(card)) === 'IT' ? 'IT' : 'EN')
 /** Prezzo di mercato nella lingua chiesta o principale, senza contare quello scritto da te */
 export function marketPrice(card: CardRec, variant: Variant = 'normal', lang?: string): number | undefined {
+  const seen = seenPrice(card, variant, lang)
+  if (seen) return seen.p
   const p = enOf(card, variant)
   return p == null ? undefined : inLang(card, p, lang)
 }
@@ -137,9 +148,12 @@ export function priceFor(card: CardRec | undefined, variant: Variant = 'normal',
 }
 
 /** I due prezzi di una carta occidentale; undefined = la carta ha un prezzo solo (Magic, giapponesi, prezzo scritto da te) */
-export function pairOf(card: CardRec | undefined, variant: Variant = 'normal', en = card && enOf(card, variant)): { IT: number; EN: number } | undefined {
-  if (!card || en == null || card.manualPrice != null || !isWest(card)) return undefined
-  return { IT: langPrice(en, 'IT'), EN: en }
+export function pairOf(card: CardRec | undefined, variant: Variant = 'normal', print?: number): { IT: number; EN: number } | undefined {
+  if (!card || card.manualPrice != null || !isWest(card)) return undefined
+  if (print != null) return { IT: langPrice(print, 'IT'), EN: print }
+  const IT = marketPrice(card, variant, 'IT')
+  const EN = marketPrice(card, variant, 'EN')
+  return IT == null || EN == null ? undefined : { IT, EN }
 }
 
 /**
@@ -149,7 +163,8 @@ export function pairOf(card: CardRec | undefined, variant: Variant = 'normal', e
 export function restate(card: CardRec | undefined, p: number, l?: string): number {
   if (!card || card.manualPrice != null || !isWest(card)) return p
   const raw = rawPrice(card, fitVariant(card, 'normal'))
-  const now = marketPrice(card, fitVariant(card, 'normal'), l)
+  const en = enOf(card, fitVariant(card, 'normal'))
+  const now = en && inLang(card, en, l)
   if (!raw || !now) return p
   return Math.round(p * (now / (l ? langPrice(raw, l === 'IT' ? 'IT' : 'EN') : raw)) * 100) / 100
 }
@@ -221,6 +236,11 @@ export const condFactor = (cond?: string) => 1 - Math.min(1, Math.max(0, condOff
 export function lotValue(card: CardRec, lot: CopyLot): number | undefined {
   if (lot.value != null) return lot.value
   if (card.manualPrice != null) return undefined
+  // prezzo visto proprio per quella condizione: niente sconto calcolato
+  if (lot.cond && isWest(card) && mode !== 'raw' && !plain) {
+    const s = seenOf(card.key, fitVariant(card, lot.variant), (lot.lang ?? mainOf(card)) === 'IT' ? 'IT' : 'EN', lot.cond)
+    if (s) return s.p
+  }
   const p = priceFor(card, lot.variant, lot.lang)
   if (condFactor(lot.cond) === 1 && p === priceFor(card, lot.variant)) return undefined
   return p == null ? undefined : Math.round(p * condFactor(lot.cond) * 100) / 100

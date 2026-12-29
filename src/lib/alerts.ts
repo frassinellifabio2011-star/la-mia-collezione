@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { db, getMeta, setMeta, type CardRec } from '../db'
 import { docId, readMyDoc, readPublic, saveMyDoc } from './cloud'
 import { maybeNoIt } from './langPriceCore'
+import { learnedText } from './seen'
 import { fitVariant, mainLang, usOf } from './value'
 
 export const VAPID_PUBLIC = 'BHypXF-FBfBQLonvz1CzPi0kK1TGDkuxSugZjihF0rwKAtB6cOZuvF8S3PEljR9a65ZcoOa46hQPrdP43dEY1mw'
@@ -84,6 +85,7 @@ export async function pushWatch() {
   const inv = (await db.owned.filter((o) => !!o.inv && o.total > 0).count()) + (await db.uniques.filter((u) => !!u.inv).count())
   await saveMyDoc({
     watch,
+    pf: learnedText(), // stime corrette con i prezzi visti da te
     lg: mainLang(), // in che lingua sono i prezzi da confrontare
     ...sealed,
     inv,

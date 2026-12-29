@@ -10,7 +10,7 @@ import { savePhoto } from '../lib/uniques'
 import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
 import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
-import { euro, fullValue, ownedValue, fromUs, pairOf, priceFor, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { euro, fullValue, ownedValue, fromUs, pairOf, priceFor, seenPrice, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { InvestBox } from './InvestBox'
 import { BuyBox } from './BuyBox'
 import { HypeBox } from './HypeBox'
@@ -26,12 +26,15 @@ import { Sheet } from './Sheet'
 import { TiltCard } from './TiltCard'
 import { TrustBox } from './PriceTrust'
 import { LangBox, PriceText } from './LangPrices'
+import { SeenBox } from './SeenPrice'
+import { useSeenVersion } from '../lib/seen'
 
 /** Scheda di dettaglio di una carta (si apre dal basso) */
 export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string; onClose: () => void; onNav?: (dir: -1 | 1) => void; docked?: boolean }) {
   const card = useLiveQuery(() => db.cards.get(cardKey), [cardKey])
   const owned = useLiveQuery(() => db.owned.get(cardKey), [cardKey])
   const solo = useSolo()
+  useSeenVersion() // i prezzi visti cambiano tutti i numeri della scheda
   const set = useLiveQuery(() => (card ? db.sets.get(card.setKey) : undefined), [card?.setKey])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
@@ -201,6 +204,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
             )}
 
             <LangBox card={card} set={set} owned={owned} />
+            <SeenBox card={card} set={set} owned={owned} />
 
             {(owned?.total ?? 0) > 0 && <CopiesBox card={card} owned={owned} />}
 
@@ -226,7 +230,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
               </div>
               {card.game !== 'custom' && (
                 <p className="muted small" style={{ marginTop: 6 }}>
-                  {card.apiId.startsWith('jp-') ? 'Prezzo del mercato americano (TCGplayer) convertito in €' : card.priceSrc === 'tcgplayer' && !fromUs(card) ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : card.priceNote === 'salto' && !fromUs(card) ? 'Vendite Cardmarket delle ultime settimane (la tendenza ne è lontana)' : pairOf(card) ? (fromUs(card) ? 'Stima dal mercato americano (copie Near Mint)' : 'Listino Cardmarket') : 'Tendenza Cardmarket'}  · aggiornato {timeAgo(card.priceAt)}
+                  {seenPrice(card) ? 'Prezzo visto da te su Cardmarket' : card.apiId.startsWith('jp-') ? 'Prezzo del mercato americano (TCGplayer) convertito in €' : card.priceSrc === 'tcgplayer' && !fromUs(card) ? 'Prezzo TCGplayer (USA) convertito in €: su Cardmarket la carta risulta collegata a un\'altra versione' : card.priceNote === 'salto' && !fromUs(card) ? 'Vendite Cardmarket delle ultime settimane (la tendenza ne è lontana)' : pairOf(card) ? (fromUs(card) ? 'Stima dal mercato americano (copie Near Mint)' : 'Listino Cardmarket') : 'Tendenza Cardmarket'}{seenPrice(card) ? '' : `  · aggiornato ${timeAgo(card.priceAt)}`}
                   {card.manualPrice != null ? ' · stai usando il prezzo manuale' : ''}
                 </p>
               )}

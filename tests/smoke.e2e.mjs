@@ -1108,6 +1108,80 @@ await step('Prezzo italiano e inglese: scheda, lingua della copia e lingua princ
   await page.reload()
 })
 
+await step('Ho visto questo prezzo: scrivi, vale subito, insegna, si toglie', async () => {
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['cards', 'owned', 'sets'], 'readwrite')
+          tx.objectStore('sets').put({ key: 'pokemon:dpzz', game: 'pokemon', id: 'dpzz', name: 'Tesori di prova', total: 3, loadedAt: Date.now() })
+          for (const [i, n] of ['Uno', 'Due', 'Tre'].entries()) {
+            const id = `dpzz-9${i}`
+            tx.objectStore('cards').put({ key: `pokemon:${id}`, game: 'pokemon', setKey: 'pokemon:dpzz', apiId: id, num: `9${i}`, idx: i, name: `Vecchia ${n}`, variants: ['normal', 'reverse'], prices: { normal: 2, reverse: 3 }, us: { normal: 30, reverse: 40 }, priceAt: Date.now(), priceV: 7 })
+            tx.objectStore('owned').put({ cardKey: `pokemon:${id}`, setKey: 'pokemon:dpzz', game: 'pokemon', qty: { normal: 1 }, total: 1, updatedAt: Date.now() })
+          }
+          tx.oncomplete = res
+        }
+      }),
+  )
+  await go('/prezzi')
+  await expectVisible('.chk-row:has-text("Vecchia Uno")')
+  await expectVisible('.chk-bar:has-text("0 controllate")')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/prezzi-controlla.png' })
+  const url = (i) => BASE + '#/set/' + encodeURIComponent('pokemon:dpzz') + '?carta=' + encodeURIComponent(`pokemon:dpzz-9${i}`)
+  await go('/')
+  await page.goto(url(0))
+  await expectVisible('.lang-tiles:has-text("19,50")') // 30 × 65%
+  await expectVisible('.lang-warn')
+  if (process.env.SHOTS) await page.locator('.seen-open').scrollIntoViewIfNeeded().then(() => page.screenshot({ path: process.env.SHOTS + '/prezzi-scheda.png' }))
+  const write = async (lang, cond, price) => {
+    await page.click('.seen-open')
+    await expectVisible('.seen-form')
+    await page.click(`.seen-form [aria-label="Lingua"] button:has-text("${lang}")`)
+    await page.click(`.seen-form [aria-label="Condizione"] button:has-text("${cond}")`)
+    await page.fill('.seen-price input', price)
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/prezzi-scrivi.png' })
+    await page.click('.seen-form button:has-text("Salva")')
+    await page.locator('.seen-form').waitFor({ state: 'detached', timeout: 5000 })
+  }
+  await write('Inglese', 'Near Mint', '40,00')
+  await expectVisible('.lang-tiles:has-text("40,00")')
+  await expectVisible('.seen-mark:has-text("visto oggi")')
+  await expectVisible('.lang-tiles:has-text("stima corretta")')
+  if (!(await page.locator('.sheet .lang-tiles').count())) throw new Error('la scheda della carta si è chiusa')
+  await write('Italiano', 'Good', '7,5')
+  await expectVisible('.seen-row:has-text("Good"):has-text("7,50")')
+  if (process.env.SHOTS) await page.locator('.seen-list').scrollIntoViewIfNeeded().then(() => page.screenshot({ path: process.env.SHOTS + '/prezzi-dopo.png' }))
+  // tre carte viste: la quarta stima cambia; con due no
+  await go('/')
+  await page.goto(url(1))
+  await expectVisible('.lang-tiles:has-text("19,50")')
+  await write('Inglese', 'Near Mint', '39')
+  await go('/')
+  await page.goto(url(2))
+  await write('Inglese', 'Near Mint', '39')
+  await go('/prezzi/imparato')
+  await expectVisible('.lrn-row:has-text("Altre carte fino al 2010"):has-text("130%")')
+  await expectVisible('.lrn-row:has-text("Expedition, Aquapolis e Skyridge")') // i prezzi già raccolti
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/prezzi-imparato.png' })
+  // togli: torna la stima
+  await go('/')
+  await page.goto(url(0))
+  await page.click('.seen-row:has-text("Inglese") .link-btn')
+  await page.waitForTimeout(500)
+  if (await page.locator('.seen-mark').count()) throw new Error('il prezzo tolto resta')
+  // resta dopo aver chiuso e riaperto l'app
+  await go('/')
+  await page.reload()
+  await page.waitForTimeout(700)
+  await page.goto(url(1))
+  await expectVisible('.lang-tiles:has-text("39,00")')
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['cards', 'sets', 'owned', 'meta'], 'readwrite'); for (const i of [0, 1, 2]) { t.objectStore('cards').delete(`pokemon:dpzz-9${i}`); t.objectStore('owned').delete(`pokemon:dpzz-9${i}`); for (const l of ['IT', 'EN']) for (const c of ['NM', 'GD']) t.objectStore('meta').delete(`x:seen:pokemon:dpzz-9${i}|normal|${l}|${c}`) } t.objectStore('sets').delete('pokemon:dpzz'); t.oncomplete = ok } }))
+  await go('/')
+  await page.reload()
+})
+
 await step('Widget: dal Profilo, scarica e collega con la chiave', async () => {
   await go('/profilo')
   await page.click('a[href="#/widget"]')

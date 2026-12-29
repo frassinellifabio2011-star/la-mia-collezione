@@ -1,7 +1,7 @@
 // Valore (nuova scheda della barra in basso): quanto vale la collezione, cosa succederà, investimenti,
 // piano del mese, Oracolo, occasioni e statistiche, tutto in un posto.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { FlaskConical, BellRing, BarChart3, ChevronRight, MessageCircleQuestion, Radar, ShoppingBag, Receipt, Radio, Target, GraduationCap, ChartNoAxesColumn } from 'lucide-react'
+import { Eye, FlaskConical, BellRing, BarChart3, ChevronRight, MessageCircleQuestion, Radar, ShoppingBag, Receipt, Radio, Target, GraduationCap, ChartNoAxesColumn } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { FutureChart } from '../components/FutureChart'
@@ -47,6 +47,7 @@ export function ValuePage() {
     { to: '/strategie', label: 'Prova una strategia', sub: 'un modo di comprare, provato sui prezzi veri', Icon: FlaskConical, group: 'decidere' },
     { to: '/obiettivi', label: 'Obiettivi', sub: 'un traguardo e un piano mese per mese', Icon: Target, group: 'decidere', start: true },
     { to: '/perche-valore', label: 'Perché è cambiato il valore', sub: 'carte nuove, mercato e le carte che si sono mosse', Icon: ChartNoAxesColumn, group: 'capire', start: true },
+    { to: '/prezzi', label: 'Controlla i prezzi', sub: 'le 10 carte in cui un errore pesa di più', Icon: Eye, group: 'capire' },
     { to: '/chiedi', label: 'Chiedi alla collezione', sub: 'quanto vale, cosa manca, le più care', Icon: MessageCircleQuestion, group: 'capire', start: true },
     { to: '/statistiche', label: 'Statistiche', sub: 'andamento, carte in salita e in discesa', Icon: BarChart3, group: 'capire' },
     { to: '/acquisti', label: 'I tuoi acquisti', sub: 'paghi sopra o sotto il mercato? e dove', Icon: Receipt, group: 'capire' },

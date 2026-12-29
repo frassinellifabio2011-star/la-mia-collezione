@@ -16,7 +16,7 @@ import { tcgdexFetch } from './tcgdex-fetch.mjs'
 import { rowFields, stablePrice } from '../src/lib/cmCore.ts'
 import { cls2, numKey, shown2 } from '../src/lib/oracle2.ts'
 import { holdText, stratTitle, turns } from '../src/lib/strategyCore.ts'
-import { enPrice, eraOf, isWestKey, langPrice, maybeNoIt } from '../src/lib/langPriceCore.ts'
+import { enPrice, eraOf, isWestKey, langPrice, maybeNoIt, NOTHING } from '../src/lib/langPriceCore.ts'
 import { matches, nameHit, onlyNew, ruleText } from '../src/lib/rulesCore.ts'
 
 const MODE = process.env.MODE || ''
@@ -282,11 +282,22 @@ const priceMonthAgo = (k) => {
 // l'app dice in che lingua sono i prezzi (u.lg): italiano stimato o inglese, come li mostra lei.
 // Telefoni con l'app vecchia: prezzo unico, come prima
 const langOf = (u, k, en) => (u.lg === 'IT' && isWestKey(k) && !en && !maybeNoIt(k.slice(8)) ? 'IT' : 'EN')
+// quello che l'app ha imparato dai prezzi visti (src/lib/seenCore.ts)
+const learnedOf = (u) => {
+  if (u.learned) return u.learned
+  try {
+    const l = JSON.parse(u.pf ?? 'null')
+    u.learned = l?.en && l?.it ? l : NOTHING
+  } catch {
+    u.learned = NOTHING
+  }
+  return u.learned
+}
 const enOn = (u, c) => {
   const t = todayPrice.get(c.k)
-  return u.lg && isWestKey(c.k) ? enPrice(t.p, c.u, c.k.slice(8), t.us) : t.p
+  return u.lg && isWestKey(c.k) ? enPrice(t.p, c.u, c.k.slice(8), t.us, false, learnedOf(u)) : t.p
 }
-const priceOn = (u, c) => langPrice(enOn(u, c), langOf(u, c.k, c.en))
+const priceOn = (u, c) => langPrice(enOn(u, c), langOf(u, c.k, c.en), learnedOf(u))
 const lab = (u, c) => (u.lg && isWestKey(c.k) ? (langOf(u, c.k, c.en) === 'IT' ? ' in italiano (stima)' : ' in inglese') : '')
 
 // sigillati: listino Cardmarket e possibili ristampe, preparati la notte nel ramo "dati"
@@ -435,7 +446,7 @@ async function stratMsgs(u, sent) {
       for (const c of news.slice(0, 8)) {
         const card = byId.get(`${t.set}|${numKey(c.num)}`)
         const p = (card && (await listPrice(card.id))?.p) ?? Math.round(c.usd * rate * 100) / 100
-        lines.push(`${card?.name ?? 'Carta'} ${c.num}: ${euro(langPrice(u.lg && card ? enPrice(p, c.usd * rate, card.id) : p, u.lg === 'IT' ? 'IT' : 'EN'))}`)
+        lines.push(`${card?.name ?? 'Carta'} ${c.num}: ${euro(langPrice(u.lg && card ? enPrice(p, c.usd * rate, card.id, false, false, learnedOf(u)) : p, u.lg === 'IT' ? 'IT' : 'EN', learnedOf(u)))}`)
       }
       msgs.push({
         title: `${out.s?.[t.set] ?? t.set}: è il momento`,

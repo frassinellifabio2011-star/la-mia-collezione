@@ -163,7 +163,28 @@ export function matchSet(input: MatchCard[], rows: CmRow[]): MatchResult {
       out[c.id] = (s < 1 && gap > 2.5) || (gap > 8 && c.cm !== id) ? 0 : id
     })
   }
+  holoTwins(cards, byId, out)
   return out
+}
+
+/**
+ * Aquapolis e Skyridge: la stessa carta esce normale ("13") e olografica ("H12"), con nome e attacchi uguali.
+ * I collegamenti di TCGdex spesso le scambiano e il prezzo americano dell'olografica a volte manca.
+ * L'olografica vale sempre di più: se le vendite del mese dicono il contrario, i due prodotti sono scambiati.
+ */
+function holoTwins(cards: MatchCard[], byId: Map<number, CmRow>, out: MatchResult) {
+  const key = (c: MatchCard) => `${c.name}|${[...(c.attacks ?? [])].sort().join('|')}`
+  const month = (id: number) => {
+    const f = rowFields(byId.get(id)!)
+    return Number(f['avg30'] ?? f['trend'] ?? 0)
+  }
+  for (const h of cards) {
+    if (!/^H\d+$/.test(h.num) || !out[h.id]) continue
+    const twins = cards.filter((c) => /^\d+$/.test(c.num) && key(c) === key(h))
+    if (twins.length !== 1 || !out[twins[0].id]) continue
+    const n = twins[0].id
+    if (month(out[n]) > month(out[h.id]) && month(out[h.id]) > 0) [out[n], out[h.id]] = [out[h.id], out[n]]
+  }
 }
 
 /**

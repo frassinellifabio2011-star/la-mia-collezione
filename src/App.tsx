@@ -37,6 +37,8 @@ const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ defaul
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
 const RecognizeSettingsPage = page(() => import('./pages/RecognizeSettingsPage').then((m) => ({ default: m.RecognizeSettingsPage })))
 const ValueWhyPage = page(() => import('./pages/ValueWhyPage').then((m) => ({ default: m.ValueWhyPage })))
+const PriceCheckPage = page(() => import('./pages/PriceCheckPage').then((m) => ({ default: m.PriceCheckPage })))
+const PriceLearnPage = page(() => import('./pages/PriceCheckPage').then((m) => ({ default: m.PriceLearnPage })))
 const BlockPage = page(() => import('./pages/BlockPage').then((m) => ({ default: m.BlockPage })))
 const CoachPage = page(() => import('./pages/CoachPage').then((m) => ({ default: m.CoachPage })))
 const RulesPage = page(() => import('./pages/RulesPage').then((m) => ({ default: m.RulesPage })))
@@ -91,7 +93,7 @@ const NAV: NavItem[] = [
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
   { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|asta|blocco|bilancia|fiera|vendi)/.test(p) },
-  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi|perche-valore|allenatore|obiettivi|regole|strategie|acquisti|hype)/.test(p) },
+  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi|perche-valore|prezzi|allenatore|obiettivi|regole|strategie|acquisti|hype)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -236,6 +238,8 @@ function Shell() {
               <Route path="/hype" element={<HypePage />} />
               <Route path="/allenatore" element={<CoachPage />} />
               <Route path="/blocco" element={<BlockPage />} />
+              <Route path="/prezzi" element={<PriceCheckPage />} />
+              <Route path="/prezzi/imparato" element={<PriceLearnPage />} />
               <Route path="/perche-valore" element={<ValueWhyPage />} />
               <Route path="/regole" element={<RulesPage />} />
               <Route path="/regole/:id" element={<RulesPage />} />

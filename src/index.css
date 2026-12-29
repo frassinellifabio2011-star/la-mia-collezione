@@ -17813,3 +17813,194 @@ button.tw-row:hover {
 .danger-t {
   color: var(--danger);
 }
+
+/* «Ho visto questo prezzo», Controlla queste 10, Cosa ha imparato */
+.lang-tiles small.seen-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 1;
+  font-weight: 600;
+}
+.seen-mark svg {
+  width: 13px;
+  height: 13px;
+}
+.lang-warn {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.lang-warn b {
+  display: block;
+  color: var(--gold);
+}
+.seen-box {
+  display: grid;
+  gap: 12px;
+}
+.seen-open {
+  justify-content: center;
+}
+.seen-list {
+  display: grid;
+  gap: 4px;
+}
+.seen-list h3,
+.seen-list p {
+  margin: 0;
+}
+.seen-list h3 {
+  font-size: 1rem;
+}
+.seen-list ul,
+ul.seen-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.seen-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.seen-row > button:first-child {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.seen-row small,
+.chk-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.seen-row .link-btn {
+  min-height: 44px;
+  padding-inline: 8px;
+}
+.seen-form {
+  display: grid;
+  gap: 16px;
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+}
+.seen-form h2,
+.seen-form p {
+  margin: 0;
+}
+.seen-form h2 {
+  padding-right: 48px;
+  font-size: 1.25rem;
+}
+.seen-form .btn {
+  justify-content: center;
+}
+.seen-pick {
+  display: grid;
+  gap: 6px;
+}
+.seen-pick > span {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.seen-price input {
+  font-size: 1.5rem;
+  min-height: 56px;
+}
+.seen-tip {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.seen-tip p {
+  margin: 2px 0 0;
+}
+.seen-diff {
+  font-weight: 600;
+}
+.chk-page {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.chk-page > p {
+  margin: 0;
+}
+.chk-bar > div:first-child,
+.lrn-row > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.chk-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.chk-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--good);
+  transition: width 0.3s;
+}
+.chk-list {
+  display: grid;
+}
+.chk-row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto 20px;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.chk-row .thumb {
+  width: 44px;
+}
+.chk-row > span {
+  min-width: 0;
+}
+.chk-row > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+.chk-row.done > svg {
+  color: var(--good);
+}
+.chk-go {
+  justify-content: center;
+}
+.lrn-nums {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+}
+.lrn-nums b {
+  font-size: 1.5rem;
+}

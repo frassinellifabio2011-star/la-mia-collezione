@@ -12,6 +12,7 @@ import './lib/update'
 import { startAutoSync } from './sync/sync'
 import { applyTheme } from './lib/theme'
 import { applySolo } from './lib/solo'
+import { startSeen } from './lib/seen'
 import euroFont from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url'
 
 // Michroma disegna € come uno zero e % come "o/o": questi due caratteri lo prendiamo da IBM Plex
@@ -34,8 +35,11 @@ import('./lib/extras').then((m) => m.migrateExtras()).catch(() => {})
 // via i set di Pokémon TCG Pocket già scaricati (gioco solo digitale)
 setTimeout(() => import('./lib/catalog').then((m) => m.removePocketSets()).catch(() => {}), 4000)
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// i prezzi visti da te servono già al primo conto: si aspetta che siano letti (pochi millesimi), al massimo un secondo
+Promise.race([startSeen().catch(() => undefined), new Promise((r) => setTimeout(r, 1000))]).then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 )
