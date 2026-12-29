@@ -14,7 +14,8 @@ import { idx, useWide } from '../components/common'
 import { useEbayDeals } from '../lib/alerts'
 import { cardOracle, useOracle } from '../lib/oracleData'
 import { DEFAULT_FEES, planSale, PLATFORM_LABEL, type Platform } from '../lib/sell'
-import { euro, fitVariant, priceFor, marketOf } from '../lib/value'
+import { condFactor, euro, fitVariant, priceFor, marketOf } from '../lib/value'
+import { copiesOf, sparesOf } from '../lib/copies'
 import type { CardRec, SetRec, ShipmentRec } from '../db'
 import { useWishlist } from '../lib/wishlist'
 import { SmartMenu, type MenuGroup, type MenuItem } from '../components/SmartMenu'
@@ -214,9 +215,9 @@ function useSpare() {
   const fees = { ...DEFAULT_FEES, ...JSON.parse(localStorage.getItem('sell-fees') ?? '{}') }[platform]
   const plan = data
     ? planSale(
-        data.owned.map((o, i) => {
+        data.owned.flatMap((o, i) => {
           const c = data.cards[i]
-          return { key: o.cardKey, extra: o.total - 1, trend: c ? (priceFor(c, fitVariant(c, 'normal')) ?? 0) : 0, low: c ? marketOf(c)?.low : undefined }
+          return c ? sparesOf(copiesOf(c, o), o.total - 1).map((x) => ({ key: `${o.cardKey}#${x.id}`, extra: x.n, trend: x.price ?? 0, low: x.c && condFactor(x.c) < 1 ? undefined : marketOf(c)?.low })) : []
         }),
         platform,
         fees,
@@ -240,7 +241,7 @@ function PhoneTradeHub() {
   const below = wishes?.filter((w) => w.below).length ?? 0
   // le doppie che conviene vendere: le più care tra quelle da vendere singolarmente
   const best = (plan?.rows ?? [])
-    .filter((r) => r.verdict !== 'tieni' && r.verdict !== 'lotto' && cardOf.get(r.key))
+    .filter((r) => r.verdict !== 'tieni' && r.verdict !== 'lotto' && cardOf.get(r.key.split('#')[0]))
     .sort((x, y) => y.price - x.price)
     .slice(0, 3)
   const rise = (c: CardRec) => {
@@ -266,7 +267,7 @@ function PhoneTradeHub() {
     { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo prima di comprare', Icon: Tags, group: 'comprare' },
     { to: '/blocco', label: 'Valuta un blocco', sub: 'raccoglitore intero: quanto offro?', Icon: Grid3x3, group: 'comprare', start: true },
     { to: '/liste?tab=doppie', label: 'Doppie', sub: spare ? `${spare.toLocaleString('it-IT')} da scambiare o vendere` : 'le carte che hai più volte', Icon: ArrowLeftRight, group: 'vendere' },
-    { to: '/vendi', label: 'Vendi le doppie', sub: 'prezzo consigliato e guadagno netto', Icon: Tags, group: 'vendere', start: true, pill: plan?.net ? euro(plan.net) : undefined },
+    { to: '/vendi', label: 'Vendi le carte', sub: 'gruppi, offerte e doppie', Icon: Tags, group: 'vendere', start: true, pill: plan?.net ? euro(plan.net) : undefined },
     { to: '/bilancia', label: 'Bilancia degli scambi', sub: 'lo scambio è equo?', Icon: Scale, group: 'vendere' },
     {
       to: '/spedizioni',
@@ -323,7 +324,7 @@ function PhoneTradeHub() {
           </div>
           <div className="tr-sell-cards">
             {best.map((r, i) => {
-              const c = cardOf.get(r.key)!
+              const c = cardOf.get(r.key.split('#')[0])!
               const up = rise(c)
               return (
                 <Link key={r.key} to="/vendi" className="tr-sell-card" style={idx(i)}>
@@ -363,7 +364,7 @@ function PcTradeHub() {
   const TOOLS = [
     { to: '/bilancia', label: 'Bilancia', sub: 'lo scambio è equo?', Icon: Scale },
     { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo', Icon: Tags },
-    { to: '/vendi', label: 'Vendi le doppie', sub: 'prezzo consigliato', Icon: Tags },
+    { to: '/vendi', label: 'Vendi le carte', sub: 'gruppi, offerte e doppie', Icon: Tags },
     { to: '/fiera/lista', label: 'Lista per la fiera', sub: 'con il tuo budget', Icon: ListChecks },
     { to: '/fiera', label: 'Modalità fiera', sub: 'al banco: ce l’ho?', Icon: Store },
     { to: '/blocco', label: 'Valuta un blocco', sub: 'raccoglitore intero: quanto offro?', Icon: Grid3x3 },

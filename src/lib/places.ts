@@ -59,7 +59,7 @@ export const PLACES: Place[] = [
   { group: 'coll', label: 'Etichette NFC', to: '/nfc', Icon: Nfc, hint: 'Appoggi il telefono e si apre il raccoglitore', words: 'nfc etichetta adesivo tag nfc tools raccoglitore scatola' },
   { group: 'coll', label: 'Collezioni a tema', to: '/temi', Icon: Layers, hint: 'Tutti i Charizard, un illustratore…', words: 'tema temi tutti charizard eevee illustratore pokemon preferito' },
   { group: 'buy', label: 'Lista per la fiera', to: '/fiera/lista', Icon: Store, hint: 'Cosa cercare con il tuo budget', words: 'fiera lista spesa budget comprare cercare' },
-  { group: 'sell', label: 'Vendi le doppie', to: '/vendi', Icon: Tags, hint: 'Prezzo consigliato e guadagno netto', words: 'vendere vendita prezzo cardmarket vinted ebay annuncio doppie' },
+  { group: 'sell', label: 'Vendi le carte', to: '/vendi', Icon: Tags, hint: 'Annuncio, minimo, offerte e doppie', words: 'doppie offerta offrono lotto minimo gruppo vendere vendita prezzo cardmarket vinted ebay annuncio doppie' },
   { group: 'coll', label: 'Mazzi', to: '/mazzi', Icon: Swords, hint: 'Mazzi Pokémon e Magic che puoi fare con le tue carte', words: 'mazzo mazzi deck torneo limitless commander gioca costruire lista' },
   { group: 'value', label: 'Oracolo', to: '/oracolo', Icon: Radar, hint: 'Compra adesso o aspetta? Previsioni dei prezzi', words: 'oracolo previsione prezzi aspetta compra vendi curva set' },
   { group: 'value', label: 'Perché è cambiato il valore', to: '/perche-valore', Icon: ChartNoAxesColumn, hint: 'Carte nuove, mercato e le carte che si sono mosse', words: 'perché valore cambiato salito sceso variazione settimana mese' },
@@ -126,7 +126,7 @@ export const TAB_OF: Record<PlaceGroup, string> = { add: 'tasto +', coll: 'Colle
 /** «Cosa vuoi fare?»: le situazioni più comuni, ognuna porta dritta alla pagina giusta */
 export const INTENTS: { label: string; to: string; Icon: LucideIcon }[] = [
   { label: 'Sono in fiera', to: '/fiera', Icon: Store },
-  { label: 'Vendere le doppie', to: '/vendi', Icon: Tags },
+  { label: 'Vendo delle carte', to: '/vendi', Icon: Tags },
   { label: 'Preparo un torneo', to: '/mazzi', Icon: Swords },
   { label: 'Ho aperto delle buste', to: '/rapido', Icon: Zap },
   { label: 'Compro o aspetto?', to: '/oracolo', Icon: Radar },

@@ -39,6 +39,10 @@ const RecognizeSettingsPage = page(() => import('./pages/RecognizeSettingsPage')
 const ValueWhyPage = page(() => import('./pages/ValueWhyPage').then((m) => ({ default: m.ValueWhyPage })))
 const PriceCheckPage = page(() => import('./pages/PriceCheckPage').then((m) => ({ default: m.PriceCheckPage })))
 const PriceLearnPage = page(() => import('./pages/PriceCheckPage').then((m) => ({ default: m.PriceLearnPage })))
+const SellPickPage = page(() => import('./pages/SellGroupPages').then((m) => ({ default: m.SellPickPage })))
+const SellGroupPage = page(() => import('./pages/SellGroupPages').then((m) => ({ default: m.SellGroupPage })))
+const SellAdPage = page(() => import('./pages/SellGroupPages').then((m) => ({ default: m.SellAdPage })))
+const SellOfferPage = page(() => import('./pages/SellGroupPages').then((m) => ({ default: m.SellOfferPage })))
 const BlockPage = page(() => import('./pages/BlockPage').then((m) => ({ default: m.BlockPage })))
 const CoachPage = page(() => import('./pages/CoachPage').then((m) => ({ default: m.CoachPage })))
 const RulesPage = page(() => import('./pages/RulesPage').then((m) => ({ default: m.RulesPage })))
@@ -260,6 +264,10 @@ function Shell() {
               <Route path="/mazzo/:id" element={<MyDeckPage />} />
               <Route path="/mazzo/:id/foglio" element={<DeckSheetPage />} />
               <Route path="/vendi" element={<SellPage />} />
+              <Route path="/vendi/nuovo" element={<SellPickPage />} />
+              <Route path="/vendi/gruppo/:id" element={<SellGroupPage />} />
+              <Route path="/vendi/gruppo/:id/annuncio" element={<SellAdPage />} />
+              <Route path="/vendi/gruppo/:id/offerta" element={<SellOfferPage />} />
               <Route path="/fiera/lista" element={<FairListPage />} />
               <Route path="/temi" element={<ThemesPage />} />
               <Route path="/nfc" element={<NfcPage />} />

@@ -2,7 +2,8 @@
 import { isWestKey } from './langPriceCore'
 import { mainLang, restate } from './value'
 import { db, type CardRec, type InvInfo, type Variant } from '../db'
-import { changeQty } from './catalog'
+import { changePrint, changeQty, deleteLot, saveLot } from './catalog'
+import type { Copy } from './copies'
 import { deleteExtra, getExtra, listExtras, putExtra } from './extras'
 import { holdingOfCard, holdingOfSealed, today, type Holding, type Sale } from './investCore'
 import type { PastSale, Platform } from './sell'
@@ -102,10 +103,17 @@ interface SpareSale {
 }
 
 /** Segna venduta una doppia dalla pagina Vendi: una copia in meno e l'app impara a che prezzo vendi */
-export async function sellSpare(card: CardRec, variant: Variant, got: number, ref: number, platform: Platform) {
-  const sale: SpareSale = { id: Math.random().toString(36).slice(2, 10), key: card.key, name: card.name, got: r2(got), ref, l: mainLang(), f: 2 as const, at: today(), platform }
+export async function sellSpare(card: CardRec, copy: Copy, got: number, ref: number, platform: Platform) {
+  const sale: SpareSale = { id: Math.random().toString(36).slice(2, 10), key: card.key, name: card.name, got: r2(got), ref, l: copy.l ?? mainLang(), f: 2 as const, at: today(), platform }
   await putExtra(`x:sale:${sale.id}`, sale)
-  await changeQty(card, variant, -1)
+  if (copy.pr) return changePrint(card, copy.pr, -1)
+  // se quella copia ha i dettagli segnati se ne va proprio lei, non un'altra uguale di versione
+  const lot = (await db.owned.get(card.key))?.lots?.find(
+    (l) => l.variant === copy.v && l.lang === copy.l && l.cond === copy.c && !!l.firstEd === !!copy.fe && (l.grade && `${l.grade.by} ${l.grade.score}`) === copy.grade,
+  )
+  if (lot && lot.n > 1) await saveLot(card, { ...lot, n: lot.n - 1 })
+  else if (lot) await deleteLot(card, lot.id)
+  await changeQty(card, copy.v, -1)
 }
 
 /** Tutte le vendite segnate (doppie e investimenti di carte), con il prezzo di mercato di quel giorno */

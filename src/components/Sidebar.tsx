@@ -28,7 +28,7 @@ export function SidebarTop() {
 const TOOLS: { to: string; label: string; Icon: typeof Search }[] = [
   { to: '/temi', label: 'Collezioni a tema', Icon: Layers },
   { to: '/raccoglitori', label: 'Raccoglitori', Icon: BookOpen },
-  { to: '/vendi', label: 'Vendi le doppie', Icon: Tags },
+  { to: '/vendi', label: 'Vendi le carte', Icon: Tags },
   { to: '/fiera', label: 'Modalità fiera', Icon: Store },
   { to: '/fiera/lista', label: 'Lista per la fiera', Icon: ShoppingBag },
   { to: '/profilo', label: 'Profilo e impostazioni', Icon: CircleUser },

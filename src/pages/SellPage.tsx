@@ -4,7 +4,11 @@ import { Check, ChevronLeft, ClipboardCopy, ImageDown, Loader2, Settings2, Packa
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { deckLocks, spareOf } from '../lib/myDecks'
-import { db, type CardRec, type OwnedRec, type SetRec } from '../db'
+import { db, type SetRec } from '../db'
+import { copiesOf, sparesOf } from '../lib/copies'
+import { LANG_LABEL } from '../lib/langPriceCore'
+import { describe, itemOf } from '../lib/sellGroups'
+import { SellGroups } from './SellGroupPages'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
@@ -14,8 +18,9 @@ import { askText } from '../components/Ask'
 import { loadPastSales, sellSpare } from '../lib/invest'
 import { shareAsImages } from '../lib/shareImage'
 import { showToast } from '../lib/toast'
-import { euro, fitVariant, priceFor, VARIANT_LABEL, marketOf } from '../lib/value'
+import { condFactor, CONDS, euro, marketOf } from '../lib/value'
 
+const LANG_NAME: Record<string, string> = LANG_LABEL
 const PLATFORMS: Platform[] = ['cardmarket', 'vinted', 'ebay']
 const loadFees = (): Record<Platform, Fees> => ({ ...DEFAULT_FEES, ...JSON.parse(localStorage.getItem('sell-fees') ?? '{}') })
 
@@ -56,22 +61,23 @@ export function SellPage() {
     const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
     const hist = await db.prices.bulkGet(owned.map((o) => o.cardKey))
     const sets = new Map(((await db.sets.bulkGet([...new Set(owned.map((o) => o.setKey))])).filter(Boolean) as SetRec[]).map((s) => [s.key, s]))
-    return owned
-      .map((o, i) => ({ o, card: cards[i] as CardRec | undefined, hist: hist[i]?.points, set: sets.get(o.setKey) }))
-      .filter((x): x is { o: OwnedRec & { spare: number }; card: CardRec; hist: typeof x.hist; set: SetRec | undefined } => !!x.card)
+    // una riga per tipo di copia: tieni le migliori, vendi quelle che valgono meno, ognuna col prezzo della sua lingua e condizione
+    return owned.flatMap((o, i) => {
+      const card = cards[i]
+      return card ? sparesOf(copiesOf(card, o), o.spare).map((copy) => ({ id: `${card.key}#${copy.id}`, o, card, copy, hist: hist[i]?.points, set: sets.get(o.setKey) })) : []
+    })
   })
 
   const plan = useMemo(() => {
     if (!data) return undefined
-    const byKey = new Map(data.map((x) => [x.card.key, x]))
-    const inputs: SellInput[] = data.map(({ o, card, hist, set }) => {
+    const byKey = new Map(data.map((x) => [x.id, x]))
+    const inputs: SellInput[] = data.map(({ id, card, copy, hist, set }) => {
       const oracle = cardOracle(m, card, set, hist)
-      const trend = priceFor(card, fitVariant(card, 'normal')) ?? 0
       return {
-        key: card.key,
-        extra: o.spare,
-        trend,
-        low: marketOf(card)?.low,
+        key: id,
+        extra: copy.n,
+        trend: copy.price ?? 0,
+        low: copy.c && condFactor(copy.c) < 1 ? undefined : marketOf(card)?.low, // l'offerta più bassa è di una copia bella
         oracleSell: oracle?.f.sell,
         pct90: oracle?.f.pct90,
       }
@@ -82,8 +88,7 @@ export function SellPage() {
   const line = (key: string) => {
     const x = plan?.byKey.get(key)
     if (!x) return ''
-    const v = fitVariant(x.card, 'normal')
-    return `${x.card.name} ${x.card.num}${x.set?.official ? `/${x.set.official}` : ''} – ${x.set?.name ?? ''}${v !== 'normal' ? ` (${VARIANT_LABEL[v]})` : ''}`
+    return `${x.card.name} – ${describe(itemOf({ card: x.card, owned: x.o, set: x.set, copy: x.copy }))}`
   }
 
   const copyAd = async () => {
@@ -131,9 +136,7 @@ export function SellPage() {
     if (v == null) return
     const got = Number(v.replace(',', '.'))
     if (!(got >= 0)) return
-    const variant = (Object.entries(x.o.qty).find(([, q]) => (q ?? 0) > 0)?.[0] ?? 'normal') as Parameters<typeof sellSpare>[1]
-    const ref = priceFor(x.card, fitVariant(x.card, 'normal')) ?? price
-    await sellSpare(x.card, variant, got, ref, platform)
+    await sellSpare(x.card, x.copy, got, x.copy.price ?? price, platform)
     showToast(`${x.card.name}: vendita segnata`)
   }
 
@@ -144,7 +147,7 @@ export function SellPage() {
     const x = plan!.byKey.get(r.key)!
     return (
       <div key={r.key} className="lp-row sell-r sell-r2" style={idx(i)}>
-        <button className="sell-open" onClick={() => setOpen(r.key)}>
+        <button className="sell-open" onClick={() => setOpen(x.card.key)}>
         <CardImage card={x.card} className="thumb" />
         <span className="lp-t">
           <b>{x.card.name}</b>
@@ -152,6 +155,7 @@ export function SellPage() {
             {x.set?.name}, {x.card.num} · ne hai {x.o.total}
             {r.extra > 1 ? `, vendi ${r.extra}` : ''}
           </small>
+          {(x.copy.l || x.copy.c || x.copy.grade) && <small>{[x.copy.grade, LANG_NAME[x.copy.l ?? ''] ?? x.copy.l, CONDS.find((c) => c.id === x.copy.c)?.label].filter(Boolean).join(', ')}</small>}
           {why && (
             <small className="sell-why-t">
               <span className={`pill ${r.verdict === 'vendi' ? 'good' : 'calm'}`}>{chip(r.verdict)}</span> {r.why}
@@ -178,9 +182,15 @@ export function SellPage() {
         </button>
         <div>
           <h1>Vendi</h1>
-          <p className="pg-meta">prezzo consigliato e guadagno vero</p>
+          <p className="pg-meta">gruppi, offerte e doppie</p>
         </div>
       </header>
+
+      <SellGroups />
+      <div className="pg-sec-h sg-doubles">
+        <h2>Doppie da vendere</h2>
+        <span>prezzo della tua copia</span>
+      </div>
 
       <div className="segmented three" role="radiogroup" aria-label="Dove vendi" style={{ marginBottom: 14 }}>
         <span className="seg-pill" style={{ transform: `translateX(${PLATFORMS.indexOf(platform) * 100}%)` }} />
@@ -285,7 +295,7 @@ export function SellPage() {
             <div className="lp-row sell-lot-row">
               <Package />
               <span className="lp-t">
-                <b>Lotto di {plan.lot.copies} carte</b>
+                <b>Lotto di {plan.lot.copies === 1 ? '1 carta' : `${plan.lot.copies} carte`}</b>
                 <small>il 15 % in meno della somma, una spedizione sola</small>
               </span>
               <span className="sell-num">

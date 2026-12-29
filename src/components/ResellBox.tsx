@@ -104,7 +104,7 @@ export function ResellBox() {
     }
   }
   const openSold = async (f: Flip) => {
-    if (f.spare) return showToast('Segnata dalla pagina Vendi le doppie')
+    if (f.spare) return showToast('Segnata dalla pagina Vendi')
     if (await ask({ title: 'Annullare questa vendita?', text: f.bought ? `${f.name} torna tra le carte da rivendere.` : `${f.name} sparisce dalle vendite.`, cancel: 'Lascia', ok: 'Annulla vendita', danger: true })) await undoSale(f)
   }
 
