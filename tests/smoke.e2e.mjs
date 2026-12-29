@@ -1219,8 +1219,8 @@ await step('Vendita in corso: scegli, prezzi e minimi, annuncio, offerta, due gr
   await shot('gruppo')
   // lingua e condizione che mancavano; poi un minimo scritto a mano, che resta anche se cambia il prezzo
   const item = (n) => page.locator(`.sg-item[aria-label="${n}"]`)
-  await item('Provino').locator('select >> nth=0').selectOption('IT')
-  await item('Provino').locator('select >> nth=0').selectOption('GD')
+  await item('Provino').locator('.field:has-text("Lingua") select').selectOption('IT')
+  await item('Provino').locator('.field:has-text("Condizione") select').selectOption('GD')
   await expectVisible('.sg-item[aria-label="Provino"]:has-text("italiano, Good")')
   await page.fill('[aria-label="Minimo di Provetta"]', '13')
   await page.press('[aria-label="Minimo di Provetta"]', 'Enter')
