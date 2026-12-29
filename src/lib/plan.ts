@@ -4,6 +4,7 @@
 import { cardDeals, pickBuys, sealedDeals, type Deal } from './deals'
 import { getExtra, putExtra } from './extras'
 import { getInvPrefs, loadHoldings, loadSales, reached, summarize, today, type Holding } from './invest'
+import { maxPrice, worthIt } from './planCore'
 import { loadReprints } from './sealed'
 
 export interface PlanBuy {
@@ -42,7 +43,8 @@ export async function makePlan(): Promise<PlanSnap> {
   const [hs, sales, prefs] = await Promise.all([loadHoldings(), loadSales(), getInvPrefs()])
   const s = summarize(hs, sales)
   const left = prefs.budget != null ? Math.max(0, prefs.budget - s.spentMonth) : undefined
-  const [cards, sealed] = await Promise.all([cardDeals(left).catch(() => ({ deals: [] })), sealedDeals(left).catch(() => ({ deals: [] }))])
+  const top = left != null ? maxPrice(left) : undefined
+  const [cards, sealed] = await Promise.all([cardDeals(top, worthIt).catch(() => ({ deals: [] })), sealedDeals(top, worthIt).catch(() => ({ deals: [] }))])
   const sell = reached(hs).map((h) => h.key)
   const keep = hs.filter((h) => !sell.includes(h.key)).sort((a, b) => b.value - a.value).slice(0, 5).map((h) => h.key)
   const snap: PlanSnap = { month: thisMonth(), made: Date.now(), sell, buy: pickBuys([...cards.deals, ...sealed.deals], left).map(toBuy), keep }
