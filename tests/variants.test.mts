@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { fitVariant, priceFor, variantsOf } from '../src/lib/value.ts'
 import { fetchPokemonCardDetails, isPocketSetId, printsOf } from '../src/sources/pokemon.ts'
-import { ownedValue } from '../src/lib/value.ts'
+import { noPriceCount, ownedValue, withOldFirstEd } from '../src/lib/value.ts'
+import { copiesOf, sparesOf } from '../src/lib/copies.ts'
 import { atLang } from '../src/lib/value.ts'
 // prezzi senza lingua: qui si provano i conti, la lingua ha la sua prova (langPrice.test.mts)
 const priceFor0: typeof priceFor = (...a) => atLang('raw', () => priceFor(...a))
@@ -79,10 +80,38 @@ console.log('OK set di Pokémon TCG Pocket riconosciuti')
   ])
   assert.deepEqual(pika.map((p) => p.tag), ['timbro', 'Jumbo'])
   assert.equal(pika[0].label, 'Timbro Pokémon Together')
-  // valore: 1 copia normale a 387 € + 1 prima edizione a 3096 €
+  // valore: 1 copia normale a 387 € + 1 prima edizione, che non ha un prezzo suo: non conta
   const card = { ...card0(), prices: { holo: 387 }, variants: ['holo'], prints: zard } as any
   const owned = { qty: { holo: 1 }, total: 2, prints: { fe: 1 } } as any
-  assert.equal(Math.round(ownedValue0(card, owned)), 3483)
+  assert.equal(Math.round(ownedValue0(card, owned)), 387)
+  assert.equal(Math.round(withOldFirstEd(() => ownedValue0(card, owned))), 3483)
+  assert.equal(noPriceCount(card, owned), 1)
+  // la «senza ombra» il suo prezzo ce l'ha
+  assert.equal(Math.round(ownedValue0(card, { qty: { holo: 1 }, total: 2, prints: { so: 1 } } as any)), 1667)
+  // un prezzo scritto a mano vale anche per la prima edizione
+  assert.equal(ownedValue0({ ...card, manualPrice: 500 }, owned), 1000)
+  assert.equal(noPriceCount({ ...card, manualPrice: 500 }, owned), 0)
   console.log('OK stampe speciali: nomi, etichette e valore')
+}
+// prime edizioni segnate nei dettagli della copia: Shining Charizard
+{
+  const c = { ...card0(), key: 'pokemon:neo4-107', apiId: 'neo4-107', prices: { holo: 1312.93 }, us: { holo: 4529.56 }, variants: ['holo'] } as any
+  const lot = (x: object) => ({ id: '1', variant: 'holo', n: 1, lang: 'IT', cond: 'NM', ...x })
+  const o = (...lots: object[]) => ({ qty: { holo: lots.length }, total: lots.length, lots }) as any
+  const plain = ownedValue(c, o(lot({})))
+  assert.ok(plain > 2000)
+  assert.equal(ownedValue(c, o(lot({ firstEd: true }))), 0)
+  assert.equal(ownedValue(c, o(lot({ firstEd: true }), lot({ id: '2' }))), plain)
+  assert.equal(ownedValue(c, o(lot({ firstEd: true, value: 4000 }))), 4000)
+  assert.equal(noPriceCount(c, o(lot({ firstEd: true, value: 4000 }))), 0)
+  // due copie: si propone di vendere quella normale, mai la prima edizione a 0 €
+  const cs = copiesOf(c, o(lot({ firstEd: true }), lot({ id: '2' })))
+  assert.deepEqual(cs.map((x) => [x.fe, x.price == null]), [[undefined, false], [true, true]])
+  assert.deepEqual(sparesOf(cs, 1).map((x) => x.fe), [undefined])
+  assert.deepEqual(sparesOf(copiesOf(c, o(lot({ firstEd: true, n: 2 }))), 1), [])
+  // set senza prime edizioni: il segno non cambia il prezzo
+  const m = { ...c, key: 'pokemon:dp4-5', apiId: 'dp4-5' }
+  assert.equal(ownedValue(m, o(lot({ firstEd: true }))), ownedValue(m, o(lot({}))))
+  console.log('OK prime edizioni: senza un prezzo proprio non contano')
 }
 console.log('VERSIONI OK')

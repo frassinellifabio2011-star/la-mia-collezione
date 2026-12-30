@@ -3,7 +3,7 @@ import { db, type CardRec, type CopyLot, type MovieRec, type OwnedRec, type SetR
 import { downloadBlob } from './backup'
 import { FORMAT_LABEL, movieValue } from './movies'
 import { KIND_LABEL, uniqueValue } from './uniques'
-import { GAME_LABEL, priceFor, VARIANT_LABEL } from './value'
+import { GAME_LABEL, lotNoPrice, priceFor, VARIANT_LABEL } from './value'
 
 /** Una riga del registro: un gruppo di copie identiche di una carta */
 export interface CardLine {
@@ -46,7 +46,7 @@ export async function collectExport(): Promise<ExportData> {
       let rest = q ?? 0
       const add = (n: number, lot?: CopyLot) => {
         if (n <= 0) return
-        const unit = lot?.value ?? priceFor(card, v, lot?.lang)
+        const unit = lot && lotNoPrice(card, lot) ? undefined : (lot?.value ?? priceFor(card, v, lot?.lang))
         lines.push({
           game: GAME_LABEL[set.game],
           set,

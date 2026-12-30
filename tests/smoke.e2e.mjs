@@ -1182,6 +1182,48 @@ await step('Ho visto questo prezzo: scrivi, vale subito, insegna, si toglie', as
   await page.reload()
 })
 
+await step('Prima edizione: senza un prezzo suo non conta e non si propone di venderla', async () => {
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('collefabione')
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['cards', 'owned', 'sets'], 'readwrite')
+          const setKey = 'pokemon:neo4'
+          tx.objectStore('sets').put({ key: setKey, game: 'pokemon', id: 'neo4', name: 'Prime di prova', total: 2, official: 105, loadedAt: Date.now(), cardsV: 99 })
+          const key = 'pokemon:neo4-998'
+          tx.objectStore('cards').put({ key, game: 'pokemon', setKey, apiId: 'neo4-998', num: '998', idx: 998, name: 'Primino', variants: ['holo'], prices: { holo: 100 }, us: { holo: 200 }, prints: [{ id: 'fe', label: '1ª edizione', tag: '1ª ed.', base: 'holo', price: 100 }], priceAt: Date.now(), priceV: 7 })
+          tx.objectStore('owned').put({ cardKey: key, setKey, game: 'pokemon', qty: { holo: 2 }, prints: { fe: 1 }, total: 3, lots: [{ id: 'f1', variant: 'holo', n: 2, lang: 'IT', cond: 'NM', firstEd: true }], updatedAt: Date.now() })
+          tx.oncomplete = res
+        }
+      }),
+  )
+  await page.reload()
+  const shot = async (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/prima-${n}.png`, fullPage: true })
+  await go('/vendi/nuovo')
+  await page.fill('.sg-search input', 'primino')
+  await expectVisible('.sg-pick:has-text("Primino")')
+  await shot('vendi')
+  if (/€/.test((await page.locator('.sg-pick:has-text("Primino")').allInnerTexts()).join(' '))) throw new Error('la prima edizione ha un prezzo')
+  await go('/vendi')
+  await page.waitForTimeout(800)
+  if (await page.locator('.sell-r:has-text("Primino")').count()) throw new Error('propone di vendere la prima edizione senza prezzo')
+  await go('/cerca')
+  await page.fill('input >> nth=0', 'Primino')
+  await page.click('button:has-text("Primino") >> nth=0')
+  await expectVisible('.print-row:has-text("prezzo non disponibile")')
+  await expectVisible('.lot:has-text("Prezzo della 1ª edizione non disponibile")')
+  await expectVisible('.price-box:has-text("3 prime edizioni senza prezzo")')
+  await page.locator('.price-box').scrollIntoViewIfNeeded()
+  await shot('scheda')
+  await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/prima-valore.png` })
+  // scritto a mano, il prezzo conta
+  await page.click('.lot button[aria-label="Modifica"]')
+  await page.fill('.lot-editor input[placeholder="vuoto = non conta"]', '400')
+  await page.click('.lot-editor .btn:has-text("Salva")')
+  await expectVisible('.price-box:has-text("800,00"):has-text("una prima edizione senza prezzo")')
+  await page.keyboard.press('Escape')
+})
 await step('Vendita in corso: scegli, prezzi e minimi, annuncio, offerta, due gruppi', async () => {
   await page.evaluate(
     () =>

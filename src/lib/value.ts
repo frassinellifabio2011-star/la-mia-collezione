@@ -169,6 +169,49 @@ export function restate(card: CardRec | undefined, p: number, l?: string): numbe
   return Math.round(p * (now / (l ? langPrice(raw, l === 'IT' ? 'IT' : 'EN') : raw)) * 100) / 100
 }
 
+// ---------- prime edizioni ----------
+// Cardmarket (e TCGdex) hanno un prodotto solo per la prima edizione e quella normale: il suo prezzo non è della prima
+// edizione, che di solito vale di più. Controllato il 30/12/2026 su tutte le 938 prime edizioni dei set WotC.
+// Finché non lo scrivi tu, il prezzo «non è disponibile» e la copia non conta nel valore.
+let oldFirstEd = false
+/** Fa un conto come prima del 30/12/2026, quando valevano come la carta normale (serve al grafico del valore) */
+export function withOldFirstEd<T>(fn: () => T): T {
+  oldFirstEd = true
+  try {
+    return fn()
+  } finally {
+    oldFirstEd = false
+  }
+}
+const FIRST_ED_SET = /^(base[1235]|gym[12]|neo[1-4])-/
+type Print = NonNullable<CardRec['prints']>[number]
+export const isFirstEdPrint = (card: CardRec, p?: Print) => p?.tag === '1ª ed.' && isWest(card)
+/** Copia segnata «Prima edizione» senza un valore scritto da te */
+export const lotNoPrice = (card: CardRec, lot: CopyLot) =>
+  !oldFirstEd && !!lot.firstEd && lot.value == null && card.manualPrice == null && isWest(card) && FIRST_ED_SET.test(card.apiId)
+/** Prezzo di una stampa speciale nella lingua principale; undefined = non si sa */
+export function printPrice(card: CardRec, p?: Print): number | undefined {
+  if (card.manualPrice != null) return card.manualPrice
+  if (!oldFirstEd && isFirstEdPrint(card, p)) return undefined
+  return (p?.price != null ? inLang(card, p.price) : undefined) ?? priceFor(card, p?.base ?? 'normal')
+}
+/** Quante copie possedute sono prime edizioni senza prezzo */
+export function noPriceCount(card: CardRec | undefined, owned: OwnedRec | undefined): number {
+  if (!card || !owned || card.manualPrice != null || oldFirstEd) return 0
+  let n = 0
+  for (const [v, q] of Object.entries(owned.qty)) {
+    let rest = q ?? 0
+    for (const lot of owned.lots ?? []) {
+      if (lot.variant !== v) continue
+      const k = Math.min(lot.n, rest)
+      rest -= k
+      if (lotNoPrice(card, lot)) n += k
+    }
+  }
+  for (const [id, q] of Object.entries(owned.prints ?? {})) if (isFirstEdPrint(card, card.prints?.find((p) => p.id === id))) n += q ?? 0
+  return n
+}
+
 /** Valore di tutte le copie possedute di una carta (le copie con un valore proprio, es. gradate, contano a parte) */
 export function ownedValue(card: CardRec | undefined, owned: OwnedRec | undefined): number {
   if (!card || !owned) return 0
@@ -185,10 +228,10 @@ export function ownedValue(card: CardRec | undefined, owned: OwnedRec | undefine
     }
     tot += rest * (priceFor(card, v as Variant) ?? 0)
   }
-  // stampe speciali: ognuna col suo prezzo (se manca, quello della versione di partenza)
+  // stampe speciali: ognuna col suo prezzo (se manca, quello della versione di partenza; le prime edizioni non contano)
   for (const [id, n] of Object.entries(owned.prints ?? {})) {
     const pr = card.prints?.find((p) => p.id === id)
-    tot += (n ?? 0) * (card.manualPrice ?? (pr?.price != null ? inLang(card, pr.price) : undefined) ?? priceFor(card, pr?.base ?? 'normal') ?? 0)
+    tot += (n ?? 0) * (printPrice(card, pr) ?? 0)
   }
   return tot
 }
@@ -231,11 +274,12 @@ export const condFactor = (cond?: string) => 1 - Math.min(1, Math.max(0, condOff
 /**
  * Valore di una copia di un gruppo: il tuo valore (es. gradate) vince; altrimenti il prezzo di mercato
  * nella sua lingua, scontato per le condizioni. undefined = conta come una copia qualsiasi (prezzo pieno).
- * Se la carta ha un prezzo scritto da te, niente sconto.
+ * Se la carta ha un prezzo scritto da te, niente sconto. 0 = prima edizione senza prezzo (lotNoPrice).
  */
 export function lotValue(card: CardRec, lot: CopyLot): number | undefined {
   if (lot.value != null) return lot.value
   if (card.manualPrice != null) return undefined
+  if (lotNoPrice(card, lot)) return 0
   // prezzo visto proprio per quella condizione: niente sconto calcolato
   if (lot.cond && isWest(card) && mode !== 'raw' && !plain) {
     const s = seenOf(card.key, fitVariant(card, lot.variant), (lot.lang ?? mainOf(card)) === 'IT' ? 'IT' : 'EN', lot.cond)

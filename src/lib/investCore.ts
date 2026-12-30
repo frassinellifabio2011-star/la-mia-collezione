@@ -4,7 +4,7 @@
 // Il budget del mese e le vendite fatte sono record "x:" sincronizzati tra i dispositivi.
 import type { CardRec, OwnedRec, UniqueRec } from '../db'
 import { DEFAULT_FEES, netOf, type Fees } from './sell.ts'
-import { ownedValue } from './value.ts'
+import { noPriceCount, ownedValue } from './value.ts'
 
 export type InvKind = 'singola' | 'sigillato' | 'gradata'
 export const INV_KIND_LABEL: Record<InvKind, string> = { singola: 'Singole', sigillato: 'Sigillati', gradata: 'Gradate' }
@@ -98,7 +98,8 @@ export const reached = (hs: Holding[]) => hs.filter((h) => h.target != null && h
 
 export function holdingOfCard(card: CardRec, o: OwnedRec): Holding | undefined {
   if (!o.inv || o.total <= 0) return undefined
-  const value = ownedValue(card, o)
+  // prime edizioni senza prezzo: valgono quanto le hai pagate, così non sembrano una perdita
+  const value = r2(ownedValue(card, o) + ((o.paid ?? 0) / o.total) * noPriceCount(card, o))
   return {
     key: card.key,
     kind: o.lots?.some((l) => l.grade) ? 'gradata' : 'singola',

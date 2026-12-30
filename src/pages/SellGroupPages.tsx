@@ -350,7 +350,7 @@ export function SellGroupPage() {
   /** Lingua o condizione che mancavano: il prezzo si rifà, se non l'hai cambiato tu */
   const complete = async (x: GroupItem, part: { l?: string; c?: string }) => {
     const card = await db.cards.get(x.k!)
-    const price = (l?: string, c?: string) => card && startPrice(lotValue(card, { id: '', variant: x.v as Variant, n: 1, lang: l, cond: c }) ?? priceFor(card, x.v as Variant, l))
+    const price = (l?: string, c?: string) => card && startPrice(lotValue(card, { id: '', variant: x.v as Variant, n: 1, lang: l, cond: c, firstEd: /1ª edizione/i.test(x.extra ?? '') }) ?? priceFor(card, x.v as Variant, l))
     await change(x.id, (o) => {
       const next = { ...o, ...part }
       return o.price === price(o.l, o.c) ? withPrice(next, price(next.l, next.c)) : next

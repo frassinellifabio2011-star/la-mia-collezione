@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMeta, setMeta, type CardRec, type Game, type SetRec } from '../db'
 import { movieValue } from './movies'
 import { uniqueValue } from './uniques'
-import { atLang, mainLang, ownedValue, priceFor } from './value'
+import { atLang, mainLang, noPriceCount, ownedValue, priceFor } from './value'
 import type { CardLang } from './langPriceCore'
 import { listExtras } from './extras'
 
@@ -139,9 +139,10 @@ async function computeStatsNow(): Promise<StatsData> {
       groups[o.game] += v
       perSet.set(o.setKey, (perSet.get(o.setKey) ?? 0) + 1)
       const each = priceFor(card)
-      if (o.total > 1 && each) dupesValue += each * (o.total - 1)
+      const known = o.total - noPriceCount(card, o) // prime edizioni senza prezzo: fuori dai confronti
+      if (known > 1 && each) dupesValue += each * (known - 1)
       if (o.paid != null) {
-        spent += o.paid
+        spent += (o.paid * known) / o.total
         spentValue += v
       }
       if (card && v > 0) top.push({ card, set: sets.get(o.setKey), qty: o.total, value: v, each })

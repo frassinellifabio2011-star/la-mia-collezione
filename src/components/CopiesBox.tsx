@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { CardRec, CopyLot, OwnedRec, Variant } from '../db'
 import { deleteLot, newLotId, saveLot, setCardLocation } from '../lib/catalog'
 import { LOCATIONS_LIST_ID } from '../lib/locations'
-import { condFactor, CONDS, euro, lotValue, GRADERS, LANGS, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { condFactor, CONDS, euro, lotNoPrice, lotValue, GRADERS, LANGS, VARIANT_LABEL, variantsOf } from '../lib/value'
 
 /** Descrizione breve di un gruppo di copie: "2× IT · NM · 1ª ed." */
 export function lotLabel(l: CopyLot, showVariant: boolean) {
@@ -49,13 +49,15 @@ export function CopiesBox({ card, owned }: { card: CardRec; owned?: OwnedRec }) 
       {lots.length > 0 && !editing && (
         <div className="lots">
           {lots.map((l) => {
-            const each = lotValue(card, l)
+            const unknown = lotNoPrice(card, l)
+            const each = unknown ? undefined : lotValue(card, l)
             const off = l.value == null && each != null ? Math.round((1 - condFactor(l.cond)) * 100) : 0
             return (
             <div key={l.id} className={`lot ${l.grade ? 'graded' : ''}`}>
               {l.grade && <Award className="lot-icon" />}
               <span className="lot-main">
                 <span>{lotLabel(l, variants.length > 1)}</span>
+                {unknown && <span className="muted small">Prezzo della 1ª edizione non disponibile: tocca la matita e scrivilo in «Valore per copia»</span>}
                 {(l.location || each != null) && (
                   <span className="muted small">
                     {l.location ? l.location : ''}
@@ -84,6 +86,7 @@ export function CopiesBox({ card, owned }: { card: CardRec; owned?: OwnedRec }) 
 
       {editing && (
         <LotEditor
+          card={card}
           lot={editing}
           variants={variants}
           onCancel={() => setEditing(null)}
@@ -111,12 +114,14 @@ export function CopiesBox({ card, owned }: { card: CardRec; owned?: OwnedRec }) 
 }
 
 function LotEditor({
+  card,
   lot,
   variants,
   onSave,
   onCancel,
   onDelete,
 }: {
+  card: CardRec
   lot: CopyLot
   variants: Variant[]
   onSave: (l: CopyLot) => void
@@ -219,7 +224,7 @@ function LotEditor({
           <span>Valore per copia (€)</span>
           <input
             inputMode="decimal"
-            placeholder={graded ? 'es. 120' : 'vuoto = prezzo di mercato'}
+            placeholder={graded ? 'es. 120' : lotNoPrice(card, { ...l, value: undefined }) ? 'vuoto = non conta' : 'vuoto = prezzo di mercato'}
             value={l.value ?? ''}
             onChange={(e) => up({ value: e.target.value === '' ? undefined : Number(e.target.value.replace(',', '.')) || 0 })}
           />

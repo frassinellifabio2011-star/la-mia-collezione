@@ -6,11 +6,12 @@ import { deleteExtra, getExtra, listExtras, putExtra } from './extras'
 import { getLearned, setLearned, type CardLang } from './langPriceCore'
 import { allSeen, learn, seenId, setSeen, type Seen, type SeenKind } from './seenCore'
 import { SEED } from './seenSeed'
-import { baseEn, fitVariant, ownedValue } from './value'
+import { baseEn, fitVariant, ownedValue, withOldFirstEd } from './value'
 
 export * from './seenCore'
 const PREFIX = 'x:seen:'
 const SEEDED = 'x:pref:seenSeed'
+const FIRST_ED = 'x:pref:firstEdFix'
 
 let version = 0
 const subs = new Set<() => void>()
@@ -49,10 +50,23 @@ async function change(fn: () => Promise<unknown>) {
   if (Math.abs(diff) >= 0.01) await putExtra(`x:fix:${Date.now().toString(36)}`, { t: Date.now(), diff })
 }
 
+/** Una volta sola: le prime edizioni non prendono più il prezzo della carta normale. È una correzione, non un calo del mercato */
+async function fixFirstEd() {
+  if (await getExtra(FIRST_ED)) return
+  const owned = (await db.owned.toArray()).filter((o) => o.total > 0)
+  if (!owned.length) return // telefono nuovo: si aspetta la sincronizzazione
+  const cards = await db.cards.bulkGet(owned.map((o) => o.cardKey))
+  const sum = () => owned.reduce((a, o, i) => a + ownedValue(cards[i], o), 0)
+  const diff = Math.round((sum() - withOldFirstEd(sum)) * 100) / 100
+  await putExtra(FIRST_ED, 1)
+  if (Math.abs(diff) >= 0.01) await putExtra(`x:fix:${Date.now().toString(36)}-1ed`, { t: Date.now(), diff })
+}
+
 /** All'avvio, prima di disegnare: i prezzi visti devono esserci già al primo conto */
 export async function startSeen() {
   apply(await load())
   liveQuery(load).subscribe({ next: apply, error: () => undefined })
+  await fixFirstEd()
   if (await getExtra(SEEDED)) return
   await putExtra(SEEDED, 1)
   await change(async () => {

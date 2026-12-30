@@ -10,7 +10,7 @@ import { savePhoto } from '../lib/uniques'
 import { addWish, removeWish, updateWish, useWish } from '../lib/wishlist'
 import { haptic, showToast } from '../lib/toast'
 import { marketLinks } from '../lib/links'
-import { euro, fullValue, ownedValue, fromUs, pairOf, priceFor, seenPrice, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
+import { euro, fullValue, isFirstEdPrint, noPriceCount, ownedValue, fromUs, pairOf, priceFor, seenPrice, timeAgo, VARIANT_LABEL, variantsOf } from '../lib/value'
 import { InvestBox } from './InvestBox'
 import { BuyBox } from './BuyBox'
 import { HypeBox } from './HypeBox'
@@ -64,6 +64,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
   const variants = variantsOf(card, owned)
   const value = ownedValue(card, owned)
   const full = fullValue(card, owned)
+  const unpriced = noPriceCount(card, owned)
 
   const forceRefresh = async () => {
     setLoading(true)
@@ -182,7 +183,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                         <div className="variant-name">
                           {pr.label} <span className={`print-tag ${q > 0 ? 'on' : ''}`}>{pr.tag}</span>
                         </div>
-                        <div className="muted small num sp">{pr.price != null ? <PriceText card={card} raw={pr.price} /> : 'prezzo non disponibile'}</div>
+                        <div className="muted small num sp">{card.manualPrice == null && isFirstEdPrint(card, pr) ? 'prezzo non disponibile' : pr.price != null ? <PriceText card={card} raw={pr.price} /> : 'prezzo non disponibile'}</div>
                       </div>
                       <div className="stepper">
                         <button onClick={() => changePrint(card, pr.id, -1)} disabled={q === 0} aria-label={`Togli una copia ${pr.label}`}>
@@ -220,6 +221,7 @@ export function CardSheet({ cardKey, onClose, onNav, docked }: { cardKey: string
                     {full - value >= 0.01 && <s className="full-value">{euro(full)}</s>}
                   </div>
                   {full - value >= 0.01 && <div className="muted small">contano le condizioni delle copie</div>}
+                  {unpriced > 0 && <div className="muted small">{unpriced === 1 ? 'una prima edizione senza prezzo: non conta' : `${unpriced} prime edizioni senza prezzo: non contano`}</div>}
                 </div>
                 {card.game !== 'custom' && (
                   <button className="btn ghost small" onClick={forceRefresh} disabled={loading}>
