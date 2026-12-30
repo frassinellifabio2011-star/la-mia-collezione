@@ -20,7 +20,15 @@ assert.equal(judge(four, 28)!.verdict, 'rilancia')
 assert.equal(judge(four, 28)!.counter, 33)
 assert.equal(judge(four, 32)!.verdict, 'accetta')
 assert.equal(judge(four, 31.99)!.verdict, 'rilancia')
-assert.equal(judge(four, 22.39)!.verdict, 'rifiuta')
+// si rifiuta solo sotto il 60% dei minimi (32 → 19,20)
+assert.equal(judge(four, 19.2)!.verdict, 'rilancia')
+assert.equal(judge(four, 19.19)!.verdict, 'rifiuta')
+{
+  // caso vero: 11 € su 4 carte da 21, minimi 16: si rilancia a 17
+  const real = [withMin(it('a', 6), 4), withMin(it('b', 5), 4), withMin(it('c', 5), 4), withMin(it('d', 5), 4)]
+  assert.equal(judge(real, 11)!.verdict, 'rilancia')
+  assert.equal(judge(real, 11)!.counter, 17)
+}
 assert.equal(judge(four, undefined), undefined)
 assert.equal(judge([], 10), undefined)
 

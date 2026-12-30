@@ -27,7 +27,7 @@ export interface SellGroup {
 
 export const MIN_SHARE = 0.8
 export const LOT_DISC = 15
-export const REFUSE = 0.7 // sotto il 70% dei minimi non si tratta
+export const REFUSE = 0.6 // sotto il 60% dei minimi non si tratta
 
 const cents = (x: number) => Math.round(x * 100)
 export const autoMin = (price: number) => Math.round(cents(price) * MIN_SHARE) / 100
