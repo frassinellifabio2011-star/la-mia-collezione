@@ -446,6 +446,7 @@ await step('Navigazione: ogni funzione nella sua scheda, niente elenco lungo', a
   await expectVisible('h1:has-text("Mercato")')
   await expectVisible('.mk-fair a:has-text("Modalità fiera")')
   await expectVisible('.lp-row:has-text("Vendi le carte")')
+  for (const t of ['Una carta', 'Un blocco', 'Un’asta', 'Uno scambio']) await expectVisible(`.offer-tools a:has-text("${t}")`)
   if (await page.locator('.lp-row:has-text("Oracolo")').count()) throw new Error('l’Oracolo è ancora nel Mercato')
   await page.click('.bottom-nav a:has-text("Valore")')
   await expectVisible('h1:has-text("Valore")')
@@ -891,8 +892,10 @@ await step('Radar dell\'hype e quanto offrire all\'asta', async () => {
   await expectVisible('.hy-row:has-text("Mimikyu"):has-text("×3")')
   await go('/asta?card=' + encodeURIComponent('custom:asta-1'))
   await expectVisible('.auc-hero:has-text("95,00")') // 100 di mercato meno 5 di spedizione eBay
-  await page.click('.auc-mode button:has-text("Per rivenderla")')
-  await expectVisible('.auc-hero:has-text("80,00")')
+  await page.click('.auc-mode button:has-text("Per rivendere")')
+  await expectVisible('.buy-answer:has-text("Prima guarda la più bassa")') // senza quel numero, nessun verdetto
+  await page.fill('.low-field input[inputmode=decimal]', '20')
+  await expectVisible('.buy-answer:has-text("Punta al massimo"):has-text("8,00")') // 65% di 20, meno 5 di spedizione
   await page.unroute('**/dati/hype/oggi.json')
   await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['meta', 'cards'], 'readwrite'); t.objectStore('meta').delete('hype:oggi'); t.objectStore('cards').delete('custom:asta-1'); t.oncomplete = ok } }))
   await page.reload()
@@ -1405,6 +1408,120 @@ await step('Backup su file: rivendite, prezzi visti e obiettivi escono e tornano
   if (keys.some((k) => !now[k])) throw new Error('il file vecchio ha cancellato dei dati')
   if ((await owned()) !== before) throw new Error('le copie sono cambiate con il file vecchio')
   await meta([], keys)
+  await noCrash()
+})
+
+await step('Mi conviene?: copia, luogo, rivendita al 65% e prezzo ricordato', async () => {
+  const seenKey = 'x:seen:pokemon:svzz-05|normal|EN|NM'
+  const db = (del) =>
+    page.evaluate(
+      (del) =>
+        new Promise((ok, no) => {
+          const r = indexedDB.open('collefabione')
+          r.onsuccess = () => {
+            const t = r.result.transaction(['cards', 'sets', 'meta'], 'readwrite')
+            const c = t.objectStore('cards')
+            if (del) {
+              c.delete('pokemon:svzz-05')
+              c.delete('pokemon:neo4-997')
+              t.objectStore('sets').delete('pokemon:svzz')
+              for (const k of ['x:pref:resale', del]) t.objectStore('meta').delete(k)
+            } else {
+              const base = { game: 'pokemon', idx: 1, priceAt: Date.now(), priceV: 99 }
+              t.objectStore('sets').put({ key: 'pokemon:svzz', game: 'pokemon', id: 'svzz', name: 'Set conviene', total: 1, loadedAt: Date.now() })
+              c.put({ ...base, key: 'pokemon:svzz-05', setKey: 'pokemon:svzz', apiId: 'svzz-05', num: '05', name: 'Convenientix', variants: ['normal', 'reverse'], prices: { normal: 20, reverse: 40 } })
+              c.put({ ...base, key: 'pokemon:neo4-997', setKey: 'pokemon:svzz', apiId: 'neo4-997', num: '997', name: 'Primissimo', variants: ['holo'], prices: { holo: 100 }, us: { holo: 200 } })
+            }
+            t.oncomplete = ok
+            t.onerror = no
+          }
+        }),
+      del,
+    )
+  const seen = () => page.evaluate((k) => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const q = r.result.transaction('meta').objectStore('meta').get(k); q.onsuccess = () => ok(q.result?.value.v.p) } }), seenKey)
+  const chip = (t) => page.locator('.deal-page, .auc-page').getByRole('radio', { name: t, exact: true }).click()
+  const says = (...xs) => expectVisible('.buy-answer' + xs.map((x) => `:has-text("${x}")`).join(''))
+  await db()
+  await page.reload()
+  await go('/conviene?card=' + encodeURIComponent('pokemon:svzz-05'))
+  await chip('Inglese')
+  await page.getByLabel('Prezzo richiesto').fill('12')
+  await says('Affare!', '13,05', '20,00', '15,89') // Vinted: 12 € diventano 15,89
+  await chip('Light Played')
+  await says('Caro', '12,00')
+  await chip('Near Mint')
+  await chip('Reverse')
+  await says('Affare!', '40,00')
+  await chip('Normale')
+  await chip('Per rivendere')
+  await says('Prima guarda la più bassa')
+  await page.locator('.low-field input[inputmode=decimal]').fill('20')
+  await says('Proponi di meno', '9,24', '13,00', '3,81')
+  await chip('In fiera')
+  await says('Sì, conviene', '13,00')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/conviene-rivendi.png', fullPage: true })
+
+  // la casella: accesa salva il prezzo visto, spenta lo toglie
+  if ((await seen()) != null) throw new Error('prezzo salvato senza chiederlo')
+  await page.locator('.low-keep input').check()
+  await page.waitForTimeout(600)
+  if ((await seen()) !== 20) throw new Error('prezzo non ricordato')
+  await page.locator('.low-keep input').uncheck()
+  await page.waitForTimeout(600)
+  if ((await seen()) != null) throw new Error('prezzo non dimenticato')
+
+  // la regola si cambia dal Profilo e vale anche per l'asta
+  await go('/profilo')
+  await page.getByRole('button', { name: 'Meno 5', exact: true }).click()
+  await expectVisible('.resale-rule:has-text("60%")')
+  if (process.env.SHOTS) await page.locator('.resale-rule').screenshot({ path: process.env.SHOTS + '/conviene-profilo.png' })
+  await go('/asta?card=' + encodeURIComponent('pokemon:svzz-05'))
+  await chip('Per rivendere')
+  await page.locator('.low-field input[inputmode=decimal]').fill('20')
+  await says('7,00') // 60% di 20, meno 5
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/conviene-asta.png', fullPage: true })
+
+  // prima edizione: il prezzo della carta normale non si usa, e il prezzo visto non si può ricordare
+  await go('/conviene?card=' + encodeURIComponent('pokemon:neo4-997'))
+  await chip('Prima edizione')
+  await says('Non so quanto vale')
+  await expectVisible('.buy-trust:has-text("Prezzo sconosciuto")')
+  await page.getByLabel('Quanto vale secondo te').pressSequentially('50')
+  await page.getByLabel('Prezzo richiesto').fill('30')
+  await says('Affare!', '50,00')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/conviene-prima.png', fullPage: true })
+  // con una seconda cosa senza valore è un lotto incompleto: niente verdetto
+  await page.click('button:has-text("Voce libera")')
+  await says('Manca il valore di una carta')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/conviene-lotto.png', fullPage: true })
+  await page.getByLabel('Quanto vale secondo te').last().fill('10')
+  await says('Affare!', '60,00')
+  await chip('Per rivendere')
+  if (await page.locator('.low-keep').count()) throw new Error('la prima edizione non si può ricordare: cambierebbe il prezzo della carta normale')
+  await db(seenKey)
+  await page.reload()
+  await noCrash()
+})
+
+await step('Mercato: Quanto offro? e la fila della vendita', async () => {
+  const ship = (put) =>
+    page.evaluate((put) => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('shipments', 'readwrite'); const o = t.objectStore('shipments'); if (put) o.put({ key: 'ship:fila', direction: 'out', title: 'Pacco della fila', amount: 1234, status: 0, createdAt: Date.now(), updatedAt: Date.now() }); else o.delete('ship:fila'); t.oncomplete = ok } }), put)
+  await go('/scambi')
+  await expectVisible('.offer-tools')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/mercato.png', fullPage: true })
+  await page.click('.offer-tools a:has-text("Un’asta")')
+  await expectVisible('text=Per quale carta è l’asta?')
+  await expectVisible('.item-picker input')
+  await ship(true)
+  await page.reload()
+  await go('/vendi')
+  await expectVisible('.sell-steps a.on:has-text("Da spedire")')
+  await expectVisible('.sell-steps a:has-text("In arrivo"):has-text("1.234,00")')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/vendi-fila.png' })
+  await page.click('.sell-steps a:has-text("Da spedire")')
+  await expectVisible('text=Pacco della fila')
+  await ship(false)
+  await page.reload()
   await noCrash()
 })
 

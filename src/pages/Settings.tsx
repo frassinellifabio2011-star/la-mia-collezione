@@ -1,6 +1,7 @@
 import { MainLangSection } from '../components/LangPrices'
 import { askChoice } from '../components/Ask'
 import { CondOffSection } from '../components/CondOffSection'
+import { ResaleSection } from '../components/BuyParts'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Disc3, Download, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Upload, Send, LayoutGrid } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -204,6 +205,8 @@ export function Settings() {
         <MainLangSection />
         <h3 className="cond-off-h">Valore per condizioni</h3>
         <CondOffSection />
+        <h3 className="cond-off-h">Quando compri per rivendere</h3>
+        <ResaleSection />
       </section>
 
       {msg && (

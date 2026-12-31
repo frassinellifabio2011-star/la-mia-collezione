@@ -2,12 +2,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronLeft, ClipboardCopy, ImageDown, Loader2, Settings2, Package, Tags } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { deckLocks, spareOf } from '../lib/myDecks'
 import { db, type SetRec } from '../db'
 import { copiesOf, sparesOf } from '../lib/copies'
 import { LANG_LABEL } from '../lib/langPriceCore'
-import { describe, itemOf } from '../lib/sellGroups'
+import { describe, itemOf, loadGroups, pieces } from '../lib/sellGroups'
+import { sellSteps } from '../lib/sellGroupCore'
+import { isDone } from '../lib/shipments'
 import { SellGroups } from './SellGroupPages'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
@@ -140,6 +142,12 @@ export function SellPage() {
     showToast(`${x.card.name}: vendita segnata`)
   }
 
+  // la fila della vendita: quello che è online, i pacchi da spedire e i soldi che devono ancora arrivare
+  const steps = useLiveQuery(async () => {
+    const online = (await loadGroups()).reduce((a, g) => a + pieces(g.items), 0)
+    return { online, ...sellSteps((await db.shipments.toArray()).map((s) => ({ ...s, done: isDone(s) }))) }
+  })
+
   const chip = (v: string) => (v === 'vendi' ? 'Vendi ora' : v === 'tieni' ? 'Tieni' : 'Nel lotto')
 
   type Row = NonNullable<typeof plan>['rows'][number]
@@ -186,8 +194,29 @@ export function SellPage() {
         </div>
       </header>
 
-      <SellGroups />
-      <div className="pg-sec-h sg-doubles">
+      <nav className="sell-steps" aria-label="A che punto sono le vendite">
+        <button onClick={() => document.getElementById('doppie')?.scrollIntoView({ behavior: 'smooth' })}>
+          <span>Da vendere</span>
+          <b className="num">{plan?.toSell ?? '…'}</b>
+        </button>
+        <button onClick={() => document.getElementById('in-vendita')?.scrollIntoView({ behavior: 'smooth' })}>
+          <span>Online</span>
+          <b className="num">{steps?.online ?? '…'}</b>
+        </button>
+        <Link to="/spedizioni?tab=out" className={steps?.toShip ? 'on' : ''}>
+          <span>Da spedire</span>
+          <b className="num">{steps?.toShip ?? '…'}</b>
+        </Link>
+        <Link to="/spedizioni?tab=out">
+          <span>In arrivo</span>
+          <b className="num">{steps ? euro(steps.money) : '…'}</b>
+        </Link>
+      </nav>
+
+      <div id="in-vendita">
+        <SellGroups />
+      </div>
+      <div className="pg-sec-h sg-doubles" id="doppie">
         <h2>Doppie da vendere</h2>
         <span>prezzo della tua copia</span>
       </div>

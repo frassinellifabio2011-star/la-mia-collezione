@@ -152,3 +152,9 @@ export function clashes(g: SellGroup, all: SellGroup[], have: (k: string, copy: 
     return used > n && other ? [{ item: x.id, kind: 'doppia', other: groupName(other) }] : []
   })
 }
+
+/** Pacchi in partenza: quanti da spedire, e i soldi di quelli non ancora consegnati */
+export function sellSteps(ships: { direction: string; status: number; amount?: number; done: boolean }[]) {
+  const out = ships.filter((s) => s.direction === 'out' && !s.done)
+  return { toShip: out.filter((s) => s.status === 0).length, money: out.reduce((a, s) => a + cents(s.amount ?? 0), 0) / 100 }
+}

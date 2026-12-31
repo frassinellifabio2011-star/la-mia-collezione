@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Brush, ChevronRight, Clapperboard, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, ShoppingBag, Store, Tags, Swords, Grid3x3 } from 'lucide-react'
+import { ArrowLeftRight, Brush, ChevronRight, Clapperboard, Gavel, Heart, Layers, Layers3, Library, ListChecks, Nfc, Package, PenTool, Scale, ShoppingBag, Store, Tags, Swords, Grid3x3 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type React from 'react'
 import { CardSheet } from '../components/CardSheet'
@@ -227,6 +227,32 @@ function useSpare() {
   return { data, plan, cardOf, platform }
 }
 
+/** «Quanto offro?»: una domanda sola, quattro strumenti */
+const OFFER_TOOLS = [
+  { to: '/conviene', label: 'Una carta', sub: 'o un lotto: mi conviene?', Icon: Tags },
+  { to: '/blocco', label: 'Un blocco', sub: 'foto delle pagine', Icon: Grid3x3 },
+  { to: '/asta', label: 'Un’asta', sub: 'il massimo da puntare', Icon: Gavel },
+  { to: '/bilancia', label: 'Uno scambio', sub: 'è equo?', Icon: Scale },
+]
+function OfferTools() {
+  return (
+    <section className="pg-sec offer-tools" aria-label="Quanto offro?">
+      <h2>Quanto offro?</h2>
+      <div>
+        {OFFER_TOOLS.map(({ to, label, sub, Icon }, i) => (
+          <Link key={to} to={to} style={idx(i)}>
+            <Icon aria-hidden="true" />
+            <span>
+              <b>{label}</b>
+              <small>{sub}</small>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 const TRADE_GROUPS: MenuGroup[] = [
   { id: 'comprare', title: 'Comprare', Icon: ShoppingBag },
   { id: 'vendere', title: 'Vendere e scambiare', Icon: ArrowLeftRight },
@@ -263,12 +289,9 @@ function PhoneTradeHub() {
       pill: below ? `${below} sotto prezzo` : undefined,
       tone: 'good',
     },
-    { to: '/liste', label: 'Mancolista', sub: 'le carte che ti mancano nei set', Icon: ListChecks, group: 'comprare' },
-    { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo prima di comprare', Icon: Tags, group: 'comprare' },
-    { to: '/blocco', label: 'Valuta un blocco', sub: 'raccoglitore intero: quanto offro?', Icon: Grid3x3, group: 'comprare', start: true },
+    { to: '/liste', label: 'Mancolista', sub: 'le carte che ti mancano nei set', Icon: ListChecks, group: 'comprare', start: true },
     { to: '/liste?tab=doppie', label: 'Doppie', sub: spare ? `${spare.toLocaleString('it-IT')} da scambiare o vendere` : 'le carte che hai più volte', Icon: ArrowLeftRight, group: 'vendere' },
     { to: '/vendi', label: 'Vendi le carte', sub: 'gruppi, offerte e doppie', Icon: Tags, group: 'vendere', start: true, pill: plan?.net ? euro(plan.net) : undefined },
-    { to: '/bilancia', label: 'Bilancia degli scambi', sub: 'lo scambio è equo?', Icon: Scale, group: 'vendere' },
     {
       to: '/spedizioni',
       label: 'Spedizioni',
@@ -312,6 +335,8 @@ function PhoneTradeHub() {
           </Link>
         </div>
       </section>
+
+      <OfferTools />
 
       {best.length > 0 && (
         <section className="pg-sec tr-sell" aria-label="Conviene vendere" style={{ '--d': 0 } as CSSProperties}>
@@ -362,12 +387,9 @@ function PcTradeHub() {
   const below = wishes?.filter((w) => w.below).length ?? 0
   const wishRows = (wishes ?? []).slice(0, 7).map((w) => ({ w, o: cardOracle(m, w.card, data?.sets.get(w.wish.setKey)) }))
   const TOOLS = [
-    { to: '/bilancia', label: 'Bilancia', sub: 'lo scambio è equo?', Icon: Scale },
-    { to: '/conviene', label: 'Mi conviene?', sub: 'valuta un prezzo', Icon: Tags },
     { to: '/vendi', label: 'Vendi le carte', sub: 'gruppi, offerte e doppie', Icon: Tags },
     { to: '/fiera/lista', label: 'Lista per la fiera', sub: 'con il tuo budget', Icon: ListChecks },
     { to: '/fiera', label: 'Modalità fiera', sub: 'al banco: ce l’ho?', Icon: Store },
-    { to: '/blocco', label: 'Valuta un blocco', sub: 'raccoglitore intero: quanto offro?', Icon: Grid3x3 },
   ]
   return (
     <div className="page-pad pc-trade">
@@ -377,6 +399,7 @@ function PcTradeHub() {
           Mercato
         </h1>
       </header>
+      <OfferTools />
       <div className="pt-tools">
         {TOOLS.map(({ to, label, sub, Icon }, i) => (
           <Link key={to} to={to} className="pt-tool" style={idx(i)}>
@@ -399,7 +422,7 @@ function PcTradeHub() {
             </span>
           </div>
           {plan?.rows.slice(0, 7).map((r) => {
-            const c = cardOf.get(r.key)
+            const c = cardOf.get(r.key.split('#')[0])
             if (!c) return null
             return (
               <Link key={r.key} to="/liste?tab=doppie" className="pc-row">

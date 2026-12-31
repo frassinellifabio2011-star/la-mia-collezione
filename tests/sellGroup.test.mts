@@ -1,7 +1,7 @@
 // Vendita in corso: minimi, offerte, annuncio, copie promesse due volte
 import assert from 'node:assert/strict'
 import { copiesOf, sparesOf } from '../src/lib/copies.ts'
-import { adText, adTitle, autoMin, clashes, groupName, judge, photoList, reply, totals, unclear, withMin, withPrice, type GroupItem, type SellGroup } from '../src/lib/sellGroupCore.ts'
+import { adText, adTitle, autoMin, clashes, groupName, judge, photoList, reply, sellSteps, totals, unclear, withMin, withPrice, type GroupItem, type SellGroup } from '../src/lib/sellGroupCore.ts'
 
 const it = (name: string, price?: number, x: Partial<GroupItem> = {}): GroupItem => withPrice({ id: name, name, n: 1, ...x }, price)
 
@@ -79,4 +79,16 @@ assert.equal(cs.reduce((x, c) => x + c.n, 0), 3)
 assert.deepEqual(cs.map((c) => [c.l, c.c]), [['EN', 'NM'], [undefined, undefined], ['IT', 'PL']])
 assert.ok(cs[2].price! < cs[0].price! * 0.4)
 assert.deepEqual(sparesOf(cs, 2).map((c) => c.c), ['PL', undefined])
+
+// la fila: solo i pacchi in partenza, e i soldi finché non sono consegnati
+assert.deepEqual(
+  sellSteps([
+    { direction: 'out', status: 0, amount: 11, done: false },
+    { direction: 'out', status: 1, amount: 7.1, done: false },
+    { direction: 'out', status: 0, done: false },
+    { direction: 'out', status: 3, amount: 50, done: true },
+    { direction: 'in', status: 0, amount: 20, done: false },
+  ]),
+  { toShip: 2, money: 18.1 },
+)
 console.log('OK vendita in corso')

@@ -79,6 +79,8 @@ export async function saveSeen(card: CardRec, x: { v: Variant; l: CardLang; c: s
   const s: Seen = { ...x, v, k: card.key, t: Date.now(), e: baseEn(card, v) }
   await change(() => putExtra(PREFIX + seenId(s), s))
 }
+/** Rimette un prezzo com'era, con la sua data */
+export const restoreSeen = (s: Seen) => change(() => putExtra(PREFIX + seenId(s), s))
 export const removeSeen = (s: Seen) => change(() => deleteExtra(PREFIX + seenId(s)))
 
 /** Le correzioni imparate, per gli avvisi del mattino che calcola GitHub */

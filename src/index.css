@@ -3697,53 +3697,6 @@ svg.filled {
 .v-bad .verdict-label {
   color: var(--danger);
 }
-.meter {
-  position: relative;
-  height: 10px;
-}
-.meter-zones {
-  display: flex;
-  gap: 2px;
-  height: 100%;
-}
-.meter-zones span {
-  flex: 1;
-  border-radius: 3px;
-  background: var(--ok);
-  opacity: 0.85;
-}
-.meter-zones span:nth-child(2) {
-  opacity: 0.45;
-}
-.meter-zones span:nth-child(3) {
-  background: var(--gold);
-  flex: 0.75;
-}
-.meter-zones span:nth-child(4) {
-  background: var(--danger);
-  flex: 1.25;
-}
-.meter-mark {
-  position: absolute;
-  top: -5px;
-  width: 4px;
-  height: 20px;
-  margin-left: -2px;
-  border-radius: 3px;
-  background: var(--text);
-  box-shadow: 0 0 0 2px var(--surface);
-  transition: left 0.5s var(--spring);
-}
-.meter-scale {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-.deal-sum {
-  margin-top: 14px;
-}
 /* le immagini di Wikipedia non sono sempre locandine: le mostriamo intere */
 .movie-cover .photo,
 .movie-strip .photo {
@@ -7163,55 +7116,6 @@ body {
   height: 18px;
 }
 
-/* ---- Mi conviene: verdetto in cima ---- */
-.deal-page .verdict {
-  margin: 0 0 14px;
-  padding: 20px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  position: relative;
-  overflow: hidden;
-}
-.deal-page .verdict::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background: var(--muted);
-}
-.deal-page .v-great::before,
-.deal-page .v-good::before {
-  background: var(--ok);
-}
-.deal-page .v-fair::before {
-  background: var(--gold);
-}
-.deal-page .v-bad::before {
-  background: var(--signal);
-}
-.deal-page .verdict-label {
-  font-size: 1.3rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin: 4px 0 2px;
-}
-.verdict-saving {
-  font-size: 0.9rem;
-  margin-bottom: 2px;
-}
-.verdict-advice {
-  margin: 14px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-soft);
-  font-size: 0.95rem;
-}
-.meter-zones span {
-  opacity: 0.55;
-}
 
 /* ---- Doppie: interruttore "scambiabile" ---- */
 .mini-wrap {
@@ -9168,16 +9072,6 @@ body {
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
-}
-.verdict-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
-}
-.verdict-note.oracle-hint {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--oracle-soft);
 }
 
 /* ---- vendi le doppie ---- */
@@ -12389,7 +12283,6 @@ button.lp-row:active {
 .bp-head h2,
 .ct th button,
 .ct th:not(:has(button)),
-.deal-page .verdict-label,
 .movie-band,
 .cover-foot {
   text-transform: none;
@@ -18293,4 +18186,273 @@ ul.seen-list {
   .sg-bar {
     bottom: 24px;
   }
+}
+
+/* «Mi conviene?» e «Quanto offrire»: una risposta sola e il massimo da pagare */
+.deal-page > * + *,
+.auc-page > * + * {
+  margin-top: 12px;
+}
+.deal-page .acq-hero,
+.auc-page .acq-hero {
+  margin-bottom: 0;
+}
+.deal-page .auc-mode,
+.auc-page .auc-mode {
+  max-width: none;
+  margin-bottom: 0;
+}
+.deal-line + .deal-line {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  margin-top: 6px;
+}
+.deal-line .deal-item {
+  border-top: 0;
+  flex-wrap: nowrap;
+}
+.deal-line .deal-item-main {
+  flex: 1 1 0;
+}
+.deal-line .deal-item-name {
+  white-space: normal;
+}
+.deal-line .deal-item > b {
+  white-space: nowrap;
+}
+.deal-line .deal-qty {
+  margin: 0;
+}
+.deal-line .deal-qty input,
+.deal-line .wish-remove {
+  min-height: 44px;
+}
+.deal-line .wish-remove {
+  min-width: 44px;
+}
+.deal-line > .field,
+.deal-line > .copy-pick,
+.deal-line > .low-field {
+  margin: 4px 0 12px;
+}
+.deal-which {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+.deal-which svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.25s var(--ease);
+}
+.deal-which[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.deal-offer,
+.copy-pick,
+.low-field {
+  display: grid;
+  gap: 12px;
+}
+.deal-offer .field,
+.low-field .field,
+.deal-page .card-box > .field {
+  margin: 0;
+}
+.deal-offer p {
+  margin: 0;
+}
+.copy-pick .chip,
+.deal-offer .chip {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+}
+.low-field .btn {
+  justify-content: center;
+  min-height: 46px;
+}
+.low-field .field b {
+  color: var(--text);
+  font-weight: 500;
+}
+.low-keep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.low-keep input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.buy-say {
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.buy-say + small {
+  display: block;
+  margin-top: 8px;
+}
+.buy-say.yes {
+  color: #5bd69a;
+}
+.buy-say.mid {
+  color: #e9b02a;
+}
+.buy-say.no {
+  color: #ff7a70;
+}
+.buy-answer .acq-big b {
+  color: #f2f2f0;
+}
+.buy-answer dl {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #2a2d32;
+  font-size: 0.9rem;
+}
+.buy-answer dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.buy-answer dt {
+  color: #a3a7ad;
+}
+.buy-answer dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.buy-trust {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.buy-trust i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.buy-trust.check i {
+  background: var(--gold);
+}
+.buy-trust.weak i {
+  background: var(--danger);
+}
+.buy-trust b,
+.buy-trust small {
+  display: block;
+}
+.buy-trust small {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.resale-rule .stepper {
+  margin: 8px 0;
+}
+.resale-rule .stepper b {
+  min-width: 3.2em;
+  font-size: 1.4rem;
+}
+
+/* Mercato: «Quanto offro?», e la fila della vendita */
+.offer-tools h2 {
+  margin: 0 0 8px;
+}
+.offer-tools > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.offer-tools a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: inherit;
+}
+.offer-tools svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--gold);
+}
+.offer-tools b,
+.offer-tools small {
+  display: block;
+}
+.offer-tools b {
+  font-weight: 600;
+}
+.offer-tools small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.sell-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 18px;
+}
+.sell-steps > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 8px 2px;
+  border: 0;
+  border-top: 3px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+.sell-steps .on {
+  border-top-color: var(--gold);
+}
+.sell-steps span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.sell-steps b {
+  font-size: 0.95rem;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .pc-trade .offer-tools > div {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.resale-rule .stepper button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 1.4rem;
 }

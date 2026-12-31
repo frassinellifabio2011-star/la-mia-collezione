@@ -1,32 +1,42 @@
 // Quanto offrire all'asta (dalla scheda carta): un numero da non superare
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { db } from '../db'
 import { PageHead } from '../components/SectionNav'
-import { auction, type AuctionIn } from '../lib/auctionCore'
+import { Answer, CopyPick, LowField, useResalePct, WhySwitch, type Why } from '../components/BuyParts'
+import { CardImage } from '../components/CardImage'
+import { auction } from '../lib/auctionCore'
+import { resale } from '../lib/buyCore'
+import { selLabel, startSel, type CopySel } from '../lib/copyPick'
+import { readEuro } from '../lib/flipCore'
 import { cardV2 } from '../lib/oracle2Card'
 import { useOracle2For } from '../lib/oracleData'
 import { euro, priceFor } from '../lib/value'
 import { trustOf } from '../components/PriceTrust'
+import { ItemPicker } from './DealPage'
 
 const WHERE = [
   { id: 'ebay', label: 'eBay', fees: 5 },
   { id: 'whatnot', label: 'Whatnot', fees: 6 },
   { id: 'fiera', label: 'Fiera, dal vivo', fees: 0 },
 ] as const
-const num = (s: string) => Number(s.replace(',', '.'))
 
 export function AuctionPage() {
   const [sp] = useSearchParams()
+  const navigate = useNavigate()
   const key = sp.get('card') ?? ''
-  const card = useLiveQuery(() => db.cards.get(key), [key])
+  // null = non c'è (o non l'hai ancora scelta); undefined = sto leggendo
+  const card = useLiveQuery(async () => (key ? ((await db.cards.get(key)) ?? null) : null), [key])
   const set = useLiveQuery(() => (card ? db.sets.get(card.setKey) : undefined), [card?.setKey])
   const have = useLiveQuery(async () => (card ? ((await db.owned.get(card.key))?.total ?? 0) : 0), [card?.key])
   const setHave = useLiveQuery(async () => (card ? (await db.owned.where('setKey').equals(card.setKey).toArray()).filter((o) => o.total > 0).length : 0), [card?.setKey])
-  const [mode, setMode] = useState<AuctionIn['mode']>('tieni')
+  const [mode, setMode] = useState<Why>('tieni')
   const [where, setWhere] = useState<(typeof WHERE)[number]['id']>('ebay')
   const [fees, setFees] = useState('5')
+  const [low, setLow] = useState('')
+  const [picked, setPicked] = useState<CopySel>()
+  const pct = useResalePct()
   useOracle2For(card?.game === 'pokemon' ? card.apiId : undefined)
 
   if (card === undefined) return null
@@ -34,7 +44,10 @@ export function AuctionPage() {
     return (
       <div className="page-pad">
         <PageHead section="scambi" title="Quanto offrire" />
-        <p className="muted">Apri una carta e premi «Quanto offrire» per sapere fino a quanto puoi arrivare in un’asta.</p>
+        <section className="card-box">
+          <p className="muted">Per quale carta è l’asta?</p>
+          <ItemPicker onPick={(it) => navigate(`/asta?card=${encodeURIComponent(it.id)}`, { replace: true })} onCancel={() => navigate('/scambi')} />
+        </section>
       </div>
     )
 
@@ -48,24 +61,42 @@ export function AuctionPage() {
   }
   const total = set?.official ?? set?.total
   const setPct = !have && total ? (setHave ?? 0) / total : undefined
-  const out = auction({ market, fees: num(fees) || 0, mode, oracle, oracleChance: v?.right ? v.right[0] / v.right[1] : undefined, setPct })
+  const out = auction({ market, fees: readEuro(fees) ?? 0, oracle, oracleChance: v?.right ? v.right[0] / v.right[1] : undefined, setPct })
+
+  const sel = picked ?? startSel(card)
+  const cost = readEuro(fees) ?? 0
+  const lowN = readEuro(low) || undefined
+  const r = lowN ? resale(lowN, undefined, { pct: 0, fixed: cost }, pct) : undefined
 
   return (
     <div className="page-pad auc-page">
       <PageHead section="scambi" title="Quanto offrire" meta={`${card.name} · ${set?.name ?? ''} · ${card.num}`} />
-      <div className="segmented auc-mode" role="radiogroup" aria-label="Perché la compri">
-        <span className="seg-pill" style={{ transform: `translateX(${mode === 'rivendi' ? 100 : 0}%)` }} />
-        <button role="radio" aria-checked={mode === 'tieni'} className={mode === 'tieni' ? 'active' : ''} onClick={() => setMode('tieni')}>
-          Per tenerla
-        </button>
-        <button role="radio" aria-checked={mode === 'rivendi'} className={mode === 'rivendi' ? 'active' : ''} onClick={() => setMode('rivendi')}>
-          Per rivenderla
-        </button>
-      </div>
+      <WhySwitch why={mode} onChange={setMode} />
+      {mode === 'rivendi' && (
+        <>
+          {r ? (
+            <Answer tone={r.max > 0 ? 'yes' : 'no'} title={r.max > 0 ? 'Fermati qui' : 'Lascia stare'} max={r.max} maxLabel="Punta al massimo" rows={[[`${pct}% di ${euro(lowN)}`, euro(r.budget)], ['Spedizione e commissioni', `− ${euro(cost)}`]]} />
+          ) : (
+            <Answer tone="mid" title="Prima guarda la più bassa">
+              <p>Senza quel numero non so dirti fino a quanto puntare.</p>
+            </Answer>
+          )}
+          <section className="card-box">
+            <div className="deal-item">
+              <CardImage card={card} className="thumb" />
+              <div className="deal-item-main">
+                <div className="deal-item-name">{card.name}</div>
+                <div className="muted small">{selLabel(card, sel)}</div>
+              </div>
+            </div>
+            <LowField key={`${sel.ver}|${sel.lang}|${sel.cond}`} card={card} set={set} sel={sel} value={low} onChange={setLow} />
+          </section>
+        </>
+      )}
       <section className="buy-box">
         <label className="field">
           <span>Spedizione e commissioni (€)</span>
-          <input type="number" inputMode="decimal" step="0.5" min="0" value={fees} onChange={(e) => setFees(e.target.value)} />
+          <input inputMode="decimal" autoComplete="off" value={fees} onChange={(e) => setFees(e.target.value)} />
         </label>
         <div className="buy-where" role="radiogroup" aria-label="Dove">
           {WHERE.map((w) => (
@@ -84,7 +115,26 @@ export function AuctionPage() {
           ))}
         </div>
       </section>
-      {!out ? (
+      {mode === 'rivendi' ? (
+        <>
+          <section className="card-box">
+            <h2 className="box-title">Quale copia è</h2>
+            <CopyPick
+              card={card}
+              sel={sel}
+              onChange={(s) => {
+                setPicked(s)
+                setLow('')
+              }}
+            />
+          </section>
+          {oracle != null && (
+            <p className="muted small">
+              Oracolo: nei prossimi 3 mesi {Math.abs(oracle) < 0.02 ? 'è stabile' : `probabile ${oracle < 0 ? 'calo' : 'salita'} del ${Math.round(Math.abs(oracle) * 100)}%`}. È un consiglio: non cambia il massimo.
+            </p>
+          )}
+        </>
+      ) : !out ? (
         <p className="muted">Questa carta non ha ancora un prezzo di mercato: non posso calcolare un’offerta.</p>
       ) : (
         <>
@@ -94,7 +144,7 @@ export function AuctionPage() {
               <b className="num">{euro(out.max)}</b>
             </div>
             <p>
-              Oltre, {mode === 'tieni' ? 'la paghi più di quanto vale' : 'non ci guadagni più'}. Fino a <b className="num">{euro(out.good)}</b> è un buon affare.
+              Oltre, la paghi più di quanto vale. Fino a <b className="num">{euro(out.good)}</b> è un buon affare.
             </p>
           </section>
           {trust?.safe != null && card.manualPrice == null && (

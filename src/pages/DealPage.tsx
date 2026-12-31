@@ -1,18 +1,22 @@
-import { Loader2, Plus, Search, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, Loader2, Plus, Search, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { db } from '../db'
+import { db, type CardRec, type SetRec } from '../db'
 import { CardImage, type CardLike } from '../components/CardImage'
 import { Photo } from '../components/Photo'
+import { Answer, Chips, CopyPick, LowField, TrustLine, useResalePct, WhySwitch, type Tone, type Why } from '../components/BuyParts'
+import { costsOf, keep, lotWorth, resale, VINTED_SHIP, type Where } from '../lib/buyCore'
 import { refreshCard } from '../lib/catalog'
+import { selLabel, selTrust, selValue, startSel, type CopySel } from '../lib/copyPick'
+import { readEuro } from '../lib/flipCore'
 import { FORMAT_LABEL, movieValue } from '../lib/movies'
 import { prepareHit, searchLocal, searchMagic, searchPokemon, type SearchHit } from '../lib/search'
+import { useSeenVersion } from '../lib/seen'
 import { showToast } from '../lib/toast'
-import { euro, priceFor, marketOf } from '../lib/value'
+import { euro, priceFor } from '../lib/value'
 import { PageHead } from '../components/SectionNav'
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { CardRec } from '../db'
-import { cardOracle, useOracle, whenIn } from '../lib/oracleData'
+import { cardOracle, useOracle } from '../lib/oracleData'
 
 export interface Item {
   id: string
@@ -25,26 +29,47 @@ export interface Item {
   owned?: number
 }
 
-const FEES = {
-  none: { label: 'Nessuna', pct: 0, fixed: 0 },
-  vinted: { label: 'Vinted (≈5% + 0,70 €)', pct: 0.05, fixed: 0.7 },
-  custom: { label: 'Personalizzata', pct: 0, fixed: 0 },
+/** Una riga di «Mi conviene?»: la copia che stai guardando e i numeri che scrivi tu */
+interface Line extends Item {
+  rec?: CardRec
+  set?: SetRec
+  sel?: CopySel
+  val: string // quanto vale secondo te
+  low: string // la più bassa su Cardmarket
 }
-type FeeKind = keyof typeof FEES
 
-const num = (v: string) => Number(v.replace(',', '.')) || 0
+const WHERE: { id: Where; label: string }[] = [
+  { id: 'vinted', label: 'Vinted' },
+  { id: 'fiera', label: 'In fiera' },
+  { id: 'altro', label: 'Altro' },
+]
+const SHIP: Record<Where, string> = { vinted: String(VINTED_SHIP).replace('.', ','), fiera: '', altro: '' }
 
-/** "Mi conviene?": confronta un'offerta con il valore di mercato */
+const KEEP_SAY: Record<'great' | 'good' | 'fair' | 'bad', [Tone, string]> = { great: ['yes', 'Affare!'], good: ['yes', 'Buon prezzo'], fair: ['mid', 'Nella media'], bad: ['no', 'Caro'] }
+const RESALE_SAY: Record<'si' | 'meno' | 'no', [Tone, string]> = { si: ['yes', 'Sì, conviene'], meno: ['mid', 'Proponi di meno'], no: ['no', 'Lascia stare'] }
+
+async function lineOf(it: Item): Promise<Line> {
+  const rec = await db.cards.get(it.id)
+  const set = rec && (await db.sets.get(rec.setKey))
+  return { ...it, rec, set, sel: rec && startSel(rec), val: '', low: '' }
+}
+/** Il prezzo che sa l'app per quella copia */
+const knownOf = (l: Line) => (l.rec && l.sel ? selValue(l.rec, l.sel) : l.market) || undefined
+/** Quanto vale una copia: quello che hai scritto tu, o il prezzo dell'app. undefined = non lo so */
+const valueOf = (l: Line) => (l.val.trim() ? readEuro(l.val) : knownOf(l)) || undefined
+
+/** "Mi conviene?": quale copia è, perché la compri, e quanto puoi pagare al massimo */
 export function DealPage() {
-
   const [params] = useSearchParams()
-  const [items, setItems] = useState<Item[]>([])
+  const [lines, setLines] = useState<Line[]>([])
+  const [why, setWhy] = useState<Why>('tieni')
+  const [where, setWhere] = useState<Where>('vinted')
   const [price, setPrice] = useState('')
-  const [shipping, setShipping] = useState('')
-  const [fee, setFee] = useState<FeeKind>('none')
-  const [feePct, setFeePct] = useState('0')
-  const [feeFixed, setFeeFixed] = useState('0')
+  const [ship, setShip] = useState(SHIP.vinted)
   const [adding, setAdding] = useState(false)
+  const [open, setOpen] = useState<string>()
+  const pct = useResalePct()
+  useSeenVersion()
 
   // aperta dalla scheda di una carta o di un Blu-ray: la mettiamo già nel conto
   useEffect(() => {
@@ -56,173 +81,148 @@ export function DealPage() {
         const c = await db.cards.get(cardKey)
         const o = await db.owned.get(cardKey)
         const set = c ? await db.sets.get(c.setKey) : undefined
-        if (c) setItems([{ id: c.key, label: c.name, sub: `${set?.name ?? ''} · ${c.num}`, card: c, market: priceFor(c), qty: 1, owned: o?.total }])
+        if (c) setLines([await lineOf({ id: c.key, label: c.name, sub: `${set?.name ?? ''} · ${c.num}`, card: c, qty: 1, owned: o?.total })])
       } else if (movieKey) {
         const m = await db.movies.get(movieKey)
-        if (m)
-          setItems([{ id: m.key, label: m.title, sub: FORMAT_LABEL[m.format], photo: m.photos[0], market: movieValue(m) || undefined, qty: 1, owned: 1 }])
+        if (m) setLines([{ id: m.key, label: m.title, sub: FORMAT_LABEL[m.format], photo: m.photos[0], market: movieValue(m) || undefined, qty: 1, owned: 1, val: '', low: '' }])
       }
     })()
   }, [params])
 
-  // per una carta sola: dati di mercato completi e previsione dell'oracolo
-  const single = items.length === 1 && items[0].qty === 1 ? items[0] : undefined
+  const up = (id: string, x: Partial<Line>) => setLines((l) => l.map((y) => (y.id === id ? { ...y, ...x } : y)))
+  // un'altra copia ha un altro prezzo: i numeri scritti per quella di prima non valgono più
+  const setSel = (id: string, sel: CopySel) => up(id, { sel, val: '', low: '' })
+
+  const lot = lines.length > 1 || lines.some((l) => l.qty > 1)
+  const single = !lot ? lines[0] : undefined
+  const costs = costsOf(where, readEuro(ship) ?? 0)
+  const ask = readEuro(price)
+
+  // l'Oracolo è un consiglio, solo per chi tiene la carta: non cambia il massimo
   const oracleModel = useOracle()
-  const singleInfo = useLiveQuery(async () => {
-    if (!single?.card?.key) return undefined
-    const card = await db.cards.get(single.card.key)
-    const set = card ? await db.sets.get(card.setKey) : undefined
-    const hist = card ? await db.prices.get(card.key) : undefined
-    return { card, set, hist: hist?.points }
-  }, [single?.card?.key])
-  const oracle = singleInfo?.card ? cardOracle(oracleModel, singleInfo.card as CardRec, singleInfo.set, singleInfo.hist) : undefined
-  const cmLow = singleInfo?.card ? marketOf(singleInfo.card)?.low : undefined
+  const hist = useLiveQuery(async () => (single?.rec ? (await db.prices.get(single.rec.key))?.points : undefined), [single?.rec?.key])
+  const oracle = single?.rec ? cardOracle(oracleModel, single.rec, single.set, hist) : undefined
 
-  const r = useMemo(() => {
-    const market = items.reduce((a, i) => a + (i.market ?? 0) * i.qty, 0)
-    // lotto: le carte sotto 1 € valgono la metà quando le rivendi (difficili da piazzare una per una)
-    const realistic = items.length > 1 || items.some((i) => i.qty > 1) ? items.reduce((a, i) => a + ((i.market ?? 0) >= 1 ? (i.market ?? 0) : (i.market ?? 0) * 0.5) * i.qty, 0) : market
-    const missing = items.some((i) => i.market == null)
-    const p = num(price)
-    const ship = num(shipping)
-    const pct = fee === 'custom' ? num(feePct) / 100 : FEES[fee].pct
-    const fixed = fee === 'custom' ? num(feeFixed) : FEES[fee].fixed
-    const fees = p > 0 ? p * pct + fixed : 0
-    const total = p + ship + fees
-    const ratio = realistic > 0 && p > 0 ? total / realistic : undefined
-    // prezzo massimo da offrire per stare all'85% del valore (realistico, per i lotti)
-    const maxOffer = realistic > 0 ? Math.max(0, (realistic * 0.85 - ship - fixed) / (1 + pct)) : undefined
-    return { market, realistic, missing, total, fees, ratio, maxOffer, saving: market - total }
-  }, [items, price, shipping, fee, feePct, feeFixed])
+  const answer = () => {
+    if (why === 'rivendi') {
+      const lows = lines.map((l) => readEuro(l.low) || undefined)
+      if (lows.some((x) => x == null)) {
+        const n = lows.filter((x) => x == null).length
+        return (
+          <Answer tone="mid" title="Prima guarda la più bassa">
+            <p>{lot ? `Ne ${n === 1 ? 'manca 1' : `mancano ${n}`}. ` : ''}Senza quel numero non so dirti se conviene rivenderla.</p>
+          </Answer>
+        )
+      }
+      const low = Math.round(lines.reduce((a, l, i) => a + lows[i]! * l.qty, 0) * 100) / 100
+      const r = resale(low, ask, costs, pct)
+      const rows: [string, string][] = [[`${pct}% di ${euro(low)}`, euro(r.budget)]]
+      if (r.total != null) rows.push(['Così pagheresti in tutto', euro(r.total)], [`${r.gain! < 0 ? 'Perdita' : 'Guadagno'} alla più bassa, busta tolta`, `${r.gain! < 0 ? '−' : '+'} ${euro(Math.abs(r.gain!))}`])
+      const [tone, title] = r.id === 'scrivi' ? (['mid', 'Scrivi il prezzo richiesto'] as const) : RESALE_SAY[r.id]
+      return (
+        <Answer tone={tone} title={title} max={r.max} rows={rows}>
+          {r.max <= 0 && <p>I costi si mangiano tutto quello che puoi spendere.</p>}
+        </Answer>
+      )
+    }
+    const values = lines.map(valueOf)
+    const missing = lines.filter((_, i) => values[i] == null)
+    if (missing.length)
+      return lot ? (
+        <Answer tone="mid" title={missing.length === 1 ? 'Manca il valore di una carta' : `Mancano i valori di ${missing.length} carte`} rows={missing.map((l) => [l.label, 'non lo so'])}>
+          <p>Scrivilo tu qui sopra: su un totale incompleto non do un verdetto.</p>
+        </Answer>
+      ) : (
+        <Answer tone="mid" title="Non so quanto vale">
+          <p>Scrivi tu il valore qui sotto.</p>
+        </Answer>
+      )
+    const full = lines.reduce((a, l, i) => a + values[i]! * l.qty, 0)
+    const worth = lotWorth(lines.map((l, i) => ({ value: values[i]!, qty: l.qty })))
+    if (worth <= 0) return null
+    const r = keep(worth, ask, costs)
+    const rows: [string, string][] = [['Vale circa', euro(worth)]]
+    if (r.total != null) rows.push(['Paghi in tutto', euro(r.total)])
+    const [tone, title] = r.id === 'scrivi' ? (['mid', 'Scrivi il prezzo richiesto'] as const) : KEEP_SAY[r.id]
+    return (
+      <Answer tone={tone} title={title} max={r.max} rows={rows}>
+        {worth < full - 0.5 && <p>Le carte sotto 1 € contano la metà, perché rivenderle una per una è difficile. A prezzo pieno sarebbero {euro(full)}.</p>}
+        {oracle?.f.verdict === 'aspetta' && r.id !== 'great' && <p>Oracolo: potrebbe scendere di circa il {Math.abs(Math.round(oracle.f.minPct * 100))}% in {Math.max(2, Math.round((oracle.f.waitDays ?? 14) / 7))} settimane. È un consiglio: se non hai fretta, aspetta.</p>}
+        {oracle?.f.verdict === 'compra' && <p>Oracolo: è in salita, circa +{Math.round(oracle.f.pct90 * 100)}% in 3 mesi. È un consiglio: non cambia il massimo.</p>}
+      </Answer>
+    )
+  }
 
-  const verdict =
-    r.ratio == null
-      ? null
-      : r.ratio <= 0.8
-        ? { id: 'great', label: 'Affare!', text: 'Paghi molto meno del valore di mercato.' }
-        : r.ratio <= 1
-          ? { id: 'good', label: 'Buon prezzo', text: 'Sei sotto il valore di mercato.' }
-          : r.ratio <= 1.15
-            ? { id: 'fair', label: 'Nella media', text: 'Prezzo pieno: puoi provare a trattare.' }
-            : { id: 'bad', label: 'Caro', text: 'Stai pagando più di quanto vale oggi.' }
+  const valField = (l: Line) => {
+    const known = knownOf(l)
+    return (
+      <label className="field">
+        <span>{known ? 'Per te vale altro? Scrivilo (€)' : 'Quanto vale secondo te (€)'}</span>
+        <input inputMode="decimal" autoComplete="off" value={l.val} placeholder={known ? euro(known).replace(/\s?€/, '') : 'non lo so'} onChange={(e) => up(l.id, { val: e.target.value })} />
+      </label>
+    )
+  }
+  const lowField = (l: Line) => <LowField key={`${l.id}|${l.sel?.ver}|${l.sel?.lang}|${l.sel?.cond}`} card={l.rec} set={l.set} sel={l.sel} value={l.low} onChange={(low) => up(l.id, { low })} />
 
   return (
     <div className="page-pad narrow-page deal-page">
-      <PageHead section="scambi" title="Mi conviene?" meta="prima di comprare, confronta con il mercato" />
+      <PageHead section="scambi" title="Mi conviene?" meta="quanto puoi pagare al massimo" />
 
-      {verdict && (
-        <section className={`verdict v-${verdict.id}`} key={verdict.id}>
-          <span className="mono-label">Verdetto</span>
-          <div className="verdict-label">{verdict.label}</div>
-          {num(price) > 0 && r.market > 0 && (
-            <div className={`verdict-saving mono ${r.saving >= 0 ? 'up' : 'down'}`}>
-              {r.saving >= 0 ? 'Risparmi' : 'Paghi in più'} {euro(Math.abs(r.saving))}
-              {r.market > 0 && ` (${r.saving >= 0 ? '−' : '+'}${Math.round((Math.abs(r.saving) / r.market) * 100)}%)`}
-            </div>
-          )}
-          <p>{verdict.text}</p>
-          <div className="meter" aria-hidden="true">
-            <div className="meter-zones">
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
-            <span className="meter-mark" style={{ left: `${Math.min(100, Math.max(0, ((r.ratio! - 0.6) / 0.8) * 100))}%` }} />
-          </div>
-          <div className="meter-scale">
-            <span>affare</span>
-            <span>valore di mercato</span>
-            <span>caro</span>
-          </div>
-          {r.realistic < r.market - 0.5 && (
-            <p className="verdict-note">
-              Valore realistico del lotto <b className="num">{euro(r.realistic)}</b>: le carte sotto 1 € contano la metà, perché rivenderle una per una è difficile.
-            </p>
-          )}
-          {cmLow != null && num(price) > 0 && r.total < cmLow && (
-            <p className="verdict-note">
-              Costa meno dell’offerta più bassa su Cardmarket (<b className="num">{euro(cmLow)}</b>).
-            </p>
-          )}
-          {oracle && oracle.f.verdict === 'aspetta' && (r.ratio ?? 0) > 0.85 && (
-            <p className="verdict-note oracle-hint">
-              Oracolo: tra circa {Math.max(2, Math.round((oracle.f.waitDays ?? 14) / 7))} settimane potrebbe costare intorno a{' '}
-              <b className="num">{euro(oracle.price * (1 + oracle.f.minPct))}</b> ({Math.round(oracle.f.minPct * 100)} %, verso {whenIn(oracle.f.waitDays ?? 14)}). Se non hai fretta, aspetta.
-            </p>
-          )}
-          {oracle && oracle.f.verdict === 'compra' && (
-            <p className="verdict-note oracle-hint">Oracolo: è in salita (circa +{Math.round(oracle.f.pct90 * 100)} % in 3 mesi). A questo prezzo conviene non aspettare.</p>
-          )}
-          {r.maxOffer != null && r.market > 0 && (
-            <p className="verdict-advice">
-              Non pagare più di <b className="num">{euro(r.maxOffer)}</b>
-            </p>
-          )}
-        </section>
-      )}
-
-      <section className="card-box deal-items">
-        <div className="section-head">
-          <h2>Cosa compri</h2>
-          <span className="muted small">{items.length > 1 ? `lotto di ${items.reduce((a, i) => a + i.qty, 0)}` : ''}</span>
-        </div>
-        {items.length === 0 && !adding && (
-          <p className="muted">Aggiungi la carta (o le carte del lotto) che vuoi comprare: il valore di mercato lo prendo io.</p>
-        )}
-        {items.map((it) => (
-          <div key={it.id} className="deal-item">
-            {it.card ? <CardImage card={it.card} className="thumb" /> : it.photo ? <Photo imageKey={it.photo} className="thumb" /> : <span className="thumb deal-free" />}
-            <div className="deal-item-main">
-              <div className="deal-item-name">{it.label}</div>
-              <div className="muted small">
-                {it.sub}
-                {it.owned ? ` · ne hai già ${it.owned}` : ''}
+      <section className="card-box deal-items" aria-label="Cosa compri">
+        {lines.length === 0 && !adding && <p className="muted">Aggiungi la carta, o le carte del lotto, che vuoi comprare.</p>}
+        {lines.map((l) => {
+          const v = valueOf(l)
+          const shown = lot && open === l.id
+          return (
+            <div key={l.id} className="deal-line">
+              <div className="deal-item">
+                {l.card ? <CardImage card={l.card} className="thumb" /> : l.photo ? <Photo imageKey={l.photo} className="thumb" /> : <span className="thumb deal-free" />}
+                <div className="deal-item-main">
+                  <div className="deal-item-name">{l.label}</div>
+                  <div className="muted small">
+                    {l.rec && l.sel ? `${l.sub} · ${selLabel(l.rec, l.sel)}` : l.sub}
+                    {l.owned ? ` · ne hai già ${l.owned}` : ''}
+                  </div>
+                </div>
+                {lot && why === 'tieni' && <b className="num">{v == null ? 'non lo so' : euro(v)}</b>}
+                <label className="deal-qty">
+                  <span className="sr">Quantità di {l.label}</span>
+                  <input inputMode="numeric" value={l.qty} onChange={(e) => up(l.id, { qty: Math.max(1, Math.min(999, Math.floor(Number(e.target.value)) || 1)) })} />
+                </label>
+                <button className="wish-remove" onClick={() => setLines((x) => x.filter((y) => y.id !== l.id))} aria-label={`Togli ${l.label}`}>
+                  <Trash2 />
+                </button>
               </div>
+              {lot && (
+                <>
+                  {l.rec && l.sel && (
+                    <button className="link-btn deal-which" aria-expanded={shown} onClick={() => setOpen(shown ? undefined : l.id)}>
+                      Quale copia è <ChevronDown aria-hidden="true" />
+                    </button>
+                  )}
+                  {shown && l.rec && l.sel && <CopyPick card={l.rec} sel={l.sel} onChange={(s) => setSel(l.id, s)} />}
+                  {why === 'rivendi' ? lowField(l) : (knownOf(l) == null || shown || !l.rec) && valField(l)}
+                </>
+              )}
             </div>
-            <label className="deal-qty">
-              <span className="sr">Quantità</span>
-              <input
-                inputMode="numeric"
-                value={it.qty}
-                onChange={(e) => setItems((l) => l.map((x) => (x.id === it.id ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) } : x)))}
-              />
-            </label>
-            <label className="deal-market">
-              <span className="sr">Valore di mercato</span>
-              <input
-                inputMode="decimal"
-                placeholder="valore €"
-                defaultValue={it.market != null ? String(Math.round(it.market * 100) / 100).replace('.', ',') : ''}
-                onChange={(e) => {
-                  const v = e.target.value
-                  setItems((l) => l.map((x) => (x.id === it.id ? { ...x, market: v === '' ? undefined : num(v) } : x)))
-                }}
-              />
-            </label>
-            <button className="wish-remove" onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} aria-label="Togli">
-              <Trash2 />
-            </button>
-          </div>
-        ))}
+          )
+        })}
         {adding ? (
           <ItemPicker
-            onPick={(it) => {
-              setItems((l) => (l.some((x) => x.id === it.id) ? l : [...l, it]))
+            onPick={async (it) => {
+              const line = await lineOf(it)
+              setLines((l) => (l.some((x) => x.id === it.id) ? l : [...l, line]))
               setAdding(false)
             }}
             onCancel={() => setAdding(false)}
           />
         ) : (
-          <div className="row gap wrap" style={{ marginTop: 10 }}>
+          <div className="row gap wrap" style={{ marginTop: lines.length ? 10 : 0 }}>
             <button className="btn ghost small" onClick={() => setAdding(true)}>
               <Search />
               Aggiungi carta
             </button>
-            <button
-              className="btn ghost small"
-              onClick={() => setItems((l) => [...l, { id: `free:${Date.now()}`, label: 'Altro oggetto', sub: 'scrivi tu il valore', qty: 1 }])}
-            >
+            <button className="btn ghost small" onClick={() => setLines((l) => [...l, { id: `free:${Date.now()}`, label: 'Altro oggetto', sub: 'scrivi tu il valore', qty: 1, val: '', low: '' }])}>
               <Plus />
               Voce libera
             </button>
@@ -230,72 +230,56 @@ export function DealPage() {
         )}
       </section>
 
-      <section className="card-box">
-        <h2 className="box-title">L'offerta</h2>
-        <div className="two-col">
-          <label className="field">
-            <span>Prezzo richiesto (€)</span>
-            <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" />
-          </label>
-          <label className="field">
-            <span>Spedizione (€)</span>
-            <input inputMode="decimal" value={shipping} onChange={(e) => setShipping(e.target.value)} placeholder="0,00" />
-          </label>
-        </div>
-        <div className="field">
-          <span>Commissioni</span>
-          <div className="row gap wrap">
-            {(Object.keys(FEES) as FeeKind[]).map((k) => (
-              <button key={k} className={`chip ${fee === k ? 'active' : ''}`} onClick={() => setFee(k)}>
-                {FEES[k].label}
-              </button>
-            ))}
-          </div>
-        </div>
-        {fee === 'custom' && (
-          <div className="two-col">
-            <label className="field">
-              <span>Percentuale (%)</span>
-              <input inputMode="decimal" value={feePct} onChange={(e) => setFeePct(e.target.value)} />
-            </label>
-            <label className="field">
-              <span>Fisso (€)</span>
-              <input inputMode="decimal" value={feeFixed} onChange={(e) => setFeeFixed(e.target.value)} />
-            </label>
-          </div>
-        )}
-        {fee === 'vinted' && <p className="muted small">Tariffa indicativa della protezione acquisti: controlla quella mostrata da Vinted al pagamento.</p>}
-      </section>
+      {lines.length > 0 && (
+        <>
+          <WhySwitch why={why} onChange={setWhy} />
+          {answer()}
+          {single?.rec && single.sel && why === 'tieni' && (single.val.trim() ? <TrustLine t={{ level: 'check', title: 'Valore scritto da te', text: 'Vale solo per questo conto.' }} /> : <TrustLine t={selTrust(single.rec, single.sel)} />)}
+          {single && why === 'rivendi' && (
+            <>
+              <TrustLine
+                t={
+                  readEuro(single.low)
+                    ? { level: 'ok', title: 'Prezzo visto da te', text: 'È la più bassa in vendita, non un prezzo già venduto.' }
+                    : { level: 'weak', title: 'Prezzo da vedere', text: 'Cercala su Cardmarket e scrivi il numero.' }
+                }
+              />
+              <section className="card-box">{lowField(single)}</section>
+            </>
+          )}
+          {single && why === 'tieni' && knownOf(single) == null && <section className="card-box">{valField(single)}</section>}
 
-      {items.length > 0 && (
-        <section className="card-box deal-sum">
-          <dl className="info-list">
-            <div>
-              <dt>Valore di mercato{r.missing ? ' (incompleto)' : ''}</dt>
-              <dd className="num">{euro(r.market)}</dd>
-            </div>
-            <div>
-              <dt>Paghi in tutto</dt>
-              <dd className="num">
-                {euro(r.total)}
-                {r.fees > 0 && <span className="muted small"> (di cui {euro(r.fees)} commissioni)</span>}
-              </dd>
-            </div>
-            {num(price) > 0 && r.market > 0 && (
-              <div>
-                <dt>{r.saving >= 0 ? 'Risparmi' : 'Paghi in più'}</dt>
-                <dd className={`num ${r.saving >= 0 ? 'up' : 'down'}`}>{euro(Math.abs(r.saving))}</dd>
-              </div>
+          <section className="card-box deal-offer">
+            <label className="field">
+              <span>Prezzo richiesto (€)</span>
+              <input inputMode="decimal" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" />
+            </label>
+            <Chips
+              label="Dove la compri"
+              now={where}
+              onPick={(w) => {
+                setWhere(w)
+                setShip(SHIP[w])
+              }}
+              xs={WHERE}
+            />
+            {where !== 'fiera' && (
+              <label className="field">
+                <span>Spedizione (€)</span>
+                <input inputMode="decimal" autoComplete="off" value={ship} onChange={(e) => setShip(e.target.value)} placeholder="0,00" />
+              </label>
             )}
-            {r.maxOffer != null && r.market > 0 && (
-              <div>
-                <dt>Per un buon affare offri al massimo</dt>
-                <dd className="num gold-text">{euro(r.maxOffer)}</dd>
-              </div>
-            )}
-          </dl>
-          {r.missing && <p className="muted small" style={{ marginTop: 8 }}>Alcune voci non hanno un valore: scrivilo tu per un confronto preciso.</p>}
-        </section>
+            {where === 'vinted' && <p className="muted small">Protezione acquisti già contata: 5% + 0,70 €. Controlla quella che Vinted mostra al pagamento.</p>}
+          </section>
+
+          {single?.rec && single.sel && (
+            <section className="card-box">
+              <h2 className="box-title">Quale copia è</h2>
+              <CopyPick card={single.rec} sel={single.sel} onChange={(s) => setSel(single.id, s)} />
+            </section>
+          )}
+          {single && why === 'tieni' && knownOf(single) != null && <section className="card-box">{valField(single)}</section>}
+        </>
       )}
     </div>
   )
