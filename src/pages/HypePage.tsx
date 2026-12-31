@@ -126,7 +126,7 @@ export function HypePage() {
           <p className="muted small">L’hype arriva spesso prima del prezzo, ma non sempre. L’Oracolo salva questi segnali ogni notte e imparerà da solo se aiutano davvero a prevedere: se non servono, non li userà.</p>
         </>
       )}
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+      {open && <CardSheet start="prezzo" cardKey={open} onClose={() => setOpen(undefined)} />}
     </div>
   )
 }

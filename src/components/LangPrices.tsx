@@ -39,23 +39,13 @@ export function pairText(card: CardRec | undefined, variant?: Variant): string |
   return p != null ? euro(p) : undefined
 }
 
-/** Scheda carta: quanto costa in italiano e in inglese, dove cercarla e la lingua delle tue copie */
-export function LangBox({ card, set, owned }: { card: CardRec; set?: SetRec; owned?: OwnedRec }) {
+/** Scheda carta: quanto costa in italiano e in inglese, e dove cercarla */
+export function LangBox({ card, set }: { card: CardRec; set?: SetRec }) {
   const pair = pairOf(card, fitVariant(card, 'normal'))
   if (!pair) return null
   const main = mainOf(card)
   const us = fromUs(card)
   const seen = { IT: seenPrice(card, 'normal', 'IT'), EN: seenPrice(card, 'normal', 'EN') }
-  // copie di cui non hai ancora segnato la lingua
-  const free = variantsOf(card, owned)
-    .map((v) => ({ v, n: (owned?.qty[v] ?? 0) - (owned?.lots ?? []).filter((l) => l.variant === v).reduce((a, l) => a + l.n, 0) }))
-    .filter((x) => x.n > 0)
-  const copies = free.reduce((a, x) => a + x.n, 0)
-  const mark = async (lang: CardLang) => {
-    for (const x of free) await saveLot(card, { id: newLotId(), variant: x.v, n: x.n, lang })
-    haptic()
-    showToast(`${copies === 1 ? 'Copia segnata' : `${copies} copie segnate`} in ${LANG_LABEL[lang].toLowerCase()}`)
-  }
   return (
     <section className="lang-box" aria-label="Prezzo italiano e inglese">
       <div className="lang-tiles sp">
@@ -90,17 +80,32 @@ export function LangBox({ card, set, owned }: { card: CardRec; set?: SetRec; own
           </a>
         ))}
       </div>
-      {copies > 0 && (
-        <div className="lang-mark">
-          <span className="small">{copies === 1 ? 'In che lingua è la tua copia?' : `In che lingua sono le tue ${copies} copie?`}</span>
-          {CARD_LANGS.map((l) => (
-            <button key={l} className="chip" onClick={() => mark(l)}>
-              {LANG_LABEL[l]}
-            </button>
-          ))}
-        </div>
-      )}
     </section>
+  )
+}
+
+/** Scheda carta: la lingua delle copie di cui non l'hai ancora segnata */
+export function LangMark({ card, owned }: { card: CardRec; owned?: OwnedRec }) {
+  if (!pairOf(card, fitVariant(card, 'normal'))) return null
+  const free = variantsOf(card, owned)
+    .map((v) => ({ v, n: (owned?.qty[v] ?? 0) - (owned?.lots ?? []).filter((l) => l.variant === v).reduce((a, l) => a + l.n, 0) }))
+    .filter((x) => x.n > 0)
+  const copies = free.reduce((a, x) => a + x.n, 0)
+  const mark = async (lang: CardLang) => {
+    for (const x of free) await saveLot(card, { id: newLotId(), variant: x.v, n: x.n, lang })
+    haptic()
+    showToast(`${copies === 1 ? 'Copia segnata' : `${copies} copie segnate`} in ${LANG_LABEL[lang].toLowerCase()}`)
+  }
+  if (!copies) return null
+  return (
+    <div className="lang-mark">
+      <span className="small">{copies === 1 ? 'In che lingua è la tua copia?' : `In che lingua sono le tue ${copies} copie?`}</span>
+      {CARD_LANGS.map((l) => (
+        <button key={l} className="chip" onClick={() => mark(l)}>
+          {LANG_LABEL[l]}
+        </button>
+      ))}
+    </div>
   )
 }
 

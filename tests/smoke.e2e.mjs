@@ -61,6 +61,8 @@ await step('Home vuota si apre', async () => {
   await noCrash()
 })
 
+const parte = (n) => page.click(`.sheet [role="tab"]:has-text("${n}")`) // scheda carta: Copie, Prezzo, Scopri
+
 await step('Nuovo set personalizzato con cel a strati', async () => {
   await go('/nuovo-set')
   await page.fill('input[placeholder^="es. Cuphead"]', 'Serie di prova')
@@ -289,6 +291,44 @@ await step('Copia di sicurezza e ripristino', async () => {
   await go('/profilo')
   await expectVisible('.safety > .lp-row b:has-text("Copia di")')
   const before = await owned()
+  // rivendite e vendite: quella della copia torna con la data di adesso, quella nuova sparisce con la lapide
+  const x = (what) =>
+    page.evaluate(
+      (what) =>
+        new Promise((ok) => {
+          const c = indexedDB.open('la-mia-collezione-copie')
+          c.onsuccess = () => {
+            const m = indexedDB.open('collefabione')
+            m.onsuccess = () => {
+              const t = m.result.transaction('meta', 'readwrite').objectStore('meta')
+              if (what === 'leggi') {
+                const out = {}
+                for (const k of ['x:flip:vecchia', 'x:flip:nuova', 'tombstones']) t.get(k).onsuccess = (e) => (out[k] = e.target.result?.value)
+                t.transaction.oncomplete = () => ok(out)
+              } else if (what === 'togli') {
+                t.delete('x:flip:vecchia')
+                t.transaction.oncomplete = ok
+              } else {
+                t.put({ key: 'x:flip:nuova', value: { v: { id: 'nuova', name: 'Nuova', n: 1 }, at: 5 } })
+                t.transaction.oncomplete = () => {
+                  const st = c.result.transaction('copies', 'readwrite').objectStore('copies')
+                  st.getAll().onsuccess = (e) => {
+                    for (const r of e.target.result) {
+                      const d = JSON.parse(r.data)
+                      d.extras = [...(d.extras ?? []), { key: 'x:flip:vecchia', v: { id: 'vecchia', name: 'Vecchia', n: 1 }, at: 3 }]
+                      st.put({ ...r, data: JSON.stringify(d) })
+                    }
+                  }
+                  st.transaction.oncomplete = ok
+                }
+              }
+            }
+          }
+        }),
+      what,
+    )
+  await x('prepara')
+  await page.reload() // la pagina tiene in memoria la copia letta prima
   await page.goto(setUrl)
   await page.waitForTimeout(800)
   await page.click('button[aria-label="Altre azioni"]')
@@ -305,6 +345,10 @@ await step('Copia di sicurezza e ripristino', async () => {
   await acceptAsk()
   await page.waitForTimeout(2000)
   if ((await owned()) !== expected) throw new Error(`dopo il ripristino ${await owned()} copie invece di ${expected}`)
+  const e = await x('leggi')
+  if (e['x:flip:vecchia']?.v.name !== 'Vecchia' || Date.now() - e['x:flip:vecchia'].at > 60000) throw new Error('la rivendita non è tornata, o con la data vecchia')
+  if (e['x:flip:nuova'] || !e.tombstones['x:flip:nuova']) throw new Error('la rivendita nuova doveva sparire anche sugli altri dispositivi')
+  await x('togli')
 })
 
 // tutte le altre schermate si aprono senza errori
@@ -663,6 +707,7 @@ await step('Stesso disegno e uguale per giocare: scheda carta e mazzo', async ()
   // prima si ricarica (via i dati vecchi dalla memoria), poi si apre la carta: la ricarica chiuderebbe la scheda
   await page.reload()
   await page.goto(BASE + '#/set/' + encodeURIComponent(info.setKey) + '?carta=' + encodeURIComponent(info.key))
+  await parte('Scopri')
   await expectVisible('.tw-box:has-text("Stesso disegno in altri set")')
   if ((await page.locator('.tw-row').count()) !== 2) throw new Error('dovrebbero esserci 2 versioni')
   await expectVisible('.tw-row .tw-p.low:has-text("la più economica")')
@@ -1093,11 +1138,13 @@ await step('Prezzo italiano e inglese: scheda, lingua della copia e lingua princ
   )
   const url = BASE + '#/set/' + encodeURIComponent('pokemon:zzl') + '?carta=' + encodeURIComponent('pokemon:zzl-1')
   await page.goto(url)
+  await expectVisible('.price-box .big:has-text("6,40")')
+  await parte('Prezzo')
   await expectVisible('.lang-tiles .on:has-text("6,40")')
   await expectVisible('.lang-tiles:has-text("10,00")')
-  await expectVisible('.price-box .big:has-text("6,40")')
   if (!(await page.locator('.lang-links a:has-text("Cerca in italiano")').getAttribute('href')).includes('language=5')) throw new Error('il link non cerca in italiano')
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/lingua.png' })
+  await parte('Copie')
   await page.click('.lang-mark button:has-text("Inglese")')
   await expectVisible('.price-box .big:has-text("10,00")')
   if (await page.locator('.lang-mark').count()) throw new Error('la domanda sulla lingua resta')
@@ -1105,6 +1152,7 @@ await step('Prezzo italiano e inglese: scheda, lingua della copia e lingua princ
   await page.click('.lang-set button:has-text("Inglese")')
   await page.waitForTimeout(1500)
   await page.goto(url)
+  await parte('Prezzo')
   await expectVisible('.lang-tiles .on:has-text("10,00")')
   await page.evaluate(() => new Promise((ok) => { localStorage.removeItem('main-lang'); const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['cards', 'sets', 'owned'], 'readwrite'); t.objectStore('cards').delete('pokemon:zzl-1'); t.objectStore('owned').delete('pokemon:zzl-1'); t.objectStore('sets').delete('pokemon:zzl'); t.oncomplete = ok } }))
   await go('/')
@@ -1135,6 +1183,7 @@ await step('Ho visto questo prezzo: scrivi, vale subito, insegna, si toglie', as
   const url = (i) => BASE + '#/set/' + encodeURIComponent('pokemon:dpzz') + '?carta=' + encodeURIComponent(`pokemon:dpzz-9${i}`)
   await go('/')
   await page.goto(url(0))
+  await parte('Prezzo')
   await expectVisible('.lang-tiles:has-text("19,50")') // 30 × 65%
   await expectVisible('.lang-warn')
   if (process.env.SHOTS) await page.locator('.seen-open').scrollIntoViewIfNeeded().then(() => page.screenshot({ path: process.env.SHOTS + '/prezzi-scheda.png' }))
@@ -1159,10 +1208,12 @@ await step('Ho visto questo prezzo: scrivi, vale subito, insegna, si toglie', as
   // tre carte viste: la quarta stima cambia; con due no
   await go('/')
   await page.goto(url(1))
+  await parte('Prezzo')
   await expectVisible('.lang-tiles:has-text("19,50")')
   await write('Inglese', 'Near Mint', '39')
   await go('/')
   await page.goto(url(2))
+  await parte('Prezzo')
   await write('Inglese', 'Near Mint', '39')
   await go('/prezzi/imparato')
   await expectVisible('.lrn-row:has-text("Altre carte fino al 2010"):has-text("130%")')
@@ -1171,6 +1222,7 @@ await step('Ho visto questo prezzo: scrivi, vale subito, insegna, si toglie', as
   // togli: torna la stima
   await go('/')
   await page.goto(url(0))
+  await parte('Prezzo')
   await page.click('.seen-row:has-text("Inglese") .link-btn')
   await page.waitForTimeout(500)
   if (await page.locator('.seen-mark').count()) throw new Error('il prezzo tolto resta')
@@ -1179,6 +1231,7 @@ await step('Ho visto questo prezzo: scrivi, vale subito, insegna, si toglie', as
   await page.reload()
   await page.waitForTimeout(700)
   await page.goto(url(1))
+  await parte('Prezzo')
   await expectVisible('.lang-tiles:has-text("39,00")')
   await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['cards', 'sets', 'owned', 'meta'], 'readwrite'); for (const i of [0, 1, 2]) { t.objectStore('cards').delete(`pokemon:dpzz-9${i}`); t.objectStore('owned').delete(`pokemon:dpzz-9${i}`); for (const l of ['IT', 'EN']) for (const c of ['NM', 'GD']) t.objectStore('meta').delete(`x:seen:pokemon:dpzz-9${i}|normal|${l}|${c}`) } t.objectStore('sets').delete('pokemon:dpzz'); t.oncomplete = ok } }))
   await go('/')
@@ -1521,6 +1574,74 @@ await step('Mercato: Quanto offro? e la fila della vendita', async () => {
   await page.click('.sell-steps a:has-text("Da spedire")')
   await expectVisible('text=Pacco della fila')
   await ship(false)
+  await page.reload()
+  await noCrash()
+})
+
+await step('Scheda carta in tre parti: quello che scrivi resta, e «Metti in vendita» arriva già scelto', async () => {
+  const db = (add) =>
+    page.evaluate(
+      (add) =>
+        new Promise((ok) => {
+          const r = indexedDB.open('collefabione')
+          r.onsuccess = () => {
+            const t = r.result.transaction(['cards', 'sets', 'owned'], 'readwrite')
+            const key = 'pokemon:svww-01'
+            if (add) {
+              t.objectStore('sets').put({ key: 'pokemon:svww', game: 'pokemon', id: 'svww', name: 'Set in tre', total: 1, loadedAt: Date.now() })
+              t.objectStore('cards').put({ key, game: 'pokemon', setKey: 'pokemon:svww', apiId: 'svww-01', num: '01', idx: 0, name: 'Trifoglino', artist: 'Mano di Prova', variants: ['normal'], prices: { normal: 12 }, priceAt: Date.now(), priceV: 99 })
+              t.objectStore('owned').put({ cardKey: key, setKey: 'pokemon:svww', game: 'pokemon', qty: { normal: 1 }, total: 1, lots: [{ id: 'z', variant: 'normal', n: 1, lang: 'EN', cond: 'NM' }], updatedAt: Date.now() })
+            } else {
+              t.objectStore('sets').delete('pokemon:svww')
+              t.objectStore('cards').delete(key)
+              t.objectStore('owned').delete(key)
+            }
+            t.oncomplete = ok
+          }
+        }),
+      add,
+    )
+  await db(true)
+  const url = BASE + '#/set/' + encodeURIComponent('pokemon:svww') + '?carta=' + encodeURIComponent('pokemon:svww-01')
+  await go('/')
+  await page.reload()
+  await page.goto(url)
+  await expectVisible('.sheet .cv-price:has-text("12,00"):has-text("in inglese, Near Mint")') // la tua copia, non il prezzo italiano
+  const shot = async (n) => {
+    await page.waitForTimeout(700)
+    const h = await page.locator('.sheet').evaluate((e) => [e.scrollHeight, e.clientHeight, e.scrollWidth - e.clientWidth])
+    console.log(`   ${n}: ${(h[0] / 844).toFixed(1)} schermi`)
+    if (h[2] > 1) throw new Error(`${n}: la scheda esce dallo schermo di ${h[2]} pixel`)
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/scheda-${n}.png` })
+  }
+  await shot('copie')
+  // scrivo e cambio parte senza uscire dal campo: resta salvato
+  await page.fill('.sheet label:has-text("Pagata in totale") input', '7.5')
+  await parte('Prezzo')
+  await expectVisible('.sheet .lang-tiles')
+  await shot('prezzo')
+  await parte('Copie')
+  if ((await page.inputValue('.sheet label:has-text("Pagata in totale") input')) !== '7.5') throw new Error('il prezzo pagato si è perso cambiando parte')
+  await parte('Scopri')
+  await expectVisible('.sheet .artist-link:has-text("Mano di Prova")')
+  if (await page.locator('.cv-none').isVisible()) throw new Error('dice che non c’è niente, ma l’illustratore c’è')
+  await shot('scopri')
+  await page.click('.cv-img')
+  await expectVisible('.card-view.zoom')
+  await page.click('.cv-img')
+  await page.click('.cv-quick .btn:has-text("Metti in vendita")')
+  await expectVisible('.sg-pick[aria-pressed="true"]:has-text("Trifoglino")')
+  await expectVisible('.sg-bar:has-text("1 articolo")')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(BASE + '#/cerca')
+  await page.fill('.search-head input', 'Trifoglino')
+  await page.click('button:has-text("Trifoglino") >> nth=0')
+  await expectVisible('.sheet .cv-price')
+  await page.waitForTimeout(600)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/scheda-pc.png` })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await db(false)
+  await go('/')
   await page.reload()
   await noCrash()
 })

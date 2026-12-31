@@ -313,7 +313,7 @@ export function OraclePage() {
           </section>
         </>
       )}
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+      {open && <CardSheet start="prezzo" cardKey={open} onClose={() => setOpen(undefined)} />}
     </div>
   )
 }

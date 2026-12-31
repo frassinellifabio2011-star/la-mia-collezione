@@ -18478,3 +18478,140 @@ ul.seen-list {
   color: var(--text);
   font: inherit;
 }
+
+/* Scheda carta in tre parti: Copie, Prezzo, Scopri */
+.card-view {
+  display: grid !important;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 14px 16px;
+  align-items: center;
+}
+.card-view .sheet-image {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.card-view .sheet-image .nav-arrow {
+  display: none;
+}
+.card-view .sheet-info {
+  grid-column: 1 / -1;
+  align-self: start;
+}
+.cv-img {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.card-view.zoom .cv-img {
+  cursor: zoom-out;
+}
+.card-view.zoom .sheet-image,
+.card-view.zoom .cv-head {
+  grid-column: 1 / -1;
+}
+.cv-head {
+  min-width: 0;
+}
+.cv-head h2 {
+  margin: 4px 0 0;
+  padding-right: 40px;
+  font-size: 1.35rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.cv-head p {
+  margin: 4px 0 0;
+}
+.cv-price {
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+.cv-nav {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cv-nav button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+.cv-nav svg {
+  width: 20px;
+  height: 20px;
+}
+.cv-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cv-quick .btn {
+  flex: 1 1 150px;
+  justify-content: center;
+  min-height: 46px;
+  padding-inline: 10px;
+}
+.cv-part {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.cv-none:not(:only-child) {
+  display: none;
+}
+@media (min-width: 700px) {
+  .sheet:not(.docked) .card-view {
+    grid-template-columns: 310px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 24px;
+  }
+  .sheet:not(.docked) .card-view .sheet-image {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .sheet:not(.docked) .card-view .nav-arrow {
+    display: grid;
+  }
+  .sheet:not(.docked) .card-view .cv-head,
+  .sheet:not(.docked) .card-view .sheet-info {
+    grid-column: 2;
+  }
+  .sheet:not(.docked) .cv-nav {
+    display: none;
+  }
+}
+.cv-price small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.cv-quick .btn {
+  font-size: 0.9rem;
+  gap: 6px;
+}
+.cv-refresh {
+  margin-top: 10px;
+}
+@media (max-width: 699px) {
+  /* le parti sono di altezza diversa: il pannello non deve accorciarsi sotto il dito */
+  .sheet:not(.docked):has(> .card-view) {
+    min-height: 93dvh;
+  }
+}

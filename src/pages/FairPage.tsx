@@ -309,7 +309,7 @@ function CardVerdict({ cardKey, onReset }: { cardKey: string; onReset: () => voi
           Scheda
         </button>
       </div>
-      {sheet && <CardSheet cardKey={card.key} onClose={() => setSheet(false)} />}
+      {sheet && <CardSheet start="prezzo" cardKey={card.key} onClose={() => setSheet(false)} />}
     </section>
   )
 }

@@ -25,32 +25,42 @@ export function startOf(card: CardRec, owned?: OwnedRec): SeenStart {
   return { v, l: lot?.lang as CardLang | undefined, c: lot?.cond === 'MT' ? 'NM' : lot?.cond }
 }
 
-/** Scheda carta: il pulsante e i prezzi già visti */
-export function SeenBox({ card, set, owned }: { card: CardRec; set?: SetRec; owned?: OwnedRec }) {
+/** Scheda carta: il pulsante, sempre in alto */
+export function SeenButton({ card, set, owned }: { card: CardRec; set?: SetRec; owned?: OwnedRec }) {
+  const [open, setOpen] = useState<SeenStart>()
+  if (!isWest(card) || card.manualPrice != null) return null
+  return (
+    <>
+      <button className="btn ghost seen-open" onClick={() => setOpen(startOf(card, owned))}>
+        <Eye />
+        Ho visto il prezzo
+      </button>
+      {open && <SeenSheet card={card} set={set} start={open} onClose={() => setOpen(undefined)} />}
+    </>
+  )
+}
+
+/** Scheda carta: i prezzi già visti */
+export function SeenBox({ card, set }: { card: CardRec; set?: SetRec }) {
   useSeenVersion()
   const [open, setOpen] = useState<SeenStart>()
   if (!isWest(card) || card.manualPrice != null) return null
   const mine = allSeen()
     .filter((s) => s.k === card.key && isFresh(s))
     .sort((a, b) => a.v.localeCompare(b.v) || a.l.localeCompare(b.l) || SEEN_CONDS.findIndex((c) => c.id === a.c) - SEEN_CONDS.findIndex((c) => c.id === b.c))
+  if (!mine.length) return null
   const many = variantsOf(card).length > 1
   return (
     <section className="seen-box" aria-label="Prezzi visti da te">
-      {mine.length > 0 && (
-        <div className="seen-list">
-          <h3>Prezzi visti</h3>
-          <p className="muted small">Valgono 60 giorni. Poi torna la stima, già corretta con quello che hai visto.</p>
-          <ul>
-            {mine.map((s) => (
-              <SeenRow key={seenId(s)} s={s} many={many} onEdit={() => setOpen({ v: s.v as Variant, l: s.l, c: s.c })} />
-            ))}
-          </ul>
-        </div>
-      )}
-      <button className="btn seen-open" onClick={() => setOpen(startOf(card, owned))}>
-        <Eye />
-        Ho visto il prezzo
-      </button>
+      <div className="seen-list">
+        <h3>Prezzi visti</h3>
+        <p className="muted small">Valgono 60 giorni. Poi torna la stima, già corretta con quello che hai visto.</p>
+        <ul>
+          {mine.map((s) => (
+            <SeenRow key={seenId(s)} s={s} many={many} onEdit={() => setOpen({ v: s.v as Variant, l: s.l, c: s.c })} />
+          ))}
+        </ul>
+      </div>
       {open && <SeenSheet card={card} set={set} start={open} onClose={() => setOpen(undefined)} />}
     </section>
   )

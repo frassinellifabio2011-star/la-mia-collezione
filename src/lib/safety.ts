@@ -8,6 +8,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import { getMeta, setMeta } from '../db'
 import { applySnapshot, buildSnapshot } from '../sync/snapshot'
 import type { Snapshot } from '../sync/merge'
+import { extrasAfterRestore } from './backupCore'
 
 export interface CopyRec {
   id: string // giorno, es. "2026-12-01"
@@ -67,7 +68,9 @@ export async function listLocalCopies() {
 export async function restoreSnapshot(copy: Snapshot) {
   const local = await buildSnapshot()
   const now = Date.now()
-  const tombs: Record<string, number> = { ...local.tombstones }
+  // rivendite, vendite, prezzi visti…: data di adesso e lapidi, come il resto (le copie vecchie possono non averli)
+  const x = extrasAfterRestore(local.extras ?? [], copy.extras, local.tombstones, now)
+  const tombs: Record<string, number> = x.tombs
   const back = new Set<string>()
   const keep = <T,>(list: T[] | undefined, key: (r: T) => string, stamp: (r: T) => T) =>
     (list ?? []).map((r) => {
@@ -87,6 +90,7 @@ export async function restoreSnapshot(copy: Snapshot) {
     movies: keep(copy.movies, (m) => m.key, (m) => ({ ...m, updatedAt: now })),
     shipments: keep(copy.shipments, (s) => s.key, (s) => ({ ...s, updatedAt: now })),
     binders: keep(copy.binders, (b) => b.key, (b) => ({ ...b, updatedAt: now })),
+    extras: x.extras,
     history: local.history.length > copy.history.length ? local.history : copy.history,
   }
   for (const s of restored.sets) if (s.game === 'custom') back.add(s.key)

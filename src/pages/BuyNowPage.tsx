@@ -225,7 +225,7 @@ export function BuyNowPage() {
         </>
       )}
 
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+      {open && <CardSheet start="prezzo" cardKey={open} onClose={() => setOpen(undefined)} />}
     </div>
   )
 }

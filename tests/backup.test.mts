@@ -1,6 +1,7 @@
 // Backup su file: rivendite, prezzi visti e obiettivi escono e rientrano
 import assert from 'node:assert/strict'
-import { restoreExtras } from '../src/lib/backupCore.ts'
+import { extrasAfterRestore, restoreExtras } from '../src/lib/backupCore.ts'
+import { mergeRecords, mergeTombstones } from '../src/sync/merge.ts'
 
 const flip = { key: 'x:flip:a', v: { id: 'a', name: 'Eevee', n: 1, paid: 8.77 }, at: 100 }
 const goal = { key: 'x:goal:b', v: 2, at: 100 }
@@ -35,4 +36,15 @@ assert.deepEqual(restoreExtras([flip], undefined, 'replace', { z: 1 }, 900), { p
 }
 // righe rovinate o estranee: ignorate
 assert.deepEqual(restoreExtras([], [null, { key: 'tombstones', v: {}, at: 1 }, { key: 'x:q' }], 'replace', {}, 900).put, [])
+// copie automatiche: dopo il ripristino, Drive (che ha ancora lo stato di prima) non deve cambiare niente
+{
+  const later = { key: 'x:sold:z', v: 'dopo la copia', at: 600 }
+  const now = [{ ...flip, v: 'cambiata dopo', at: 500 }, later, fix]
+  const drive = { extras: now, tombs: { 'x:goal:b': 700 } } // l'obiettivo era stato tolto dopo la copia
+  const r = extrasAfterRestore(now, [flip, goal, fix], { 'x:goal:b': 700 }, 900)
+  const synced = mergeRecords(r.extras, drive.extras, (x) => x.key, (x) => x.at, mergeTombstones(r.tombs, drive.tombs))
+  assert.deepEqual(Object.fromEntries(synced.map((x) => [x.key, x.v])), { 'x:flip:a': flip.v, 'x:goal:b': 2, 'x:fix:c': fix.v })
+}
+// copia vecchia senza questi dati: quelli di adesso restano
+assert.deepEqual(extrasAfterRestore([flip], undefined, {}, 900), { extras: [flip], tombs: {} })
 console.log('backup: ok')

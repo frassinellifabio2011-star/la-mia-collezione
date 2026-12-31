@@ -404,7 +404,7 @@ function TrialView({ r, t, onBack, onSave }: { r: Rule; t: NonNullable<Awaited<R
       <button className="btn ghost goal-new" onClick={onBack}>
         Cambia la regola
       </button>
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+      {open && <CardSheet start="prezzo" cardKey={open} onClose={() => setOpen(undefined)} />}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 // Vendita in corso (dentro Vendi): scegli le carte, prezzi e minimi, annuncio da copiare, «Mi offrono…»
 import { Check, ChevronLeft, ClipboardCopy, Minus, Plus, Search, X } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ask, askText } from '../components/Ask'
 import { CardImage } from '../components/CardImage'
@@ -140,6 +140,7 @@ export function SellPickPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const into = params.get('in') ?? undefined
+  const carta = params.get('carta') // dalla scheda di una carta: la trovi già scelta
   const v = useSeenVersion()
   const data = useLiveQuery(async () => {
     const [mine, locks, groups] = [await myCopies(), await deckLocks(), await loadGroups()]
@@ -151,6 +152,17 @@ export function SellPickPage() {
   const [sel, setSel] = useState<Map<string, GroupItem>>(new Map())
   const [free, setFree] = useState<GroupItem[]>([])
   const [writing, setWriting] = useState(false)
+  const first = useRef(false)
+  useEffect(() => {
+    if (first.current || !carta || !data) return
+    first.current = true
+    const same = data.mine.filter((m) => m.card.key === carta)
+    if (!same.length) return
+    setQ(`${same[0].card.name} ${same[0].card.num}`)
+    // più tipi di copia, o già in un gruppo: scegli tu quale
+    if (same.length === 1 && !where(same[0])) setSel(new Map([[idOf(same[0]), itemOf(same[0])]]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, carta])
   const words = plain(q).split(/\s+/).filter(Boolean)
   const list = useMemo(
     () =>

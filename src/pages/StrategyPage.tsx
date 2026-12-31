@@ -350,7 +350,7 @@ function Cards({ s, d, out, today, onSet, onBack }: { s: Strategy; d: StratData;
       <button className="btn ghost goal-new" onClick={onBack}>
         Torna al risultato
       </button>
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+      {open && <CardSheet start="prezzo" cardKey={open} onClose={() => setOpen(undefined)} />}
     </div>
   )
 }

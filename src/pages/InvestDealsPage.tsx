@@ -186,7 +186,7 @@ export function InvestDealsPage() {
         {all.some((d) => d.type === 'card' && d.approx) ? ' ≈ = prezzo stimato dal mercato americano finché non apri la carta.' : ''}
       </p>
 
-      {open && <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />}
+      {open && <CardSheet start="prezzo" cardKey={open} onClose={() => setOpen(undefined)} />}
       {openSealed && (
         <Sheet label={openSealed.name} onClose={() => setOpenSealed(undefined)}>
           {() => (

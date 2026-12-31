@@ -35,3 +35,12 @@ export function restoreExtras(local: BackupExtra[], file: unknown, mode: 'replac
   for (const k of del) next[k] = now
   return { put, del, tombs: next }
 }
+
+/** Copie automatiche: tutti i dati "x:" come devono restare dopo il ripristino, più le lapidi aggiornate */
+export function extrasAfterRestore(local: BackupExtra[], copy: unknown, tombs: Tombs, now: number) {
+  const r = restoreExtras(local, copy, 'replace', tombs, now)
+  const all = new Map(local.map((x) => [x.key, x]))
+  for (const k of r.del) all.delete(k)
+  for (const x of r.put) all.set(x.key, x)
+  return { extras: [...all.values()], tombs: r.tombs }
+}

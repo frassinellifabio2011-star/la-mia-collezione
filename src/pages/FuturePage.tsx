@@ -82,7 +82,7 @@ export function FuturePage() {
           </p>
         </>
       )}
-      {open && (open.startsWith('unique:') ? <UniqueSheet uniqueKey={open} onClose={() => setOpen(undefined)} /> : open.startsWith('movie:') ? null : <CardSheet cardKey={open} onClose={() => setOpen(undefined)} />)}
+      {open && (open.startsWith('unique:') ? <UniqueSheet uniqueKey={open} onClose={() => setOpen(undefined)} /> : open.startsWith('movie:') ? null : <CardSheet start="prezzo" cardKey={open} onClose={() => setOpen(undefined)} />)}
     </div>
   )
 }
