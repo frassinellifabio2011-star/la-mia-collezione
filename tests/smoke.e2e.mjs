@@ -253,7 +253,7 @@ await step('Archivio codici: il codice salvato si riconosce', async () => {
   })
 })
 
-await step('Carte in salita: avviso in Home e sezione in Statistiche', async () => {
+await step('Carte in salita: nei Consigli e in Statistiche', async () => {
   await page.evaluate(
     () =>
       new Promise((res) => {
@@ -269,8 +269,10 @@ await step('Carte in salita: avviso in Home e sezione in Statistiche', async () 
         }
       }),
   )
-  await go('/')
-  await expectVisible('text=/Carta in salita è salita del \\d+%/')
+  // non ha le medie delle vendite: il prezzo non è sicuro, quindi «aspetta» e non «vendi»
+  await go('/consigli')
+  await page.reload() // dati messi da fuori: la pagina non li vede da sola
+  await expectVisible('section[aria-label="Aspetta"] .adv-row:has-text("Carta in salita"):has-text("in un mese, ma il prezzo non è sicuro")', 60000)
   await go('/statistiche')
   await expectVisible('#in-salita')
   await expectVisible('text=/buon momento per vend/')
@@ -494,9 +496,9 @@ await step('Navigazione: ogni funzione nella sua scheda, niente elenco lungo', a
   if (await page.locator('.lp-row:has-text("Oracolo")').count()) throw new Error('l’Oracolo è ancora nel Mercato')
   await page.click('.bottom-nav a:has-text("Valore")')
   await expectVisible('h1:has-text("Valore")')
-  await expectVisible('.lp-row:has-text("Oracolo")')
+  await expectVisible('a.lp-row[href="#/consigli"]')
   await page.click('.sm-group button:has-text("Decidere")')
-  await expectVisible('.lp-row:has-text("Occasioni del mese")')
+  await expectVisible('.lp-row:has-text("Prova una strategia")')
   // fisso una voce in alto: ci resta anche ricaricando
   await page.click('.sm-choose')
   await page.click('button[aria-label="Fissa Radar dell’hype in alto"]')
@@ -1819,6 +1821,89 @@ await step('Venduta: le copie escono, incasso e spedizione, e con Annulla torna 
   await run('togli')
   await go('/')
   await page.reload()
+  await noCrash()
+})
+
+await step('Consigli: vendi, aspetta e compra con il perché; quelli nuovi si vedono in «Oggi»', async () => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const run = (what) =>
+    page.evaluate(
+      (what) =>
+        new Promise((ok, no) => {
+          const r = indexedDB.open('collefabione')
+          r.onsuccess = () => {
+            const t = r.result.transaction(['cards', 'sets', 'owned', 'meta', 'wishlist'], 'readwrite')
+            const s = (n) => t.objectStore(n)
+            const k = (i) => 'pokemon:zz2-' + i
+            const meta = s('meta')
+            const names = ['Calolino', 'Salitino', 'Traguardino', 'Desiderino', 'Soletto', 'Venditino']
+            if (what === 'metti') {
+              const d = Array.from({ length: 60 }, (_, i) => new Date(Date.now() - (59 - i) * 7 * 86400000).toISOString().slice(0, 10))
+              const down = [-0.05, -0.12, -0.2, []]
+              const up = [0.05, 0.12, 0.2, []]
+              const flat = [0, 0, 0, []]
+              s('sets').put({ key: 'pokemon:zz2', game: 'pokemon', id: 'zz2', name: 'Set dei consigli', total: 6, releaseDate: '2025-03-01', loadedAt: Date.now() })
+              names.forEach((name, i) => s('cards').put({ key: k(i + 1), game: 'pokemon', setKey: 'pokemon:zz2', apiId: 'zz2-' + (i + 1), num: String(i + 1), idx: i, name, rarity: 'Rara illustrazione speciale', variants: ['normal'], prices: { normal: 20 }, market: { trend: 20, avg1: 20, avg7: 20, avg30: 20 }, priceAt: Date.now(), priceV: 99 }))
+              const own = (i, n, x) => s('owned').put({ cardKey: k(i), setKey: 'pokemon:zz2', game: 'pokemon', qty: { normal: n }, total: n, updatedAt: Date.now(), ...x })
+              own(1, 2) // doppia in calo: vendi
+              own(2, 2) // doppia in salita: aspetta
+              own(3, 1, { inv: { at: '2026-01-01', target: 5 } }) // obiettivo superato
+              own(5, 1) // una copia sola, in calo: nessun consiglio
+              own(6, 2) // doppia in calo, ma già in vendita
+              s('wishlist').put({ key: k(4), cardKey: k(4), setKey: 'pokemon:zz2', name: 'Desiderino', num: '4', setName: 'Set dei consigli', addedAt: 1, updatedAt: 1 })
+              meta.put({ key: 'x:sell:cons', value: { at: 1, v: { id: 'cons', at: 1, items: [{ id: 'i', k: k(6), copy: 'normal|||||', v: 'normal', name: 'Venditino', n: 1, price: 15, min: 12 }] } } })
+              const now = { at: Date.now() }
+              meta.put({ key: 'oracle2', value: { ...now, m: { v: 3, updated: d[59], weeks: 148, cards: 1, pairs: 1, h: {}, band: {}, pagella: {}, setM: {}, buy: { thr: 0.65, weeks: 60, cls: { sir: { on: true, prec: 0.8, base: 0.5, n: 500, tot: 1000 }, all: { on: true, prec: 0.8, base: 0.5, n: 500, tot: 1000 } } }, advice: { tot: 1000, given: 400, cls: { all: {}, sir: { aspetta: [84, 100, 0.64], compra: [66, 100, 0.55] } } } } } })
+              meta.put({ key: 'o2:zz2', value: { ...now, s: { v: 2, d, r: Object.fromEntries(names.map((_, i) => [i + 1, 'Special Illustration Rare'])), c: Object.fromEntries(names.map((_, i) => [i + 1, d.map(() => 20)])), f: { 1: down, 2: [...up, 0.8, 0], 3: flat, 4: down, 5: down, 6: down } } } })
+              meta.put({ key: 'o2:compra', value: { ...now, b: { at: d[59], tot: 1, list: [['zz3-1', 'Comprino', 'Altro set', '', 0.8, 50, 0.5, 'Prezzo fermo da 3 mesi', 50]] } } })
+            } else {
+              names.forEach((_, i) => (s('cards').delete(k(i + 1)), s('owned').delete(k(i + 1)), s('wishlist').delete(k(i + 1))))
+              s('sets').delete('pokemon:zz2')
+              for (const x of ['x:sell:cons', 'oracle2', 'o2:zz2', 'o2:compra', 'x:pref:advice']) meta.delete(x)
+            }
+            meta.getAllKeys().onsuccess = (e) => e.target.result.filter((x) => /^(x:plan:|advice:)/.test(x)).forEach((x) => meta.delete(x))
+            t.oncomplete = () => ok()
+            t.onerror = no
+          }
+        }),
+      what,
+    )
+  await go('/profilo')
+  await run('metti')
+  await go('/')
+  await page.reload()
+  // Traguardino ha già la sua riga: non si conta due volte
+  await expectVisible('.today-row:has-text("Traguardino")', 20000)
+  await expectVisible('.today-row a[href="#/consigli"]', 30000)
+  const riga = await page.innerText('.today-row:has(a[href="#/consigli"])')
+  if (!/4 consigli nuovi/.test(riga) || !/1 da vendere, 1 da comprare, 2 da aspettare/.test(riga)) throw new Error('riga di Oggi: ' + riga)
+  await page.click('.today-row a[href="#/consigli"]')
+  const c = (g, n) => `section[aria-label="${g}"] .adv-row:has-text("${n}")`
+  await expectVisible(c('Vendi', 'Calolino') + ':has-text("hai una doppia"):has-text("84 volte su 100"):has-text("a caso 64")'.replace('hai', 'Hai'), 20000)
+  await expectVisible(c('Vendi', 'Traguardino') + ':has-text("Ha superato i")')
+  await expectVisible(c('Aspetta', 'Salitino') + ':has-text("Discreto")')
+  await expectVisible(c('Aspetta', 'Desiderino') + ':has-text("Non comprarla adesso")')
+  await expectVisible(c('Compra', 'Comprino') + ':has-text("80 su 100")')
+  await page.waitForSelector('.adv-busy', { state: 'detached', timeout: 30000 })
+  if ((await page.locator('.adv-row:has-text("Set dei consigli")').count()) !== 4) throw new Error('consigli di troppo: ' + (await page.locator('.adv-row b').allInnerTexts()).join(', '))
+  await expectVisible('.adv-new')
+  await page.waitForTimeout(900)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/consigli.png`, fullPage: true })
+  await page.click(c('Vendi', 'Calolino'))
+  await expectVisible('.sheet [role="tab"][aria-selected="true"]:has-text("Prezzo")')
+  await page.reload()
+  await expectVisible('.adv-row')
+  await page.waitForSelector('.adv-busy', { state: 'detached', timeout: 30000 })
+  if (await page.locator('.adv-new').count()) throw new Error('i consigli già visti sono ancora nuovi')
+  await go('/')
+  await expectVisible('.today-row:has-text("Traguardino")')
+  if (await page.locator('.today-row a[href="#/consigli"]').count()) throw new Error('«Oggi» ripete consigli già visti')
+  await go('/profilo')
+  await run('togli')
+  await go('/consigli')
+  await page.reload()
+  await page.waitForSelector('.adv-busy', { state: 'detached', timeout: 60000 })
+  if (await page.locator('.adv-row:has-text("Set dei consigli")').count()) throw new Error('consigli su carte che non ci sono più')
   await noCrash()
 })
 

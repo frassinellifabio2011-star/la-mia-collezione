@@ -1,7 +1,7 @@
 import { PriceText } from '../components/LangPrices'
 import { PageSkeleton } from '../components/Skeleton'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { EyeOff, ArrowDownRight, ArrowUpRight, CalendarCheck, Send, Brush, ChevronRight, Clapperboard, CloudOff, Layers, Package, Plus, Sparkles, TrendingDown, TrendingUp, Check, Clock, Search, Store, type LucideIcon } from 'lucide-react'
+import { EyeOff, ArrowDownRight, ArrowUpRight, CalendarCheck, Send, Brush, ChevronRight, Clapperboard, CloudOff, Layers, Lightbulb, Package, Plus, Sparkles, TrendingDown, TrendingUp, Check, Clock, Search, Store, type LucideIcon } from 'lucide-react'
 import { Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { db, getMeta, type CardRec, type ShipmentRec } from '../db'
@@ -16,7 +16,7 @@ import { haptic, showToast } from '../lib/toast'
 import { recordSnapshot, useHistory } from '../lib/stats'
 import { useCollectionSummary } from '../lib/summary'
 import { useWishlist } from '../lib/wishlist'
-import { useRisers } from '../lib/risers'
+import { countWords, useNewAdvice } from '../lib/advice'
 import { PriceStatus } from '../components/PriceStatus'
 import { refreshCatalog, useCatalog } from '../lib/catalogs'
 import { euro, timeAgo } from '../lib/value'
@@ -57,7 +57,7 @@ function HeroValue({ value }: { value: number }) {
   )
 }
 
-const ICON: Record<TodoKind, LucideIcon> = { ship: Package, sync: CloudOff, tg: Send, stuck: Clock, goal: TrendingUp, sealed: TrendingDown, wish: TrendingDown, plan: CalendarCheck, rise: TrendingUp, data: CloudOff, backup: CloudOff, set: Sparkles, in: Package }
+const ICON: Record<TodoKind, LucideIcon> = { ship: Package, sync: CloudOff, tg: Send, stuck: Clock, goal: TrendingUp, sealed: TrendingDown, wish: TrendingDown, plan: CalendarCheck, advice: Lightbulb, data: CloudOff, backup: CloudOff, set: Sparkles, in: Package }
 const SHOW = 5
 
 /** Le cose da fare, prima quelle che scadono. Da qui segni anche un pacco come spedito */
@@ -120,7 +120,7 @@ export function Home() {
   const sum = useCollectionSummary()
   const history = useHistory()
   const wishes = useWishlist()
-  const risers = useRisers()
+  const advice = useNewAdvice()
   const wide = useWide()
   const solo = useSolo()
   const sync = useSyncStatus()
@@ -198,7 +198,7 @@ export function Home() {
   if (!solo) {
     for (const h of todo?.hits ?? []) add('goal', `${h.name} ha superato l’obiettivo`, `volevi ${euro(h.target!)}, oggi ${euro(h.each)}: è il momento di venderla`, '/investimenti', `goal:${h.key}`)
     if (todo?.plan && todo.plan.left > 0) add('plan', `Piano di ${todo.plan.month}`, todo.plan.left === 1 ? '1 cosa da fare' : `${todo.plan.left} cose da fare`, '/piano')
-    if (risers?.length) add('rise', risers.length === 1 ? `${risers[0].card.name} è salita del ${Math.round(risers[0].pct)}%` : `${risers.length} tue carte sono salite di valore`, risers.some((x) => x.spare > 0) ? 'hai delle doppie: buon momento per venderle' : 'guarda quali nelle statistiche', '/statistiche#in-salita')
+    if (advice?.length) add('advice', advice.length === 1 ? '1 consiglio nuovo' : `${advice.length} consigli nuovi`, countWords(advice), '/consigli')
     if (late.length) add('data', late.length === 1 ? `${late[0].label}: dati fermi da ${late[0].days} giorni` : `${late.length} tipi di dati non si aggiornano`, late.length === 1 ? `attento: ${late[0].why}` : 'controlla i prezzi prima di comprare o vendere', '/profilo#dati')
   }
   const todos = sortTodos(list)

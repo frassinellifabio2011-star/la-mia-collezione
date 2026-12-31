@@ -18721,3 +18721,72 @@ ul.seen-list {
 .bk-msg.bad {
   color: var(--danger);
 }
+
+/* Consigli */
+.adv-row {
+  align-items: flex-start;
+}
+.adv-row .lp-t {
+  min-width: 0;
+}
+.adv-new {
+  margin-left: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--gold);
+}
+.adv-why {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.adv-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.adv-proof {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.adv-price {
+  flex: none;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.adv-busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.adv-busy svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.adv-warn {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 0.88rem;
+}
+.adv-none {
+  margin: 0;
+}
+.adv-how {
+  line-height: 1.45;
+}
+.adv-how a {
+  color: inherit;
+  text-decoration: underline;
+}

@@ -69,6 +69,7 @@ const MyDeckPage = page(() => import('./pages/MyDeckPage').then((m) => ({ defaul
 const DeckSheetPage = page(() => import('./pages/MyDeckPage').then((m) => ({ default: m.DeckSheetPage })))
 const BoxPage = page(() => import('./pages/BoxPage').then((m) => ({ default: m.BoxPage })))
 const CameoPage = page(() => import('./pages/CameoPage').then((m) => ({ default: m.CameoPage })))
+const AdvicePage = page(() => import('./pages/AdvicePage').then((m) => ({ default: m.AdvicePage })))
 const OraclePage = page(() => import('./pages/OraclePage').then((m) => ({ default: m.OraclePage })))
 const MyCards = page(() => import('./pages/MyCards').then((m) => ({ default: m.MyCards })))
 const FairPage = page(() => import('./pages/FairPage').then((m) => ({ default: m.FairPage })))
@@ -99,7 +100,7 @@ const NAV: NavItem[] = [
   },
   { to: '#aggiungi', label: 'Aggiungi', Icon: Plus, match: () => false, add: true },
   { to: '/scambi', label: 'Mercato', Icon: Store, match: (p) => /^\/(scambi|liste|spedizioni|conviene|asta|blocco|bilancia|fiera|vendi)/.test(p) },
-  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|futuro|piano|statistiche|oracolo|investimenti|chiedi|perche-valore|prezzi|allenatore|obiettivi|regole|strategie|acquisti|hype)/.test(p) },
+  { to: '/valore', label: 'Valore', Icon: TrendingUp, match: (p) => /^\/(valore|consigli|futuro|piano|statistiche|oracolo|investimenti|chiedi|perche-valore|prezzi|allenatore|obiettivi|regole|strategie|acquisti|hype)/.test(p) },
 ]
 
 /** Scorciatoie da tastiera (PC): "/" o Ctrl+K per cercare */
@@ -254,6 +255,7 @@ function Shell() {
               <Route path="/obiettivi" element={<GoalsPage />} />
               <Route path="/obiettivi/:id" element={<GoalsPage />} />
               <Route path="/asta" element={<AuctionPage />} />
+              <Route path="/consigli" element={<AdvicePage />} />
               <Route path="/oracolo" element={<OraclePage />} />
               <Route path="/oracolo/compra" element={<BuyNowPage />} />
               <Route path="/investimenti" element={<InvestPage />} />

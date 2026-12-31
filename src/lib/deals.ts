@@ -38,7 +38,7 @@ export type Deal = CardDeal | SealedDeal
 export const conf = (p: number) => (p >= 0.75 ? ['alta', 'hi'] : p >= 0.6 ? ['media', 'md'] : ['bassa', 'lo'])
 
 /** `worth`: tiene solo gli acquisti che passano la prova (il piano scarta quelli che non recuperano la spedizione) */
-export async function cardDeals(left?: number, worth?: (eur: number, target: number) => boolean): Promise<{ deals: CardDeal[]; loaded: boolean }> {
+export async function cardDeals(left?: number, worth?: (eur: number, target: number) => boolean, max = 20): Promise<{ deals: CardDeal[]; loaded: boolean }> {
   const [list, rate] = await Promise.all([loadBuyList(), usdRate()])
   if (!list) return { deals: [], loaded: false }
   const keys = list.list.map((x) => `pokemon:${x[0]}`)
@@ -65,12 +65,12 @@ export async function cardDeals(left?: number, worth?: (eur: number, target: num
     })
     .filter((d) => d.eur > 0 && (left == null || d.eur <= left) && (!worth || worth(d.eur, d.target)))
     .sort((a, b) => b.p - a.p)
-    .slice(0, 20)
+    .slice(0, max)
   return { deals, loaded: true }
 }
 
 /** Sigillati consigliati dall'Oracolo (solo se la sua prova sul passato è andata bene) */
-export async function sealedDeals(left?: number, worth?: (eur: number, target: number) => boolean): Promise<{ deals: SealedDeal[]; ok: boolean; score?: number; weeks?: number }> {
+export async function sealedDeals(left?: number, worth?: (eur: number, target: number) => boolean, max = 20): Promise<{ deals: SealedDeal[]; ok: boolean; score?: number; weeks?: number }> {
   const [rows, o] = await Promise.all([loadSealed(), loadSealedOracle()])
   if (!rows || !o?.ok || !o.items) return { deals: [], ok: false, weeks: o?.weeks }
   const thr = o.thr ?? 101
@@ -87,7 +87,7 @@ export async function sealedDeals(left?: number, worth?: (eur: number, target: n
     deals.push({ type: 'sealed', key: `cm:${r[0]}`, row: r, name: r[1], setName: catLabel(r[2]), why: it[1], p: it[0] / 100, eur, target })
   }
   deals.sort((a, b) => b.p - a.p)
-  return { deals: deals.slice(0, 20), ok: true, score: o.score, weeks: o.weeks }
+  return { deals: deals.slice(0, max), ok: true, score: o.score, weeks: o.weeks }
 }
 
 /** Il meglio delle due liste, dentro il budget: al massimo n acquisti, senza superare il budget (contando protezione e spedizione) */

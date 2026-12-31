@@ -4,7 +4,7 @@ import { STEPS } from './shipSteps.ts'
 import { byLabel } from './soldCore.ts'
 
 /** In ordine: a parità di scadenza viene prima quello che sta più in alto */
-const ORDER = ['ship', 'sync', 'tg', 'stuck', 'goal', 'sealed', 'wish', 'plan', 'rise', 'data', 'backup', 'set', 'in'] as const
+const ORDER = ['ship', 'sync', 'tg', 'stuck', 'goal', 'sealed', 'wish', 'plan', 'advice', 'data', 'backup', 'set', 'in'] as const
 export type TodoKind = (typeof ORDER)[number]
 export interface Todo {
   id: string

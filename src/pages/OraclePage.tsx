@@ -234,41 +234,6 @@ export function OraclePage() {
           </div>
 
           <section className="oracle-check" aria-label="Quanto ci prende">
-            <span className="mono-label">Quanto ci prende</span>
-            {m.accuracy && m.accuracy.n >= 200 ? (
-              <>
-                <p>
-                  Ha indovinato la direzione <b>{Math.round(m.accuracy.hit * 10)} volte su 10</b>
-                  {m.accuracy.skill > 0
-                    ? `, e sbaglia il ${Math.round(m.accuracy.skill * 100)} % in meno di chi dice “il prezzo resta uguale”.`
-                    : ', ma per ora non fa meglio di chi dice “il prezzo resta uguale”: si fida meno delle sue curve finché non migliora.'}
-                </p>
-                <span className="muted small">{m.accuracy.n.toLocaleString('it-IT')} previsioni a 4 settimane confrontate con i prezzi veri</span>
-              </>
-            ) : (
-              <p>
-                Ogni giorno l’oracolo salva le sue previsioni a 4 settimane e poi le confronta con i prezzi veri. La prima verifica arriva il{' '}
-                <b>{new Date(new Date(m.updated).getTime() + (28 - Math.max(0, m.days - 1)) * 86400000).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}</b>: da lì
-                si fiderà di più o di meno delle sue curve a seconda di quanto ci prende.
-              </p>
-            )}
-          </section>
-
-          <section className="oracle-check" aria-label="Modello che impara">
-            <span className="mono-label">Modello che impara</span>
-            <p>
-              {m.learned && m.learned.weight > 0
-                ? `Acceso: pesa per il ${Math.round(m.learned.weight * 100)} % sulle previsioni a 4 settimane. Nella verifica su previsioni mai viste ha fatto meglio delle regole (bravura ${Math.round(m.learned.skill * 100)} % contro ${Math.round(m.learned.rulesSkill * 100)} %).`
-                : m.learned
-                  ? `Allenato su ${m.learned.n.toLocaleString('it-IT')} esempi, ma per ora non batte le regole nella verifica: resta spento finché non migliora.`
-                  : 'Ogni notte imparerà da tutte le caratteristiche insieme (rarità, età, prezzo, set, personaggio, scarto dalla media, offerte, prezzi USA, periodo dell’anno). Si accende da solo quando ha abbastanza storia e solo se batte le regole.'}
-            </p>
-            {m.reversion && m.reversion.n >= 500 && (
-              <span className="muted small">Ritorno alla media misurato: in un mese rientra circa il {Math.round(m.reversion.k * 100)} % dello scarto.</span>
-            )}
-          </section>
-
-          <section className="oracle-check" aria-label="Quanto ci prende">
             <h3>Quanto ci prende</h3>
             {m.accuracy && m.accuracy.n >= 200 ? (
               <>
