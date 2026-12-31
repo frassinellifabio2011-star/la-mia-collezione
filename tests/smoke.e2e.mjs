@@ -1338,6 +1338,76 @@ await step('Widget: dal Profilo, scarica e collega con la chiave', async () => {
   await noCrash()
 })
 
+await step('Backup su file: rivendite, prezzi visti e obiettivi escono e tornano', async () => {
+  // meta(put, del): scrive e toglie record finti, poi restituisce tutti quelli "x:"
+  const meta = (put = [], del = []) =>
+    page.evaluate(
+      ([put, del]) =>
+        new Promise((ok, no) => {
+          const r = indexedDB.open('collefabione')
+          r.onsuccess = () => {
+            const t = r.result.transaction('meta', 'readwrite')
+            const m = t.objectStore('meta')
+            put.forEach((x) => m.put(x))
+            del.forEach((k) => m.delete(k))
+            const q = m.getAll()
+            t.oncomplete = () => (r.result.close(), ok(Object.fromEntries(q.result.filter((x) => x.key.startsWith('x:') || x.key === 'history').map((x) => [x.key, x.value]))))
+            t.onerror = no
+          }
+        }),
+      [put, del],
+    )
+  const mine = [
+    { key: 'x:flip:prova', value: { v: { id: 'prova', name: 'Eevee di prova', n: 1, paid: 8.77, bought: '2026-12-01' }, at: 1000 } },
+    { key: 'x:sale:prova', value: { v: { id: 'prova', name: 'Doppia di prova', got: 5, at: '2026-12-02' }, at: 1000 } },
+    { key: 'x:seen:pokemon:zz-1|normal|IT|NM', value: { v: { k: 'pokemon:zz-1', v: 'normal', l: 'IT', c: 'NM', p: 12, s: 'annuncio', t: 1000 }, at: 1000 } },
+    { key: 'x:strat:prova', value: { v: { prova: true }, at: 1000 } },
+  ]
+  const keys = mine.map((x) => x.key)
+  await go('/')
+  await meta([...mine, { key: 'history', value: [{ d: '2026-01-02', v: 77, n: 1, t: 1 }] }])
+  const before = await owned()
+  const openFile = async () => {
+    await go('/profilo')
+    await page.reload()
+    await page.locator('.safety-more').click()
+    await page.locator('button:has-text("Salva su file")').waitFor({ state: 'visible' })
+  }
+  const restore = async (text) => {
+    await openFile()
+    await page.locator('.safety-file input[type=file]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+    await acceptAsk() // Sostituisci
+    await expectVisible('text=Backup ripristinato')
+  }
+  await openFile()
+  await page.evaluate(() => (navigator.canShare = () => false))
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Salva su file")')])
+  const chunks = []
+  for await (const c of await dl.createReadStream()) chunks.push(c)
+  const text = Buffer.concat(chunks).toString()
+
+  // persi tutti, e uno nuovo che nel file non c'è: con «Sostituisci» tornano i primi e il nuovo sparisce
+  await meta([{ key: 'x:flip:dopo', value: { v: { id: 'dopo', name: 'Dopo', n: 1 }, at: 2000 } }, { key: 'history', value: [] }], keys)
+  await restore(text)
+  let now = await meta()
+  for (const x of mine) if (JSON.stringify(now[x.key]?.v) !== JSON.stringify(x.value.v)) throw new Error('non è tornato: ' + x.key)
+  if (now['x:flip:dopo']) throw new Error('è rimasta una rivendita che nel file non c’è')
+  if (!now.history.some((p) => p.d === '2026-01-02' && p.v === 77)) throw new Error('lo storico del valore non è tornato')
+  if ((await owned()) !== before) throw new Error('le copie sono cambiate')
+
+  // file di prima, senza questi dati: si legge ancora e non tocca niente
+  const old = JSON.parse(text)
+  delete old.extras
+  delete old.history
+  await restore(JSON.stringify(old))
+  await expectVisible('text=quelli che hai qui sono rimasti')
+  now = await meta()
+  if (keys.some((k) => !now[k])) throw new Error('il file vecchio ha cancellato dei dati')
+  if ((await owned()) !== before) throw new Error('le copie sono cambiate con il file vecchio')
+  await meta([], keys)
+  await noCrash()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))

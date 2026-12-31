@@ -1,6 +1,10 @@
 // Backup della collezione su file (da salvare su Drive, PC, ecc.)
-import { db, setMeta, type BinderRec, type CardRec, type MovieRec, type OwnedRec, type SetRec, type ShipmentRec, type UniqueRec, type WishRec } from '../db'
+import { db, getMeta, setMeta, type BinderRec, type CardRec, type MovieRec, type OwnedRec, type SetRec, type ShipmentRec, type UniqueRec, type WishRec } from '../db'
+import { mergeHistory } from '../sync/merge'
+import { restoreExtras, type BackupExtra } from './backupCore'
+import { listExtras } from './extras'
 import { blobToDataUrl, dataUrlToBlob } from './image'
+import type { HistoryPoint } from './stats'
 
 interface BackupFile {
   app: 'collefabione'
@@ -14,6 +18,9 @@ interface BackupFile {
   movies?: MovieRec[]
   shipments?: ShipmentRec[]
   binders?: BinderRec[]
+  // mancano nei file di prima del 30/12/2026
+  extras?: BackupExtra[] // rivendite, prezzi visti, obiettivi, strategie, temi…
+  history?: HistoryPoint[] // il grafico del valore
   images: { key: string; data: string }[]
 }
 
@@ -42,6 +49,8 @@ export async function exportBackup(): Promise<{ blob: Blob; filename: string; co
     movies,
     shipments,
     binders,
+    extras: await listExtras('x:'),
+    history: (await getMeta<HistoryPoint[]>('history')) ?? [],
     images,
   }
   const date = new Date().toISOString().slice(0, 10)
@@ -53,11 +62,12 @@ export async function exportBackup(): Promise<{ blob: Blob; filename: string; co
   }
 }
 
-export async function importBackup(file: File, mode: 'replace' | 'merge') {
+/** Rimette i dati del file. partial = file vecchio, senza rivendite e prezzi visti: quelli di qui non si toccano */
+export async function importBackup(file: File, mode: 'replace' | 'merge'): Promise<{ count: number; partial: boolean }> {
   const data = JSON.parse(await file.text()) as BackupFile
   if (data.app !== 'collefabione') throw new Error('Questo file non è un backup di La Mia Collezione')
   const images = await Promise.all(data.images.map(async (i) => ({ key: i.key, blob: await dataUrlToBlob(i.data) })))
-  await db.transaction('rw', [db.sets, db.cards, db.owned, db.images, db.uniques, db.wishlist, db.movies, db.shipments, db.binders], async () => {
+  await db.transaction('rw', [db.sets, db.cards, db.owned, db.images, db.uniques, db.wishlist, db.movies, db.shipments, db.binders, db.meta], async () => {
     if (mode === 'replace') {
       await db.owned.clear()
       await db.uniques.clear()
@@ -77,8 +87,13 @@ export async function importBackup(file: File, mode: 'replace' | 'merge') {
     await db.movies.bulkPut(data.movies ?? [])
     await db.shipments.bulkPut(data.shipments ?? [])
     await db.binders.bulkPut(data.binders ?? [])
+    const x = restoreExtras(await listExtras('x:'), data.extras, mode, (await getMeta<Record<string, number>>('tombstones')) ?? {}, Date.now())
+    await db.meta.bulkPut(x.put.map(({ key, v, at }) => ({ key, value: { v, at } })))
+    await db.meta.bulkDelete(x.del)
+    await setMeta('tombstones', x.tombs)
+    if (Array.isArray(data.history)) await setMeta('history', mergeHistory((await getMeta<HistoryPoint[]>('history')) ?? [], data.history))
   })
-  return data.owned.reduce((a, o) => a + o.total, 0)
+  return { count: data.owned.reduce((a, o) => a + o.total, 0), partial: !Array.isArray(data.extras) }
 }
 
 export function downloadBlob(blob: Blob, filename: string) {

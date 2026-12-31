@@ -80,8 +80,8 @@ export function Settings() {
     const replace = how === 'ok'
     setBusy('backup')
     try {
-      const n = await importBackup(f, replace ? 'replace' : 'merge')
-      setMsg(`Backup ripristinato: ${n} copie.`)
+      const { count, partial } = await importBackup(f, replace ? 'replace' : 'merge')
+      setMsg(`Backup ripristinato: ${count} copie.${partial ? ' È un file di prima del 30 dicembre 2026: rivendite, prezzi visti e obiettivi non c’erano, quelli che hai qui sono rimasti.' : ''}`)
     } catch (e) {
       setMsg(`Errore: ${(e as Error).message}`)
     }
