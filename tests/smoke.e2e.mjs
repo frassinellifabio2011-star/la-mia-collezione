@@ -1436,11 +1436,30 @@ await step('Backup su file: rivendite, prezzi visti e obiettivi escono e tornano
     await expectVisible('text=Backup ripristinato')
   }
   await openFile()
-  await page.evaluate(() => (navigator.canShare = () => false))
+  // come su un telefono che dice «posso condividere» e poi rifiuta; più una foto rovinata; e prima un salvataggio che fallisce
+  await page.evaluate(() => {
+    navigator.canShare = () => true
+    navigator.share = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+    window.__url = URL.createObjectURL
+    URL.createObjectURL = () => { throw new Error('memoria piena') }
+    return new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction(['images', 'meta'], 'readwrite'); t.objectStore('images').put({ key: 'foto-rotta', blob: 'non è una foto' }); t.objectStore('images').put({ key: 'foto-buona', blob: new Blob(['ciao'], { type: 'image/webp' }) }); t.objectStore('meta').delete('lastBackup'); t.oncomplete = ok } })
+  })
+  const lastBackup = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { r.result.transaction('meta').objectStore('meta').get('lastBackup').onsuccess = (e) => ok(e.target.result?.value) } }))
+  await page.click('button:has-text("Salva su file")')
+  await expectVisible('.bk-msg.bad:has-text("Backup non riuscito: memoria piena")')
+  if (await lastBackup()) throw new Error('segna il backup anche se il file non è uscito')
+  await page.evaluate(() => (URL.createObjectURL = window.__url))
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Salva su file")')])
   const chunks = []
   for await (const c of await dl.createReadStream()) chunks.push(c)
   const text = Buffer.concat(chunks).toString()
+  await expectVisible('.bk-msg:has-text("File pronto"):has-text("1 foto non si legge")')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/backup-file.png` })
+  if (!(await lastBackup())) throw new Error('il backup riuscito non è segnato')
+  if (JSON.parse(text).images.find((x) => x.key === 'foto-buona')?.data !== 'data:image/webp;base64,Y2lhbw==') throw new Error('la foto buona non è nel file')
+  await page.click('button:has-text("Condividi il file")')
+  await expectVisible('.bk-msg.bad:has-text("non riesce a condividere")')
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('images', 'readwrite'); t.objectStore('images').delete('foto-rotta'); t.oncomplete = ok } }))
 
   // persi tutti, e uno nuovo che nel file non c'è: con «Sostituisci» tornano i primi e il nuovo sparisce
   await meta([{ key: 'x:flip:dopo', value: { v: { id: 'dopo', name: 'Dopo', n: 1 }, at: 2000 } }, { key: 'history', value: [] }], keys)

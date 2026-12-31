@@ -24,7 +24,17 @@ interface BackupFile {
   images: { key: string; data: string }[]
 }
 
-export async function exportBackup(): Promise<{ blob: Blob; filename: string; count: number }> {
+/** Una foto rovinata (o che non risponde) non deve fermare il backup di tutto il resto */
+async function readPhoto(blob: Blob): Promise<string | undefined> {
+  let timer = 0
+  const slow = new Promise<undefined>((ok) => (timer = window.setTimeout(() => ok(undefined), 15000)))
+  const url = await Promise.race([blobToDataUrl(blob).catch(() => undefined), slow])
+  clearTimeout(timer)
+  return url?.startsWith('data:') ? url : undefined
+}
+
+/** Prepara il file. lost = foto che non si leggono. Dopo averlo salvato: markBackup() */
+export async function exportBackup(): Promise<{ blob: Blob; filename: string; count: number; lost: number }> {
   const owned = await db.owned.toArray()
   const customSets = await db.sets.where('game').equals('custom').toArray()
   const setKeys = new Set([...owned.map((o) => o.setKey), ...customSets.map((s) => s.key)])
@@ -35,9 +45,16 @@ export async function exportBackup(): Promise<{ blob: Blob; filename: string; co
   const movies = await db.movies.toArray()
   const shipments = await db.shipments.toArray()
   const binders = await db.binders.toArray()
-  const imgs = await db.images.toArray()
-  const images = await Promise.all(imgs.map(async (i) => ({ key: i.key, data: await blobToDataUrl(i.blob) })))
-  const data: BackupFile = {
+  // le foto una alla volta e subito fuori dalla memoria: tante insieme possono bloccare il telefono
+  const photos: Blob[] = []
+  let lost = 0
+  for (const key of await db.images.toCollection().primaryKeys()) {
+    const rec = await db.images.get(key).catch(() => undefined)
+    const url = rec && (await readPhoto(rec.blob))
+    if (url) photos.push(new Blob([(photos.length ? ',' : '') + JSON.stringify({ key, data: url })]))
+    else lost++
+  }
+  const data: Omit<BackupFile, 'images'> = {
     app: 'collefabione',
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -51,16 +68,18 @@ export async function exportBackup(): Promise<{ blob: Blob; filename: string; co
     binders,
     extras: await listExtras('x:'),
     history: (await getMeta<HistoryPoint[]>('history')) ?? [],
-    images,
   }
   const date = new Date().toISOString().slice(0, 10)
-  await setMeta('lastBackup', Date.now())
   return {
-    blob: new Blob([JSON.stringify(data)], { type: 'application/json' }),
+    blob: new Blob([JSON.stringify(data).slice(0, -1), ',"images":[', ...photos, ']}'], { type: 'application/json' }),
     filename: `la-mia-collezione-backup-${date}.json`,
     count: owned.reduce((a, o) => a + o.total, 0),
+    lost,
   }
 }
+
+/** Il file è uscito dall'app: da adesso conta come ultimo backup */
+export const markBackup = () => setMeta('lastBackup', Date.now())
 
 /** Rimette i dati del file. partial = file vecchio, senza rivendite e prezzi visti: quelli di qui non si toccano */
 export async function importBackup(file: File, mode: 'replace' | 'merge'): Promise<{ count: number; partial: boolean }> {
@@ -101,6 +120,9 @@ export function downloadBlob(blob: Blob, filename: string) {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
+  a.hidden = true
+  document.body.append(a)
   a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 5000)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000) // un file grande su un telefono lento ha bisogno di tempo
 }

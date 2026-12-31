@@ -18704,3 +18704,20 @@ ul.seen-list {
     order: 2;
   }
 }
+
+/* Backup su file: esito accanto ai pulsanti */
+.bk {
+  display: grid;
+  gap: 10px;
+}
+.bk-msg {
+  margin: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.bk-msg:empty {
+  display: none;
+}
+.bk-msg.bad {
+  color: var(--danger);
+}

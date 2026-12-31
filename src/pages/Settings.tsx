@@ -1,15 +1,14 @@
 import { MainLangSection } from '../components/LangPrices'
-import { askChoice } from '../components/Ask'
 import { CondOffSection } from '../components/CondOffSection'
 import { ResaleSection } from '../components/BuyParts'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Disc3, Download, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Upload, Send, LayoutGrid } from 'lucide-react'
+import { ChevronRight, Disc3, EyeOff, FileDown, FileSpreadsheet, MonitorSmartphone, RefreshCw, ScanSearch, Send, LayoutGrid } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { getMeta } from '../db'
-import { downloadBlob, exportBackup, importBackup } from '../lib/backup'
 import { refreshAllPrices } from '../lib/catalog'
 import { SyncSection } from '../components/SyncSection'
+import { BackupFile } from '../components/BackupFile'
 import { SafetySection } from '../components/SafetySection'
 import { AlertsSection } from '../components/AlertsSection'
 import { DataSection } from '../components/DataSection'
@@ -29,9 +28,8 @@ const THEMES: { v: ThemeChoice; label: string; note: string }[] = [
 export function Settings() {
   const lastPrices = useLiveQuery(() => getMeta<number>('pricesAllAt'))
   const [msg, setMsg] = useState<string>()
-  const [busy, setBusy] = useState<'backup' | 'prices' | null>(null)
+  const [busy, setBusy] = useState<'prices' | null>(null)
   const [eans, setEans] = useState(() => localStorage.getItem('shareEans') !== '0')
-  const fileRef = useRef<HTMLInputElement>(null)
   const canInstall = useCanInstall()
   const installed = isStandalone()
   const theme = useTheme()
@@ -47,48 +45,6 @@ export function Settings() {
     const persisted = await navigator.storage?.persisted?.()
     return { mb: est?.usage ? est.usage / 1024 / 1024 : 0, persisted }
   })
-
-  const doExport = async () => {
-    setBusy('backup')
-    const { blob, filename, count } = await exportBackup()
-    const file = new File([blob], filename, { type: 'application/json' })
-    // sul telefono apre il menu "Condividi" (Drive, email, WhatsApp…)
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: 'Backup La Mia Collezione' })
-      } catch {
-        /* annullato */
-      }
-    } else {
-      downloadBlob(blob, filename)
-    }
-    setMsg(`Backup creato: ${count} copie salvate.`)
-    setBusy(null)
-  }
-
-  const doImport = async (f?: File) => {
-    if (!f) return
-    const how = await askChoice({
-      title: 'Come uso questo backup?',
-      text: 'Sostituisci: la collezione diventa quella del file. Unisci: aggiungo al file quello che hai già qui.',
-      ok: 'Sostituisci',
-      alt: 'Unisci',
-    })
-    if (!how) {
-      if (fileRef.current) fileRef.current.value = ''
-      return
-    }
-    const replace = how === 'ok'
-    setBusy('backup')
-    try {
-      const { count, partial } = await importBackup(f, replace ? 'replace' : 'merge')
-      setMsg(`Backup ripristinato: ${count} copie.${partial ? ' È un file di prima del 30 dicembre 2026: rivendite, prezzi visti e obiettivi non c’erano, quelli che hai qui sono rimasti.' : ''}`)
-    } catch (e) {
-      setMsg(`Errore: ${(e as Error).message}`)
-    }
-    setBusy(null)
-    if (fileRef.current) fileRef.current.value = ''
-  }
 
   const doPrices = async () => {
     setBusy('prices')
@@ -149,17 +105,7 @@ export function Settings() {
           <span>una copia al giorno, ne tengo {LOCAL_KEEP}</span>
         </div>
         <SafetySection>
-          <div className="row gap wrap">
-            <button className="btn ghost small" onClick={doExport} disabled={!!busy}>
-              <Download />
-              Salva su file
-            </button>
-            <button className="btn ghost small" onClick={() => fileRef.current?.click()} disabled={!!busy}>
-              <Upload />
-              Ripristina da file
-            </button>
-            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => doImport(e.target.files?.[0])} />
-          </div>
+          <BackupFile />
         </SafetySection>
         <SyncSection />
       </section>
