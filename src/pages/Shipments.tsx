@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { db, type ShipmentRec } from '../db'
 import { idx } from '../components/common'
 import { carrierById, daysSince, isDone, setStatus, STEPS, stepLabel, universalTracking } from '../lib/shipments'
+import { byLabel } from '../lib/soldCore'
 import { haptic, showToast } from '../lib/toast'
 import { euro } from '../lib/value'
 import { PageHead } from '../components/SectionNav'
@@ -112,6 +113,7 @@ function ShipCard({ s, i }: { s: ShipmentRec; i: number }) {
         <span className="muted small">
           {stepLabel(s)}
           {days != null ? (days === 0 ? ' oggi' : ` da ${days} ${days === 1 ? 'giorno' : 'giorni'}`) : ''}
+          {s.by && s.status === 0 ? ` · entro ${byLabel(s.by)}` : ''}
           {s.cost != null ? ` · spedizione ${euro(s.cost)}` : ''}
           {s.amount != null ? ` · ${s.direction === 'in' ? 'pagato' : 'incasso'} ${euro(s.amount)}` : ''}
         </span>

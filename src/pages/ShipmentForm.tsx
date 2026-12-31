@@ -26,6 +26,7 @@ export function ShipmentForm() {
   const [amount, setAmount] = useState('')
   const [status, setStatus] = useState(0)
   const [notes, setNotes] = useState('')
+  const [by, setBy] = useState('')
 
   useEffect(() => {
     if (!editKey) return
@@ -42,6 +43,7 @@ export function ShipmentForm() {
       setAmount(s.amount?.toString() ?? '')
       setStatus(s.status)
       setNotes(s.notes ?? '')
+      setBy(s.by ? new Date(s.by - new Date(s.by).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
       setLoaded(true)
     })
   }, [editKey, navigate])
@@ -62,6 +64,7 @@ export function ShipmentForm() {
       amount: toNum(amount),
       status: Math.min(status, steps.length - 1),
       notes: notes.trim() || undefined,
+      by: direction === 'out' && by ? new Date(by).getTime() : undefined,
     })
     showToast(editKey ? 'Spedizione aggiornata' : 'Spedizione aggiunta')
     navigate(`/spedizioni?tab=${direction}`, { replace: true })
@@ -158,6 +161,13 @@ export function ShipmentForm() {
           ))}
         </div>
       </div>
+
+      {direction === 'out' && (
+        <label className="field">
+          <span>Spedisci entro</span>
+          <input type="datetime-local" value={by} onChange={(e) => setBy(e.target.value)} />
+        </label>
+      )}
 
       <div className="two-col">
         <label className="field">

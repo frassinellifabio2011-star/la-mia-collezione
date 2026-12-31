@@ -28,7 +28,7 @@ export async function widgetTodo(): Promise<WidgetTodo[]> {
     const since = s.statusAt ?? s.updatedAt
     const days = daysSince(since) ?? 0
     const who = s.platform ? ` da ${s.platform}` : ''
-    if (s.direction === 'out' && s.status === 0 && days >= 2)
+    if (s.direction === 'out' && s.status === 0 && (days >= 2 || (s.by && s.by - Date.now() < 36 * 3600000)))
       out.push({ t: `Da spedire: ${s.title}`, b: `${s.counterpart ? `Per ${s.counterpart}` : 'Vendita'}${who}`, u: `#/spedizioni/${encodeURIComponent(s.key)}`, at: since, c: 'red' })
     else if (s.direction === 'in' && days >= 5)
       out.push({ t: `${s.title}: fermo da ${days} giorni`, b: `Ordine${who} del ${new Date(s.createdAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}`, u: `#/spedizioni/${encodeURIComponent(s.key)}`, at: since, c: 'grey' })

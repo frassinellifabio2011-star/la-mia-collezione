@@ -2474,7 +2474,8 @@ body:has(.quick-bar) .toast {
 .form-actions {
   margin-top: 8px;
 }
-input[type='date'] {
+input[type='date'],
+input[type='datetime-local'] {
   min-height: 46px;
 }
 
@@ -18455,4 +18456,25 @@ ul.seen-list {
   border-radius: 50%;
   background: var(--surface);
   font-size: 1.4rem;
+}
+
+/* «Venduta» */
+.sg-page .low-keep {
+  margin: -4px 0;
+}
+.sg-page .acq-hero {
+  margin: 0;
+}
+.sg-page .buy-box .field {
+  margin: 0;
+}
+.sg-page .buy-box select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }

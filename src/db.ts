@@ -212,6 +212,7 @@ export interface ShipmentRec {
   createdAt: number
   updatedAt: number
   statusAt?: number // quando è cambiato lo stato l'ultima volta
+  by?: number // in partenza: da spedire entro
 }
 
 /** Storico del prezzo di una carta: un punto al giorno */

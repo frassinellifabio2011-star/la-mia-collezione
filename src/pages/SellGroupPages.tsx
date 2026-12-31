@@ -470,6 +470,12 @@ export function SellGroupPage() {
           </Link>
         </div>
       )}
+      {g.items.length > 0 && (
+        <Link to={`/vendi/gruppo/${g.id}/venduta`} className="btn gold">
+          <Check />
+          Venduta
+        </Link>
+      )}
       <div className="sg-links">
         <button className="link-btn" onClick={() => void rename()}>
           Cambia nome
@@ -478,7 +484,7 @@ export function SellGroupPage() {
           Chiudi il gruppo
         </button>
       </div>
-      <p className="muted small sg-foot">Le carte restano nella tua collezione: per ora, dopo una vendita, le togli tu.</p>
+      <p className="muted small sg-foot">Le carte restano nella tua collezione finché non premi «Venduta».</p>
     </div>
   )
 }
@@ -619,6 +625,12 @@ export function SellOfferPage() {
             Copia la risposta
           </button>
         </section>
+      )}
+      {j && (
+        <Link to={`/vendi/gruppo/${g.id}/venduta?euro=${encodeURIComponent(s)}&senza=${[...off].join(',')}`} className="btn ghost">
+          <Check />
+          Venduta a {euro(offer)}
+        </Link>
       )}
     </div>
   )

@@ -11,6 +11,7 @@ import { describe, itemOf, loadGroups, pieces } from '../lib/sellGroups'
 import { sellSteps } from '../lib/sellGroupCore'
 import { isDone } from '../lib/shipments'
 import { SellGroups } from './SellGroupPages'
+import { RecentSold } from './SoldPages'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx } from '../components/common'
@@ -215,6 +216,7 @@ export function SellPage() {
 
       <div id="in-vendita">
         <SellGroups />
+        <RecentSold />
       </div>
       <div className="pg-sec-h sg-doubles" id="doppie">
         <h2>Doppie da vendere</h2>

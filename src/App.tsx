@@ -32,6 +32,8 @@ const Movies = page(() => import('./pages/Movies').then((m) => ({ default: m.Mov
 const MovieForm = page(() => import('./pages/MovieForm').then((m) => ({ default: m.MovieForm })))
 const Shipments = page(() => import('./pages/Shipments').then((m) => ({ default: m.Shipments })))
 const ShipmentForm = page(() => import('./pages/ShipmentForm').then((m) => ({ default: m.ShipmentForm })))
+const MarkSoldPage = page(() => import('./pages/SoldPages').then((m) => ({ default: m.MarkSoldPage })))
+const SoldPage = page(() => import('./pages/SoldPages').then((m) => ({ default: m.SoldPage })))
 const DealPage = page(() => import('./pages/DealPage').then((m) => ({ default: m.DealPage })))
 const ImportPage = page(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })))
 const RecognizePage = page(() => import('./pages/RecognizePage').then((m) => ({ default: m.RecognizePage })))
@@ -268,6 +270,8 @@ function Shell() {
               <Route path="/vendi/gruppo/:id" element={<SellGroupPage />} />
               <Route path="/vendi/gruppo/:id/annuncio" element={<SellAdPage />} />
               <Route path="/vendi/gruppo/:id/offerta" element={<SellOfferPage />} />
+              <Route path="/vendi/gruppo/:id/venduta" element={<MarkSoldPage />} />
+              <Route path="/vendi/venduta/:id" element={<SoldPage />} />
               <Route path="/fiera/lista" element={<FairListPage />} />
               <Route path="/temi" element={<ThemesPage />} />
               <Route path="/nfc" element={<NfcPage />} />

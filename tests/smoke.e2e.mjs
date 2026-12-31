@@ -1525,6 +1525,103 @@ await step('Mercato: Quanto offro? e la fila della vendita', async () => {
   await noCrash()
 })
 
+await step('Venduta: le copie escono, incasso e spedizione, e con Annulla torna tutto com’era', async () => {
+  const run = (what) =>
+    page.evaluate(
+      (what) =>
+        new Promise((ok, no) => {
+          const r = indexedDB.open('collefabione')
+          r.onsuccess = () => {
+            const t = r.result.transaction(['cards', 'sets', 'owned', 'meta', 'shipments'], 'readwrite')
+            const s = (n) => t.objectStore(n)
+            const keys = ['pokemon:svyy-01', 'pokemon:svyy-02']
+            let out
+            if (what === 'metti') {
+              s('sets').put({ key: 'pokemon:svyy', game: 'pokemon', id: 'svyy', name: 'Set venduto', total: 2, loadedAt: Date.now() })
+              keys.forEach((key, i) => s('cards').put({ key, game: 'pokemon', setKey: 'pokemon:svyy', apiId: key.slice(8), num: '0' + (i + 1), idx: i, name: ['Vendolino', 'Restolino'][i], variants: ['normal'], prices: { normal: [20, 10][i] }, priceAt: Date.now(), priceV: 99 }))
+              s('owned').put({ cardKey: keys[0], setKey: 'pokemon:svyy', game: 'pokemon', qty: { normal: 3 }, total: 3, paid: 9, lots: [{ id: 'a', variant: 'normal', n: 1, lang: 'EN', cond: 'EX', location: 'Rosso' }], updatedAt: 5 })
+              s('owned').put({ cardKey: keys[1], setKey: 'pokemon:svyy', game: 'pokemon', qty: { normal: 1 }, total: 1, updatedAt: 5 })
+              s('meta').put({ key: 'x:flip:prova', value: { v: { id: 'prova', name: 'Vendolino', n: 1, paid: 3, bought: '2026-12-01', boughtTs: 1 }, at: 1 } })
+              s('meta').put({ key: 'x:sell:prova', value: { at: 1, v: { id: 'prova', at: Date.now(), items: [
+                { id: 'i1', k: keys[0], copy: 'normal|EN|EX|||', v: 'normal', l: 'EN', c: 'EX', name: 'Vendolino', sub: 'Set venduto 01', n: 1, price: 15, min: 12 },
+                { id: 'i2', name: 'Stitch', n: 2, price: 2.5, min: 2 },
+                { id: 'i3', k: keys[1], copy: 'normal|||||', v: 'normal', name: 'Restolino', sub: 'Set venduto 02', n: 1, price: 10, min: 8 },
+              ] } } })
+            } else if (what === 'togli') {
+              keys.forEach((k) => (s('cards').delete(k), s('owned').delete(k)))
+              s('sets').delete('pokemon:svyy')
+              for (const k of ['x:flip:prova', 'x:sell:prova']) s('meta').delete(k)
+            } else {
+              out = {}
+              keys.forEach((k) => (s('owned').get(k).onsuccess = (e) => (out[k] = { ...e.target.result, updatedAt: 0 })))
+              s('meta').getAll().onsuccess = (e) => (out.meta = Object.fromEntries(e.target.result.filter((x) => /^x:(flip|sale|sell|sold):/.test(x.key)).map((x) => [x.key, x.value.v])))
+              s('shipments').getAll().onsuccess = (e) => (out.ship = e.target.result.filter((x) => /Vendolino/.test(x.title)))
+            }
+            t.oncomplete = () => ok(out)
+            t.onerror = no
+          }
+        }),
+      what,
+    )
+  const shot = async (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/venduta-${n}.png`, fullPage: true })
+  await run('metti')
+  await page.reload()
+  const before = await run('leggi')
+
+  // dall'offerta: vendo solo i primi due articoli
+  await go('/vendi/gruppo/prova/offerta')
+  await page.fill('.sg-offer input', '16')
+  await page.click('.sg-pick:has-text("Restolino")')
+  await page.click('a:has-text("Venduta a 16,00")')
+  await expectVisible('.sg-pick[aria-pressed="false"]:has-text("Restolino")')
+  if ((await page.inputValue('.sg-offer input')) !== '16') throw new Error('l’offerta non è arrivata')
+  await page.fill('input[type="datetime-local"]', '2099-01-04T10:10')
+  if ((await page.locator('.buy-box select').inputValue()) !== 'i1') throw new Error('non ha riconosciuto la carta comprata per rivendere')
+  await shot('segna')
+  await page.click('.btn:has-text("Segna venduta a 16,00")')
+  await expectVisible('.acq-hero:has-text("16,00"):has-text("Spedisci entro")')
+  await expectVisible('.sg-sum:has-text("8,00"):has-text("4,80"):has-text("3,20")')
+  await shot('fatta')
+  const after = await run('leggi')
+  const o = after['pokemon:svyy-01']
+  if (o.total !== 2 || o.qty.normal !== 2 || o.lots.length || o.paid !== 6) throw new Error('è uscita la copia sbagliata: ' + JSON.stringify(o))
+  if (after['pokemon:svyy-02'].total !== 1) throw new Error('è uscita una carta non venduta')
+  if (after.meta['x:sell:prova'].items.map((x) => x.id).join() !== 'i3') throw new Error('nel gruppo doveva restare solo Restolino')
+  if (after.meta['x:flip:prova'].got !== 12) throw new Error('la carta da rivendere non ha la sua parte: ' + after.meta['x:flip:prova'].got)
+  const all = Object.entries(after.meta).filter(([k, x]) => /^x:(flip|sale)/.test(k) && !(k in before.meta && before.meta[k].got != null)).reduce((a, [, x]) => a + (x.got ?? 0), 0)
+  if (Math.abs(all - 16) > 0.001) throw new Error('gli incassi non fanno 16: ' + all)
+  if (after.ship.length !== 1 || after.ship[0].amount !== 16) throw new Error('spedizione sbagliata')
+
+  await go('/vendi')
+  await expectVisible('section[aria-label="Vendute"] .sg-card:has-text("Vendolino"):has-text("spedisci entro")')
+  await shot('vendi')
+  await page.click('section[aria-label="Vendute"] .sg-card:has-text("Vendolino")')
+  await page.click('.btn:has-text("Ho spedito")')
+  await expectVisible('a:has-text("aggiungi il codice")')
+
+  // annullo: copie, dettagli, prezzo pagato, gruppo, rivendite e spedizioni come prima
+  await page.click('.btn:has-text("Annulla la vendita")')
+  await acceptAsk()
+  await expectVisible('.sg-item[aria-label="Vendolino"]')
+  const back = await run('leggi')
+  const sort = (x) => ({ ...x, meta: Object.fromEntries(Object.entries(x.meta).sort().map(([k, v]) => [k, k === 'x:sell:prova' ? { ...v, items: [...v.items].sort((a, b) => a.id.localeCompare(b.id)) } : v])) })
+  const flat = (x) => JSON.stringify(sort(x), (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v))
+  if (flat(back) !== flat(before)) throw new Error('dopo Annulla non è tornato uguale: ' + flat(back).slice(0, 600))
+
+  // una copia che non c'è più: non si può segnare, e non cambia niente
+  await run('leggi')
+  await go('/vendi/gruppo/prova/venduta')
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('collefabione'); r.onsuccess = () => { const t = r.result.transaction('owned', 'readwrite'); t.objectStore('owned').put({ cardKey: 'pokemon:svyy-02', setKey: 'pokemon:svyy', game: 'pokemon', qty: {}, total: 0, updatedAt: 6 }); t.oncomplete = ok } }))
+  await page.reload()
+  await page.fill('.sg-offer input', '20')
+  await expectVisible('.sg-warn:has-text("Restolino")')
+  if (await page.locator('.btn:has-text("Segna venduta")').isEnabled()) throw new Error('si può vendere una copia che non c’è')
+  await run('togli')
+  await go('/')
+  await page.reload()
+  await noCrash()
+})
+
 await step('Nessun errore JavaScript', async () => {
   const real = pageErrors.filter((m) => !/Failed to fetch|NetworkError|Load failed/i.test(m))
   if (real.length) throw new Error(real.join(' | '))
