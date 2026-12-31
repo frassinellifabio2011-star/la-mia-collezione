@@ -90,7 +90,7 @@ const Settings = page(() => import('./pages/Settings').then((m) => ({ default: m
 // Il profilo (impostazioni, copie, aspetto) è il pulsante rotondo in alto a destra delle pagine principali.
 type NavItem = { to: string; label: string; Icon: typeof House; match: (p: string) => boolean; add?: boolean }
 const NAV: NavItem[] = [
-  { to: '/', label: 'Home', Icon: House, match: (p) => p === '/' },
+  { to: '/', label: 'Oggi', Icon: House, match: (p) => p === '/' },
   {
     to: '/collezione',
     label: 'Collezione',

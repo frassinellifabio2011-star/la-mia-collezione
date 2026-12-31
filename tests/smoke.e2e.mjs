@@ -1114,8 +1114,8 @@ await step('Dati fermi: avviso in Home e date nel Profilo; voce Valore accesa', 
   await page.evaluate(() => localStorage.setItem('stato-dati', JSON.stringify({ got: Date.now(), at: { prezzi: Date.now() - 6 * 86400000, hype: Date.now() } })))
   await go('/valore')
   await go('/')
-  await expectVisible('.alert:has-text("Prezzi delle tue carte: dati fermi da 6 giorni")')
-  await page.click('.alert:has-text("dati fermi")')
+  await expectVisible('.today-row:has-text("Prezzi delle tue carte: dati fermi da 6 giorni")')
+  await page.click('.today-row a:has-text("dati fermi")')
   await expectVisible('#dati .lp-row:has-text("Prezzi delle tue carte"):has-text("6 giorni fa")')
   await page.evaluate(() => localStorage.removeItem('stato-dati'))
   await go('/allenatore')
@@ -1641,6 +1641,66 @@ await step('Scheda carta in tre parti: quello che scrivi resta, e «Metti in ven
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/scheda-pc.png` })
   await page.setViewportSize({ width: 390, height: 844 })
   await db(false)
+  await go('/')
+  await page.reload()
+  await noCrash()
+})
+
+await step('Oggi: prima quello che scade, e «Ho spedito» con Annulla', async () => {
+  const ships = (add) =>
+    page.evaluate(
+      (add) =>
+        new Promise((ok) => {
+          const r = indexedDB.open('collefabione')
+          r.onsuccess = () => {
+            const t = r.result.transaction('shipments', 'readwrite')
+            const now = Date.now()
+            const H = 3600000
+            const s = (key, x) => ({ key: 'ship:oggi-' + key, title: 'Pacco ' + key, direction: 'out', status: 0, createdAt: now, updatedAt: now, statusAt: now, ...x })
+            for (const x of [s('senza', { statusAt: now - 50 * H }), s('dopo', { by: now + 90 * H }), s('presto', { by: now + 3 * H }), s('scaduto', { by: now - 30 * H }), s('arriva', { direction: 'in', status: 1 })])
+              add ? t.objectStore('shipments').put(x) : t.objectStore('shipments').delete(x.key)
+            t.oncomplete = ok
+          }
+        }),
+      add,
+    )
+  await ships(true)
+  await go('/')
+  await page.reload()
+  await expectVisible('h1:text-is("Oggi")')
+  await expectVisible('.bottom-nav .nav-item.active:has-text("Oggi")')
+  await expectVisible('.today-row:has-text("Pacco scaduto")')
+  await page.waitForTimeout(2500)
+  if (process.env.SHOTS) {
+    await page.screenshot({ path: `${process.env.SHOTS}/oggi.png` })
+    await page.locator('.today').scrollIntoViewIfNeeded()
+    await page.evaluate(() => window.scrollBy(0, 330))
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: `${process.env.SHOTS}/oggi-sotto.png` })
+  }
+  const names = (await page.locator('.today-row b').allInnerTexts()).slice(0, 4).join()
+  if (names !== 'Spedisci Pacco scaduto,Spedisci Pacco presto,Spedisci Pacco dopo,Spedisci Pacco senza') throw new Error('ordine sbagliato: ' + names)
+  await expectVisible('.today-row.late:has-text("Pacco scaduto")')
+  await expectVisible('.today-row.soon:has-text("Pacco presto")')
+  await page.click('button[aria-label="Ho spedito Pacco scaduto"]')
+  await page.locator('.today-row:has-text("Pacco scaduto")').waitFor({ state: 'detached', timeout: 5000 })
+  await page.click('.toast button:has-text("Annulla")')
+  await expectVisible('.today-row:has-text("Pacco scaduto")')
+  await page.click('.today-row a:has-text("Pacco dopo")')
+  await page.waitForURL(/#\/spedizioni\/ship/, { timeout: 5000 })
+  await go('/')
+  await page.click('.today-search')
+  await expectVisible('.search-head input')
+  await go('/')
+  await page.click('.today-fair')
+  await expectVisible('.fair-search input')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await go('/')
+  await expectVisible('.today-row:has-text("Pacco presto")')
+  await page.waitForTimeout(1200)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/oggi-pc.png` })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await ships(false)
   await go('/')
   await page.reload()
   await noCrash()

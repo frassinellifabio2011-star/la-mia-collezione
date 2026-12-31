@@ -1,5 +1,6 @@
 // Spedizioni in arrivo e in partenza, con link al tracciamento dei corrieri.
-import { addTombstones, db, type ShipDirection, type ShipmentRec } from '../db'
+import { addTombstones, db, type ShipmentRec } from '../db'
+import { STEPS } from './shipSteps'
 
 export interface Carrier {
   id: string
@@ -24,11 +25,7 @@ export const universalTracking = (code: string) => `https://t.17track.net/it#num
 
 export const PLATFORMS = ['Vinted', 'eBay', 'Cardmarket', 'Kyub', 'Subito', 'Negozio', 'Scambio', 'Altro']
 
-/** Percorso degli stati: l'ultimo è "concluso" */
-export const STEPS: Record<ShipDirection, string[]> = {
-  in: ['Ordinato', 'Spedito', 'In consegna', 'Ricevuto'],
-  out: ['Da spedire', 'Spedito', 'Consegnato'],
-}
+export { STEPS }
 export const isDone = (s: ShipmentRec) => s.status >= STEPS[s.direction].length - 1
 export const stepLabel = (s: ShipmentRec) => STEPS[s.direction][Math.min(s.status, STEPS[s.direction].length - 1)]
 

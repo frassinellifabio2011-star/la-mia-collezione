@@ -1,15 +1,18 @@
 import { PriceText } from '../components/LangPrices'
 import { PageSkeleton } from '../components/Skeleton'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { EyeOff, ArrowDownRight, ArrowUpRight, CalendarCheck, Send, Brush, ChevronRight, Clapperboard, CloudOff, Layers, Package, Plus, Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
+import { EyeOff, ArrowDownRight, ArrowUpRight, CalendarCheck, Send, Brush, ChevronRight, Clapperboard, CloudOff, Layers, Package, Plus, Sparkles, TrendingDown, TrendingUp, Check, Clock, Search, Store, type LucideIcon } from 'lucide-react'
 import { Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { db, getMeta, type CardRec } from '../db'
+import { db, getMeta, type CardRec, type ShipmentRec } from '../db'
 import { CardImage } from '../components/CardImage'
 import { CardSheet } from '../components/CardSheet'
 import { idx, setUrl, useCountUp, useWide } from '../components/common'
 import { priceFor } from '../lib/value'
-import { isDone } from '../lib/shipments'
+import { setStatus } from '../lib/shipments'
+import { loadSold } from '../lib/sold'
+import { shipTodos, sortTodos, type Todo, type TodoKind } from '../lib/todayCore'
+import { haptic, showToast } from '../lib/toast'
 import { recordSnapshot, useHistory } from '../lib/stats'
 import { useCollectionSummary } from '../lib/summary'
 import { useWishlist } from '../lib/wishlist'
@@ -54,7 +57,65 @@ function HeroValue({ value }: { value: number }) {
   )
 }
 
-/** Home: il cruscotto della collezione */
+const ICON: Record<TodoKind, LucideIcon> = { ship: Package, sync: CloudOff, tg: Send, stuck: Clock, goal: TrendingUp, sealed: TrendingDown, wish: TrendingDown, plan: CalendarCheck, rise: TrendingUp, data: CloudOff, backup: CloudOff, set: Sparkles, in: Package }
+const SHOW = 5
+
+/** Le cose da fare, prima quelle che scadono. Da qui segni anche un pacco come spedito */
+function TodayList({ todos }: { todos: Todo[] }) {
+  const [all, setAll] = useState(false)
+  const real = todos.filter((x) => x.kind !== 'in').length
+  const shown = all || todos.length <= SHOW + 1 ? todos : todos.slice(0, SHOW)
+  const sent = async (s: ShipmentRec) => {
+    await setStatus(s, 1)
+    haptic()
+    showToast(`${s.title}: spedita`, { undo: () => void setStatus(s, s.status) })
+  }
+  return (
+    <section className="pg-sec today" aria-label="Da fare">
+      <div className="pg-sec-h">
+        <h2>Da fare</h2>
+        {todos.some((x) => x.due != null) && <span>prima quello che scade</span>}
+      </div>
+      {!real && (
+        <p className="today-none">
+          <Check aria-hidden="true" />
+          Per oggi non c’è niente da fare.
+        </p>
+      )}
+      {shown.length > 0 && (
+        <div className="lp">
+          {shown.map((x) => {
+            const Icon = ICON[x.kind]
+            return (
+              <div key={x.id} className={`today-row ${x.late ? 'late' : x.soon ? 'soon' : ''}`}>
+                <Link to={x.to} className="lp-row">
+                  <Icon aria-hidden="true" />
+                  <span className="lp-t">
+                    <b>{x.t}</b>
+                    <small>{x.b}</small>
+                  </span>
+                  {!x.ship && <ChevronRight className="chev" />}
+                </Link>
+                {x.ship && (
+                  <button className="btn ghost small" onClick={() => void sent(x.ship!)} aria-label={`Ho spedito ${x.ship.title}`}>
+                    Ho spedito
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {shown.length < todos.length && (
+        <button className="link-btn" onClick={() => setAll(true)}>
+          Vedi le altre {todos.length - shown.length}
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** Oggi: valore, fiera e cose da fare; sotto, la collezione */
 export function Home() {
   const sum = useCollectionSummary()
   const history = useHistory()
@@ -80,7 +141,8 @@ export function Home() {
     const plan = await getExtra<PlanSnap>(`x:plan:${isoToday().slice(0, 7)}`)
     const keys = new Set(hs.map((h) => h.key))
     const left = plan ? plan.sell.filter((k) => keys.has(k)).length + plan.buy.filter((b) => !keys.has(b.key)).length : 0
-    return { hits: reached(hs), plan: plan ? { left, month: new Date().toLocaleDateString('it-IT', { month: 'long' }) } : undefined }
+    const sold = new Map((await loadSold()).filter((x) => x.ship).map((x) => [x.ship!, x.id]))
+    return { sold, hits: reached(hs), plan: plan ? { left, month: new Date().toLocaleDateString('it-IT', { month: 'long' }) } : undefined }
   })
   const late = (useDataChecks() ?? []).filter((c) => c.late)
   const [sealedBelow, setSealedBelow] = useState<string[]>([])
@@ -110,10 +172,6 @@ export function Home() {
   if (!sum) return <PageSkeleton kind="hero" />
 
   const deals = wishes?.filter((w) => w.below) ?? []
-  const todoCount =
-    (solo ? 0 : (todo?.hits.length ?? 0) + (todo?.plan && todo.plan.left > 0 ? 1 : 0) + (risers?.length ? 1 : 0)) + (sealedBelow.length ? 1 : 0) + (deals.length ? 1 : 0) + (tgIn > 0 ? 1 : 0)
-  const incoming = sum.shipments.filter((s) => s.direction === 'in' && !isDone(s)).length
-  const toShip = sum.shipments.filter((s) => s.direction === 'out' && s.status === 0).length
   const recentSets = sum.sets
     .filter((s) => s.unique > 0)
     .sort((a, b) => b.updatedAt - a.updatedAt)
@@ -128,6 +186,23 @@ export function Home() {
   const delta = ref && history && history.length > 1 ? sum.value - ref.v : undefined
   const backupOld = sync.state === 'off' && !empty && (!lastBackup || Date.now() - lastBackup > 7 * 86400000)
 
+  // un elenco solo, prima quello che scade
+  const list: Todo[] = [...shipTodos(sum.shipments, todo?.sold ?? new Map(), Date.now())]
+  const add = (kind: TodoKind, t: string, b: string, to: string, id: string = kind) => list.push({ id, kind, t, b, to })
+  if (sync.state === 'needs-auth' || sync.state === 'error') add('sync', sync.state === 'error' ? 'Sincronizzazione non riuscita' : 'Ricollega Google Drive', 'telefono e PC non sono allineati', '/profilo')
+  if (tgIn > 0) add('tg', `${tgIn} ${tgIn === 1 ? 'carta arrivata' : 'carte arrivate'} da Telegram`, 'controlla e aggiungi', '/telegram')
+  if (sealedBelow.length) add('sealed', sealedBelow.length === 1 ? `${sealedBelow[0]} è sotto il tuo prezzo` : `${sealedBelow.length} sigillati desiderati sotto il tuo prezzo`, sealedBelow.length === 1 ? 'è il momento buono per comprare' : sealedBelow.slice(0, 2).join(', '), '/sigillati?tab=desideri')
+  if (deals.length) add('wish', deals.length === 1 ? `${deals[0].wish.name} è sotto il tuo prezzo` : `${deals.length} desideri sotto il tuo prezzo`, 'è il momento buono per comprare', '/liste?tab=desideri')
+  if (catalog?.newCount) add('set', catalog.newCount === 1 ? 'Nuovo set Tomodachi Press' : `${catalog.newCount} nuovi set Tomodachi Press`, 'aggiungilo alla collezione con un tocco', '/esplora/custom')
+  if (backupOld) add('backup', lastBackup ? `Ultimo backup ${timeAgo(lastBackup)}` : 'Non hai ancora un backup', 'collega Google Drive o fai un backup', '/profilo')
+  if (!solo) {
+    for (const h of todo?.hits ?? []) add('goal', `${h.name} ha superato l’obiettivo`, `volevi ${euro(h.target!)}, oggi ${euro(h.each)}: è il momento di venderla`, '/investimenti', `goal:${h.key}`)
+    if (todo?.plan && todo.plan.left > 0) add('plan', `Piano di ${todo.plan.month}`, todo.plan.left === 1 ? '1 cosa da fare' : `${todo.plan.left} cose da fare`, '/piano')
+    if (risers?.length) add('rise', risers.length === 1 ? `${risers[0].card.name} è salita del ${Math.round(risers[0].pct)}%` : `${risers.length} tue carte sono salite di valore`, risers.some((x) => x.spare > 0) ? 'hai delle doppie: buon momento per venderle' : 'guarda quali nelle statistiche', '/statistiche#in-salita')
+    if (late.length) add('data', late.length === 1 ? `${late[0].label}: dati fermi da ${late[0].days} giorni` : `${late.length} tipi di dati non si aggiornano`, late.length === 1 ? `attento: ${late[0].why}` : 'controlla i prezzi prima di comprare o vendere', '/profilo#dati')
+  }
+  const todos = sortTodos(list)
+
   const today = new Date()
   const dateLabel = today.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
   const rings = recentSets.slice(0, 6)
@@ -136,7 +211,7 @@ export function Home() {
     <div className="page-pad home">
       <header className="pg-head home-top">
         <div>
-          <h1>La mia collezione</h1>
+          <h1>Oggi</h1>
           <p className="pg-meta">{dateLabel}</p>
         </div>
         <TopActions />
@@ -204,136 +279,16 @@ export function Home() {
 
       <PriceStatus />
 
-      {/* da fare oggi: solo quando c'è qualcosa da fare */}
-      {todoCount > 0 && (
-        <div className="pg-sec-h home-todo-h">
-          <h2>Da fare oggi</h2>
-          <span className="muted small num">{todoCount}</span>
-        </div>
-      )}
-      <div className="alerts">
-        {!solo &&
-          todo?.hits.map((h) => (
-            <Link key={h.key} to="/investimenti" className="alert a-ok">
-              <TrendingUp />
-              <span>
-                <b>{h.name} ha superato l’obiettivo</b>
-                <small>
-                  {euro(h.target!)} → oggi {euro(h.each)}: è il momento di venderla
-                </small>
-              </span>
-              <ChevronRight />
-            </Link>
-          ))}
-        {tgIn > 0 && (
-          <Link to="/telegram" className="alert a-info">
-            <Send />
-            <span>
-              <b>
-                {tgIn} {tgIn === 1 ? 'carta arrivata' : 'carte arrivate'} da Telegram
-              </b>
-              <small>controlla e aggiungi</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {sealedBelow.length > 0 && (
-          <Link to="/sigillati?tab=desideri" className="alert a-ok">
-            <TrendingDown />
-            <span>
-              <b>{sealedBelow.length === 1 ? `${sealedBelow[0]} è sotto il tuo prezzo` : `${sealedBelow.length} sigillati desiderati sotto il tuo prezzo`}</b>
-              <small>{sealedBelow.slice(0, 2).join(', ')}</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {!solo && todo?.plan && todo.plan.left > 0 && (
-          <Link to="/piano" className="alert a-info">
-            <CalendarCheck />
-            <span>
-              <b>Piano di {todo.plan.month}</b>
-              <small>
-                {todo.plan.left} {todo.plan.left === 1 ? 'cosa da fare' : 'cose da fare'}
-              </small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {deals.length > 0 && (
-          <Link to="/liste?tab=desideri" className="alert a-ok">
-            <TrendingDown />
-            <span>
-              <b>{deals.length === 1 ? `${deals[0].wish.name} è sotto il tuo prezzo` : `${deals.length} desideri sotto il tuo prezzo`}</b>
-              <small>È il momento buono per comprare</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {!solo && risers && risers.length > 0 && (
-          <Link to="/statistiche#in-salita" className="alert a-ok">
-            <TrendingUp />
-            <span>
-              <b>{risers.length === 1 ? `${risers[0].card.name} è salita del ${Math.round(risers[0].pct)}%` : `${risers.length} tue carte sono salite di valore`}</b>
-              <small>{risers.some((r) => r.spare > 0) ? 'Tra queste hai delle doppie: buon momento per venderle' : 'Guarda quali nelle statistiche'}</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {!!catalog?.newCount && (
-          <Link to="/esplora/custom" className="alert a-info">
-            <Sparkles />
-            <span>
-              <b>{catalog.newCount === 1 ? 'Nuovo set Tomodachi Press' : `${catalog.newCount} nuovi set Tomodachi Press`}</b>
-              <small>Aggiungilo alla collezione con un tocco</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {(incoming > 0 || toShip > 0) && (
-          <Link to={`/spedizioni?tab=${toShip > 0 ? 'out' : 'in'}`} className="alert a-info">
-            <Package />
-            <span>
-              <b>
-                {[incoming > 0 && `${incoming} ${incoming === 1 ? 'pacco in arrivo' : 'pacchi in arrivo'}`, toShip > 0 && `${toShip} da spedire`]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </b>
-              <small>Apri le spedizioni</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {!solo && late.length > 0 && (
-          <Link to="/profilo#dati" className="alert a-warn">
-            <CloudOff />
-            <span>
-              <b>{late.length === 1 ? `${late[0].label}: dati fermi da ${late[0].days} giorni` : `${late.length} tipi di dati non si aggiornano`}</b>
-              <small>{late.length === 1 ? `Attento: ${late[0].why}` : 'Controlla i prezzi prima di comprare o vendere'}</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {(sync.state === 'needs-auth' || sync.state === 'error') && (
-          <Link to="/profilo" className="alert a-warn">
-            <CloudOff />
-            <span>
-              <b>{sync.state === 'error' ? 'Sincronizzazione non riuscita' : 'Ricollega Google Drive'}</b>
-              <small>Telefono e PC non sono allineati</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-        {backupOld && (
-          <Link to="/profilo" className="alert a-warn">
-            <CloudOff />
-            <span>
-              <b>{lastBackup ? `Ultimo backup ${timeAgo(lastBackup)}` : 'Non hai ancora un backup'}</b>
-              <small>Collega Google Drive o fai un backup</small>
-            </span>
-            <ChevronRight />
-          </Link>
-        )}
-      </div>
+      <Link to="/cerca" className="today-search">
+        <Search aria-hidden="true" />
+        Cerca una carta o fai una domanda
+      </Link>
+      <Link to="/fiera" className="btn today-fair">
+        <Store aria-hidden="true" />
+        Sono in fiera
+      </Link>
+
+      {todo && !empty && <TodayList todos={todos} />}
 
       {empty && (
         <div className="empty-state big-empty welcome">

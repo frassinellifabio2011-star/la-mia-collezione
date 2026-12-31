@@ -18615,3 +18615,92 @@ ul.seen-list {
     min-height: 93dvh;
   }
 }
+
+/* «Oggi» */
+.today-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.today-search svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.today-fair {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 10px;
+  justify-content: center;
+}
+.today-row {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line-soft);
+}
+.today-row:first-child {
+  border-top: 0;
+}
+.today-row .lp-row {
+  flex: 1;
+  min-width: 0;
+  border-top: 0;
+}
+.today-row > .btn {
+  flex: none;
+  min-height: 44px;
+  margin-right: 12px;
+}
+.today-row.soon small {
+  color: var(--gold);
+  font-weight: 600;
+}
+.today-row.late small {
+  color: var(--danger);
+  font-weight: 600;
+}
+.today-none {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+.today-none svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ok);
+}
+@media (min-width: 1000px) {
+  /* sul PC cerca e fiera sono già nella barra a sinistra */
+  .today-search,
+  .today-fair {
+    display: none;
+  }
+}
+.home > .today {
+  margin-top: 24px;
+}
+@media (max-width: 999px) {
+  /* la casella di ricerca è già qui sotto */
+  .home .top-actions a[href$='/cerca'] {
+    display: none;
+  }
+}
+@media (min-width: 1000px) {
+  .home > .today {
+    order: 1;
+    margin-top: 0;
+  }
+  .home > .pc-panels,
+  .home > .pg-sec:not(.today) {
+    order: 2;
+  }
+}
